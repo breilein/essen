@@ -1,0 +1,85 @@
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealImportCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C){
+'use strict';
+const TAB='Rezepteingang',FORMAT='wochenmenue-rezepte-v1',HEADER=['WOCHENMENUE-REZEPTEINGANG-1','Gericht','Rezeptdaten (JSON)','Quelle','Prüfhinweise'],MAX_ROWS=1000,MAX_BATCH=100,MAX_CELL=45000;
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function normalize(p){
+ if(!p||typeof p!=='object'||Array.isArray(p)||!C.validImportId(p.importId)||!(p.basePortions===null||Number.isInteger(p.basePortions)&&p.basePortions>=1&&p.basePortions<=24))throw Error('Ungültige Import-ID oder Basisportionen.');
+ const warnings=p.warnings??[];
+ if(!Array.isArray(warnings)||warnings.length>20||warnings.some(w=>typeof w!=='string'||!w.trim()||w.length>500))throw Error('Ungültige Prüfhinweise.');
+ const {id,favorite,ratingA,ratingB,...r}=C.validateRecipe({...C.recipeDefaults(),...p,id:'import-'+p.importId,basePortions:p.basePortions??4,favorite:false,ratingA:null,ratingB:null});
+ const result={importId:p.importId,...r,basePortions:p.basePortions,warnings:warnings.map(w=>w.trim())};
+ if(JSON.stringify(result).length>MAX_CELL)throw Error('Ein Rezept überschreitet die maximale Größe.');
+ return result;
+}
+async function digest(p){
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(p)));
+ return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+}
+async function collect(items,errors=[]){
+ const records=new Map(),bad=new Set();
+ for(const item of items){
+   try{
+     const p=normalize(item.value);
+     if(item.id!==undefined&&(item.id!==p.importId||item.name!==p.name))throw Error('ID oder Gerichtename stimmt nicht mit den Rezeptdaten überein.');
+     if(bad.has(p.importId))continue;
+     const prior=records.get(p.importId);
+     if(prior){if(!eq(prior.proposal,p)){bad.add(p.importId);records.delete(p.importId);throw Error('Widersprüchliche Daten zur selben Import-ID: '+p.importId);}continue;}
+     records.set(p.importId,{proposal:p,digest:await digest(p)});
+   }catch(e){errors.push(item.label+': '+e.message);const id=item.id??item.value?.importId;if(C.validImportId(id)){bad.add(id);records.delete(id);}}
+ }
+ return {records:[...records.values()],errors};
+}
+async function parse(text){
+ if(typeof text!=='string'||text.length>1000000)throw Error('Importtext zu groß.');
+ let data;try{data=JSON.parse(text);}catch(e){throw Error('Bitte den vollständigen JSON-Rezeptblock ohne Markdown-Zeilen einfügen.');}
+ if(data?.format!==FORMAT||!Array.isArray(data.records)||!data.records.length||data.records.length>MAX_BATCH)throw Error('Erwartet wird ein Rezeptpaket im Format '+FORMAT+' mit 1–'+MAX_BATCH+' Rezepten.');
+ return collect(data.records.map((value,i)=>({value,id:undefined,label:'Rezept '+(i+1)})));
+}
+async function fromRows(rows){
+ if(!Array.isArray(rows)||!eq(rows[0],HEADER))throw Error('Der Rezepteingang hat keine gültige Kopfzeile. Es wurde nichts übernommen.');
+ if(rows.length>MAX_ROWS+1)throw Error('Der Rezepteingang ist größer als '+MAX_ROWS+' Zeilen. Bitte zunächst archivieren.');
+ const items=[],errors=[];
+ for(let i=1;i<rows.length;i++){
+   const row=rows[i];if(!row?.length||row.every(v=>v===''))continue;
+   try{
+     if(!Array.isArray(row)||row.length<3||row.length>5||row.some(v=>typeof v!=='string'||v.startsWith('='))||row[2].length>MAX_CELL)throw Error('Ungültige Zellen oder Formel.');
+     items.push({value:JSON.parse(row[2]),id:row[0],name:row[1],label:'Zeile '+(i+1)});
+   }catch(e){errors.push('Zeile '+(i+1)+': '+e.message);items.push({value:null,id:row?.[0],label:'Zeile '+(i+1)});}
+ }
+ return collect(items,errors);
+}
+const nameKey=s=>s.normalize('NFKC').toLocaleLowerCase('de-DE').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function urlKey(s){
+ if(!s)return '';
+ try{const u=new URL(s);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid'].includes(k))u.searchParams.delete(k);u.searchParams.sort();return u.href.replace(/\/$/,'');}catch(e){return '';}
+}
+function similar(a,b){return nameKey(a.name)===nameKey(b.name)||!!urlKey(a.sourceUrl)&&urlKey(a.sourceUrl)===urlKey(b.sourceUrl);}
+function inspect(records,state){
+ return records.map(entry=>{
+   const p=entry.proposal,receipt=Object.hasOwn(state.imports,p.importId)?state.imports[p.importId]:null;
+   const existing=state.recipes.filter(r=>r.id==='import-'+p.importId||similar(r,p)).map(r=>r.name);
+   const other=records.filter(x=>x!==entry&&similar(x.proposal,p)).map(x=>x.proposal.name);
+   return {...entry,processed:receipt?receipt.digest===entry.digest?receipt.status:'changed':null,duplicates:[...new Set([...existing,...other])],idCollision:state.recipes.some(r=>r.id==='import-'+p.importId)};
+ });
+}
+function apply(state,entries,choice){
+ if(!['accepted','dismissed'].includes(choice)||!entries.length||entries.length>MAX_BATCH)throw Error('Bitte 1–'+MAX_BATCH+' Vorschläge auswählen.');
+ const steps=[];let next=C.validate(state);
+ for(const entry of entries){
+   const p=entry.proposal;
+   const current=inspect([entry],next)[0];
+   if(current.processed)throw Error('Dieser Vorschlag wurde bereits bearbeitet: '+p.name);
+   const accept=choice==='accepted',base=Number(entry.basePortions);
+   if(accept){
+     if(current.idCollision)throw Error('Gerichts-ID bereits vorhanden: '+p.name);
+     if((current.duplicates.length||entry.duplicates?.length)&&!entry.allowDuplicate)throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+p.name);
+     if(!Number.isInteger(base)||base<1||base>24)throw Error('Bitte Basisportionen prüfen: '+p.name);
+     next.recipes.push(C.validateRecipe({...p,...{id:'import-'+p.importId,basePortions:base,favorite:false,ratingA:null,ratingB:null}}));
+   }
+   next.imports[p.importId]=C.validateReceipt(p.importId,{status:choice,digest:entry.digest,recipeId:accept?'import-'+p.importId:null,basePortions:accept?base:null});
+   next=C.validate(next);steps.push(next);next=C.clone(next);
+ }
+ return steps;
+}
+return {TAB,FORMAT,HEADER,MAX_ROWS,MAX_BATCH,normalize,parse,fromRows,inspect,apply,urlKey};
+});

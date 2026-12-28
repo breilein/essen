@@ -54,3 +54,17 @@ dialog{border:none;border-radius:22px;width:min(94vw,480px);max-height:90dvh;pad
 .sync-change p{white-space:pre-wrap}
 .sync-conflict-card{border:1px solid #e3c2b9;background:#fff;border-radius:12px;padding:10px;margin-top:12px}
 button:disabled{opacity:.55;cursor:not-allowed}
+
+/* A05b: inbox review before explicit acceptance. */
+.import-open{width:100%;margin:0 0 12px}
+#recipeImportDialog{overflow-wrap:anywhere}
+#recipeImportDialog details{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
+#recipeImportDialog summary{cursor:pointer;font-weight:650;color:var(--green-dark);min-height:38px}
+.import-list{display:grid;gap:12px;margin:12px 0}
+.import-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);min-width:0}
+.import-card .check{align-items:flex-start;font-weight:650;margin-top:0}
+.import-card p{margin:8px 0;white-space:pre-wrap}
+.import-card details{background:white}
+.import-card input[type=number]{max-width:130px}
+.import-warning{color:#913b2e;font-size:.88rem}
+.import-actions{flex-wrap:wrap}

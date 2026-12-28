@@ -1,0 +1,56 @@
+# A05b – Rezeptimport (v0.5.0)
+
+## Zweck und Bedienung
+
+Einzelne oder mehrere Rezepte aus Weblinks, Fotos, PDF oder Text in ChatGPT aufbereiten lassen. Die PWA enthält **keinen** KI-Dienst, kein externes Rezept-Scraping, keine kostenpflichtige Schnittstelle. ChatGPT prüft die Quelle, überträgt Zutaten als Fakten und fasst Zubereitung in eigenen kurzen Stichpunkten zusammen. Unleserliches oder Unbekanntes nicht erfinden; Menge oder Zeit als `null`, unklare Basisportionen ebenfalls `null` und Prüfhinweis. Persönliche Angaben, Fotos und komplette fremde Rezepttexte nicht ins Repository übernehmen.
+
+1. Beide Geräte nach Merge und Pages-Veröffentlichung unter **Daten & App** auf v0.5.0 aktualisieren. Vorher sichern; gemeinsame Tabelle weiterverwenden, nicht neu verbinden. Alte v0.4.0-Geräte können neue Importquittungen im Protokoll nicht interpretieren; daher zuerst beide aktualisieren.
+2. ChatGPT bitten, Rezept(e) vorzubereiten und in das Blatt **Rezepteingang** der privaten produktiven Google-Tabelle einzutragen. Google-Verbindung nötig, ggf. alternativ das Rezeptpaket als Text bereitstellen lassen.
+3. In der PWA **Gerichte → Rezepte importieren**. Bei bestehender Google-Anmeldung wird der Eingang gelesen, andernfalls über **Google-Verbindung** anmelden, dann erneut öffnen. Fehlt das Blatt, kann es per **Rezepteingang einrichten** angelegt werden.
+4. Namen, Quelle, Basisportionen, Zutaten und Stichpunkte in der Vorschau prüfen. Neue eindeutige Vorschläge sind vorausgewählt, Prüfhinweise und mögliche Duplikate nicht. Fehlende Basisportionen anhand der Vorlage ergänzen. Unbekannte Mengen bleiben unbekannt. Bei bewusst gewollten Dubletten zusätzlich „Trotzdem als neues Gericht übernehmen“ bestätigen. Vorschläge mit ungültiger ID oder geändertem Inhalt einer bereits bearbeiteten ID werden nicht übernommen.
+5. **Ausgewählte übernehmen**. Die Auswahl wird lokal in einer Speicherung übernommen und bei gemeinsamer Nutzung pro Rezept als atomare Änderung in die normale Warteschlange gelegt. Nach Abschluss erscheint das Gericht in der Sammlung und kann regulär angepasst werden. **Ausgewählte verwerfen** ist eine bestätigungspflichtige, gemeinsame Quittung; bloßes Abwählen lässt den Vorschlag offen.
+6. Alternative: **Alternativ Rezeptdaten einfügen (auch offline)** öffnen, vollständiges JSON-Paket einfügen → Vorschau → übernehmen. Keine Datei nötig. Bei nicht erlaubtem Clipboard-Lesezugriff manuell in das Textfeld einfügen.
+
+## Vertrag mit ChatGPT / anderen Importwerkzeugen
+
+Ziel ausschließlich das Blatt `Rezepteingang` in der bestätigten privaten Produktionsdatei. Nicht die A03-Testdatei, nicht `Wochenmenue_Protokoll`. Kein Datei-ID-/Token-/API-Key-Eintrag im Code. Vor Schreiben Metadaten und Kopfzeile prüfen. Nie die bestehende Tabelle ersetzen oder Freigaben ändern. Wenn nötig das Blatt mit 5 Spalten, 1002 Zeilen und fixierter Kopfzeile neu anlegen; nicht in ein bestehendes anders benanntes Blatt schreiben. Nur neue Zeilen anhängen, A:E als **RAW-Text**, keine Formeln. Nach Schreiben Zeilen exakt zurücklesen. Dieselbe Import-ID bei unveränderter Wiederholung verwenden; bei neuer, bewusst geänderter Fassung neue ID verwenden. Keine IDs bereits bearbeiteter Vorschläge ändern oder wiederverwenden. Vor erneutem Anhängen vorhandene ID-Spalte begrenzt prüfen. Der Eingang ist ein Vorschlagsbereich, keine Rezeptdatenbank.
+
+Exakte erste Zeile:
+```json
+["WOCHENMENUE-REZEPTEINGANG-1","Gericht","Rezeptdaten (JSON)","Quelle","Prüfhinweise"]
+```
+
+A = Import-ID (8–101 Zeichen, ASCII-Buchstaben/Ziffern, Bindestrich/Unterstrich; beginnt alphanumerisch; keine reservierten Objektnamen), B = Titel (identisch zum JSON), C = ein JSON-Objekt, D = menschenlesbare Quelle, E = Prüfhinweise. Die App nutzt A–C als verbindliche Daten; D/E sind nur Übersicht. Hinweise auch in `warnings` erfassen. Der folgende fiktive Datensatz dient nur als Formatspezifikation (keine echten privaten Rezepte):
+
+```json
+{
+  "format":"wochenmenue-rezepte-v1",
+  "records":[{
+    "importId":"beispiel-0001",
+    "name":"Testgericht",
+    "category":"Vegetarisch",
+    "basePortions":4,
+    "minutes":30,
+    "activeMinutes":10,
+    "source":"Eigene Notiz",
+    "sourceUrl":"",
+    "sourcePage":"",
+    "ingredients":[{"name":"Testzutat","amount":200,"unit":"g"},{"name":"Salz","amount":null,"unit":""}],
+    "tags":["schnell"],
+    "notes":"- Zutaten vorbereiten.\n- Zubereiten.",
+    "warnings":[]
+  }]
+}
+```
+
+Beim Tabellenimport pro Zeile nur das einzelne Objekt aus `records` in C; beim Einfügen das gesamte Paket. Pflichtfelder: Import-ID, Name, Kategorie aus App-Liste, Gesamtzeit (auch null), Quelle (auch Leerstring), Basisportionen (auch null). Aktive Zeit, Zutaten, Tags, Link, Seite, Notizen und Warnungen optional; bei Angabe valide. Mengen positive Zahlen oder null, Einheiten Freitext, 1–24 Basisportionen, keine umgerechneten Mengen erfinden. Angabe `warnings` für Unklarheiten; Favoriten, Bewertungen und interne Gerichts-ID werden nicht vom Lieferanten übernommen. Maximal 100 Vorschläge pro Übernahme, 1000 Zeilen im Blatt, 45.000 Zeichen je JSON-Zelle, 1 MB eingefügter Text. Keine automatisierte Archivierung; bei Erreichen der Grenze erst Wartungsstrategie klären. Der Eingang bleibt unverändert, auch nach Annahme.
+
+## Konsistenz und Sicherheit
+
+Schema 4 ergänzt `imports` (Import-ID → Quittung mit SHA-256 des normalisierten Vorschlags, Status, deterministischer Rezept-ID und gewählten Basisportionen). V1/V2/V3 werden beim Lesen migriert, vorhandene V3-Ereignisse bleiben kompatibel; alter Code kann V4 nicht lesen. Neue Quittungen werden gemeinsam über `i:<Import-ID>` synchronisiert. Die Annahme eines identischen Vorschlags mit gleichen Basisportionen auf zwei Geräten ist idempotent; spätere Rezeptlöschung bleibt bestehen. Abweichende Annahme/Verwerfung oder Portionsentscheidung wird als Konflikt behandelt. Anderslautende IDs mit ähnlichem Namen (normalisiert) oder gleicher URL (ohne gängige Trackingparameter) erzeugen einen Hinweis, keine automatische Löschung. Bei verschiedenen IDs und zeitgleichem Offline-Import kann ein fachliches Duplikat trotzdem entstehen; nach Synchronisation manuell prüfen. Die Quittungen bleiben bei Rezeptlöschung erhalten. Der Import überschreibt keine Gerichte, der Wochenplan bleibt unverändert. Vorgehen zur Konfliktauflösung und zu Sicherungen wie A05a; bei unklarer Synchronisation zunächst abgleichen.
+
+## Prüfliste
+
+- Node-Tests zu Migration, Format, Fehlerfällen, Mengen, Dubletten, gemeinsamem Quittungsstatus, Konflikten, Warteschlange, Löschung und altem Protokoll.
+- Chromium mit simulierter Google-API: Anlage des Eingangs, Vorschau, paralleler Google- und Offline-Zwischenablageimport, Deduplikation, Verwerfen. Bestehende Browser-, A03- und A05a-Szenarien unverändert prüfen.
+- Live nach Veröffentlichung: beide Versionen 0.5.0 prüfen; Eingang in bestehender Tabelle öffnen; drei vorbereitete Beispiele prüfen, einzeln oder gesammelt übernehmen; auf Gerät 2 nach Abgleich sichtbar; wiederholtes Abrufen zeigt keine erneute Übernahme; offline lokale Nutzung testen. Nicht mit simulierten Tests verwechseln.

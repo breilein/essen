@@ -29,6 +29,8 @@ jobs:
           node --check js/core.js
           node --check js/sync-core.js
           node --check js/sync-engine.js
+          node --check js/import-core.js
+          node --check js/import-ui.js
           node --check js/google-sync.js
           node --check js/sync-ui.js
           node --check tests/a05-browser.cjs
@@ -47,5 +49,5 @@ jobs:
         run: node tests/browser.cjs
       - name: A03 Synchronisationstest mit simulierter Google-API
         run: node tests/a03-browser.cjs
-      - name: A05a Produktive Synchronisation mit simulierter Google-API
+      - name: A05a/A05b Produktive Synchronisation und Rezeptimport mit simulierter Google-API
         run: node tests/a05-browser.cjs

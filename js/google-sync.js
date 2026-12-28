@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-const S=root.MealSyncCore;
+const S=root.MealSyncCore,I=root.MealImportCore;
 const SCOPE='https://www.googleapis.com/auth/drive.file',BASE='https://sheets.googleapis.com/v4/spreadsheets';
 const RANGE=encodeURIComponent(S.TAB+'!A1:AO');
 function create(onChange){
@@ -55,6 +55,21 @@ function create(onChange){
  }
  async function read(id){const r=await request(BASE+'/'+S.fileId(id)+'/values/'+RANGE+'?valueRenderOption=UNFORMATTED_VALUE');return r.values||[];}
  async function append(id,rows){return request(BASE+'/'+S.fileId(id)+'/values/'+RANGE+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{range:S.TAB+'!A1:AO',majorDimension:'ROWS',values:rows});}
+ async function inbox(id,create=false){
+   const base=BASE+'/'+S.fileId(id);
+   const fields='?fields=sheets(properties(sheetId,title))';
+   const existing=async()=>((await request(base+fields)).sheets||[]).some(s=>s.properties?.title===I.TAB);
+   if(!await existing()){
+     if(!create)return {exists:false,rows:[]};
+     const sheetId=1400526001;
+     try{await request(base+':batchUpdate','POST',{requests:[
+       {addSheet:{properties:{sheetId,title:I.TAB,gridProperties:{rowCount:I.MAX_ROWS+2,columnCount:5,frozenRowCount:1}}}},
+       {updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},rows:[{values:I.HEADER.map(stringValue=>({userEnteredValue:{stringValue}}))}],fields:'userEnteredValue'}}
+     ]});}catch(e){if(!await existing())throw e;}
+   }
+   const result=await request(base+'/values/'+encodeURIComponent(I.TAB+'!A1:E'+(I.MAX_ROWS+2))+'?valueRenderOption=FORMULA');
+   return {exists:true,rows:result.values||[]};
+ }
  async function loadPicker(){
    if(root.google?.picker)return;
    if(!pickerLoading)pickerLoading=(async()=>{
@@ -74,7 +89,7 @@ function create(onChange){
      }).build().setVisible(true);
    });
  }
- return {connected,clear,preload,connect,newFile,read,append,pick};
+ return {connected,clear,preload,connect,newFile,read,append,pick,inbox};
 }
 root.MealGoogleSync={create};
 })(window);

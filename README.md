@@ -1,7 +1,7 @@
-# Unser Wochenmenü – v0.4.0
+# Unser Wochenmenü – v0.5.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
-Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen und JSON-Notfallsicherungen.
+Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
 
 ## Start
 
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Nach A05a: Rezeptimport (A05b), Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Nach A05b: Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -40,7 +40,7 @@ Nach A05a: Rezeptimport (A05b), Einkaufsliste / Bring!-Test, Inspiration, Wünsc
 
 ## A03 · Gemeinsame Datenspeicherung erproben
 
-[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) Der A03-Zwei-Konten-Test ist nach Nutzerbestätigung erfolgreich abgeschlossen; Google Sheets mit Picker-Dateifreigabe wurde gewählt. Die produktive Synchronisation ist in A05a implementiert und muss auf beiden Geräten abgenommen werden. Kein echtes Google-Konto wird in CI verwendet.
+[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) Der A03-Zwei-Konten-Test ist nach Nutzerbestätigung erfolgreich abgeschlossen; Google Sheets mit Picker-Dateifreigabe wurde gewählt. Die produktive Synchronisation ist in A05a implementiert und wurde vom Nutzer für A05b freigegeben. Kein echtes Google-Konto wird in CI verwendet.
 
 
 ## A04 · Gerichtesammlung und Rezeptdaten (v0.3.0)
@@ -49,4 +49,8 @@ Nach A05a: Rezeptimport (A05b), Einkaufsliste / Bring!-Test, Inspiration, Wünsc
 
 ## A05a · Gemeinsame Nutzung (v0.4.0)
 
-[Einrichtung, Datensicherheit und Praxistest](A05A-SYNCHRONISATION.md). Produktive, privat geteilte Google-Tabelle getrennt von A03, bewusste Erstzusammenführung, Offline-Warteschlange, Konfliktauflösung und zwei unabhängige Bewertungen. Schema 3 migriert v1/v2 beim Lesen; die lokale Datensicherung bleibt erhalten. Vor Update und erster Verbindung auf beiden Geräten sichern. Keine Produktionsdaten oder Schlüssel ins Repository. Live-Abnahme steht aus. A05b: komfortabler Rezeptimport (vorgesehen: ChatGPT-Rezepteingang und Zwischenablage).
+[Einrichtung, Datensicherheit und Praxistest](A05A-SYNCHRONISATION.md). Produktive, privat geteilte Google-Tabelle getrennt von A03, bewusste Erstzusammenführung, Offline-Warteschlange, Konfliktauflösung und zwei unabhängige Bewertungen. Schema 3 migriert v1/v2 beim Lesen; die lokale Datensicherung bleibt erhalten. Vor Update und erster Verbindung auf beiden Geräten sichern. Keine Produktionsdaten oder Schlüssel ins Repository. A05a wurde zusammengeführt und vom Nutzer für den nächsten Meilenstein freigegeben.
+
+## A05b · Rezeptimport (v0.5.0)
+
+[Rezeptimport: Bedienung, Datenformat und Abnahme](A05B-REZEPTIMPORT.md). Vorschläge aus ChatGPT werden im privaten Blatt `Rezepteingang` oder per Einfügen eines Rezeptpakets bereitgestellt; erst nach Vorschau und Bestätigung in die Sammlung übernommen. Quittungen verhindern Wiederholungen. Schema 4 migriert Version 1–3; aktualisiere beide Geräte, bevor Du Rezepte importierst.

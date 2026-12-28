@@ -21,7 +21,7 @@ function worker({fail=false}={}){
 test('precache includes complete app shell and all files exist',async()=>{
   const w=worker();await w.lifecycle('install');
   assert.equal(w.skipped,0);
-  assert.equal(w.requests.length,14);
+  assert.equal(w.requests.length,16);
   for(const req of w.requests){assert.equal(req.cache,'reload');assert.ok(req.url.startsWith(scope));assert.ok(fs.existsSync(path.join(root,new URL(req.url).pathname.slice('/essen/'.length))))}
   const files=['js/sync-core.js','js/sync-engine.js','js/google-sync.js','js/sync-ui.js','js/core.js','js/storage.js','js/app.js','js/pwa.js','css/app.css','icons/icon-192.png','icons/icon-512.png','manifest.webmanifest','index.html'];
   for(const f of files)assert.ok(w.requests.some(r=>r.url===scope+f),f);
