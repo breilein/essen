@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 28.12.2026 · A01–A03 erfolgreich abgenommen; A04 v0.3.0 zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
+Stand: 28.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zur technischen Prüfung und Geräteabnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
@@ -16,7 +16,8 @@ Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und i
 | Grundlage | A02 | PWA bereitstellen und absichern | GitHub Pages, mobile Installation, Offline-Start, Wochenwechsel, Wiederherstellung aus Sicherung, automatisierte Tests; sinnvolle Branch-Regeln | Pages aktivieren, auf beiden Smartphones testen, Branch-Regeln bestätigen |
 | Daten und Zusammenarbeit | A03 | Synchronisationsverfahren erproben | Kleiner Test mit nicht vertraulichen Beispieldaten; Google Drive als Favorit, ggf. Vergleich mit einem schlanken alternativen Verfahren. Zugriffsrechte, Anmeldung, Kosten, Konflikte, Offline-Rückfall bewerten | Bei Bedarf Google-Projekt/Konto freigeben, gemeinsam über die Speicherlösung entscheiden |
 | Daten und Zusammenarbeit | A04 | Gerichtesammlung und Datenmodell | Basisportionen, strukturierte Zutaten (Mengen/Einheiten), aktive/Gesamtzeit, Kategorien/Tags, Quellen/Buchseiten, Vorkochen/Einfrieren, Suche, Rezepteditor; Migration der v0.1 | Felder und Kategorien anhand weniger eigener Beispielrezepte bestätigen |
-| Daten und Zusammenarbeit | A05 | Gemeinsame Nutzung auf beiden Geräten | Gewählte Synchronisation produktiv integrieren, beide Profile, gemeinsame Datei bzw. Datenhaltung, Änderungsabgleich und Konfliktanzeige, lokale Sicherung und Offline-Strategie | Beide Geräte verbinden, parallele Änderungen, Offline-/Wiederverbindung an beiden Geräten testen |
+| Daten und Zusammenarbeit | A05a | Gemeinsame Nutzung auf beiden Geräten | Produktive Google-Sheets-Synchronisation, gemeinsame Datei, sichere Erstzusammenführung, Änderungsabgleich, Konflikte, Offline-Strategie; gemeinsamer Favorit, getrennte Bewertungen 1–10 (bisherige Vorkoch-/Einfriermerkmale entfallen) | Beide Geräte verbinden, parallele Änderungen, Offline-/Wiederverbindung an beiden Geräten testen |
+| Daten und Zusammenarbeit | A05b | Komfortabler Rezeptimport | Einzel- und Sammelimport aus ChatGPT: Link, Foto, PDF, Text; vorgeschlagener separater Rezepteingang in derselben privaten Google-Tabelle mit bestätigter Übernahme, Zwischenablage als Fallback, Duplikatprüfung | Schreibzugriff des privaten Connectors auf die neue Datei und die drei ersten Rezeptbeispiele testen |
 | Einkauf | A06 | Automatische Wochen-Einkaufsliste | Portionenskalierung, identische Zutaten mit kompatiblen Einheiten addieren, Aufwärmtag nicht doppelt zählen, Vorräte abwählen, Zusatzartikel und Kopierexport | Beispielwoche mit realen Mengen prüfen |
 | Einkauf | A07 | Bring!-Anbindung | Offizielle Import-/Teilen-Möglichkeiten mit Testdaten erproben; sofern belastbar, komfortable Übergabe, ansonsten zuverlässiger Kopierexport. Inoffizielle Schnittstellen nur nach gesonderter Entscheidung; keine Passwörter im Frontend | Übertragung in die eigene Bring!-Liste testen; Variante auswählen |
 | Inhalte | A08 | Inspiration und Rezeptsammlung ausbauen | Suchbare Inspirationsansicht; ca. 50 ausgewählte kostenlose Rezeptverweise in überschaubaren Gruppen; eigene Kochbuchrezepte, Cookit, Weblinks, eigene Kreationen. Keine vollständigen fremden Rezepttexte/-fotos im öffentlichen Repository | Quellen/Filter bewerten, persönliche Gerichte ergänzen; Auswahl freigeben |
@@ -25,13 +26,14 @@ Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und i
 
 A03: [Machbarkeitsprüfung und Live-Ergebnis](A03-SYNCHRONISATION.md).
 A04: [Rezeptdatenmodell und Abnahme](A04-REZEPTDATEN.md).
+A05a: [Produktive Einrichtung und Abnahme](A05A-SYNCHRONISATION.md).
 
 ## Entscheidungspunkte
 
 - A02: öffentliche GitHub-Pages-Web-App, ausschließlich Programmcode öffentlich; keine private Datendatei im Repo.
 - A03: Google Drive / Sheets gewählt; Google Picker für die einmalige Dateiautorisierung des zweiten Kontos. Geräteübergreifendes Lesen/Schreiben bestätigt. Live-Konflikt-/Offline- und Komforttests folgen erneut in A05. Manueller JSON-Austausch bleibt Rückfalllösung. Keine kostenpflichtige Datenbank ohne ausdrückliche Zustimmung.
 - A04: wenige Pflichtfelder für schnelle Erfassung; strukturierte Zutaten nur dort zwingend, wo die Einkaufsliste automatisch berechnet werden soll.
-- A05: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Nutzerprofile und Synchr.-Status müssen verständlich sein.
+- A05a: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Gemeinsamer Favorit und zwei unabhängige Bewertungen vorgezogen, Vorkochen/Einfrieren entfernt. A05b: keine direkte Bearbeitung des Ereignisprotokolls durch ChatGPT; separater validierter Rezepteingang, Bestätigung und Kopierfallback, nach Live-Abnahme A05a.
 - A07: offiziell unterstützte Bring!-Übergabe bevorzugen; kein Versprechen direkter Wochenlisten-Synchronisierung vor Praxistest.
 - A08: Quellenlinks und eigene ergänzende Angaben; Quellenprüfung und keine unberechtigte Veröffentlichung fremder geschützter Inhalte.
 - A10: Funktion ohne kostenpflichtigen KI-Dienst aus regelbasierter Logik, externe KI nur optional und nach Entscheidung.

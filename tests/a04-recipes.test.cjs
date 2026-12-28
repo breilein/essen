@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'), C=require(
 const dish=()=>({...C.initial().recipes[0],name:'Gemüsepfanne',category:'Vegetarisch',basePortions:2,activeMinutes:15,minutes:30,
   ingredients:[{name:'Kartoffeln',amount:400,unit:'g'},{name:'Öl',amount:0.5,unit:'EL'},{name:'Pfeffer',amount:null,unit:''}],
   tags:['schnell','mediterran'],source:'Eigenes Kochbuch',sourcePage:'34',sourceUrl:'https://example.test/recipe',notes:'Eigene Notiz',
-  makeAhead:true,freezable:false});
+  favorite:true,ratingA:9,ratingB:8});
 test('complete recipe structure round-trips losslessly through JSON',()=>{
   const r=dish(),state=C.initial();state.recipes[0]=r;
   assert.deepEqual(C.validate(JSON.parse(JSON.stringify(state))),state);
@@ -15,7 +15,7 @@ test('legacy migration preserves all fields and linked plan entries',()=>{
   const initial=C.initial();const current=C.saveDay(initial,'2027-01-03',{type:'cook',recipeId:'demo-1',portions:6,text:'',note:'Notiz',sourceDate:null},true);
   const old={version:1,recipes:current.recipes.map(({id,name,category,minutes,source})=>({id,name,category,minutes,source})),plan:current.plan};
   old.recipes[1].source='Buch, Seite 42';const migrated=C.validate(old);
-  assert.equal(migrated.version,2);assert.deepEqual(migrated.plan,old.plan);
+  assert.equal(migrated.version,3);assert.deepEqual(migrated.plan,old.plan);
   for(let i=0;i<old.recipes.length;i++)assert.deepEqual(migrated.recipes[i],{...old.recipes[i],...C.recipeDefaults()});
   assert.deepEqual(C.validate(migrated),migrated);
 });
@@ -47,14 +47,14 @@ test('case-insensitive tag deduplication; search matches ingredients, tags and s
   const r=C.validateRecipe({...dish(),tags:[' schnell ','SCHNELL','mediterran']});
   assert.deepEqual(r.tags,['schnell','mediterran']);assert.ok(C.matchesRecipe(r,'kartoffeln Schnell'));
   assert.ok(C.matchesRecipe(r,'kochbuch 34'));assert.ok(!C.matchesRecipe(r,'Kuchen'));
-  assert.ok(C.matchesRecipe(r,'','Vegetarisch','makeAhead'));assert.ok(!C.matchesRecipe(r,'','Fisch'));
-  assert.ok(!C.matchesRecipe(r,'','','freezable'));
+  assert.ok(C.matchesRecipe(r,'','Vegetarisch','favorite'));assert.ok(!C.matchesRecipe(r,'','Fisch'));
+  assert.ok(!C.matchesRecipe({...r,favorite:false},'','','favorite'));
   assert.throws(()=>C.validateRecipe({...r,tags:Array(21).fill('a')}),/20 Stichwörter/);
 });
-test('missing version-2 fields or unexpected future versions cannot be silently downgraded',()=>{
+test('missing required fields or unexpected future versions cannot be silently downgraded',()=>{
   const state=C.initial();delete state.recipes[0].ingredients;
   assert.throws(()=>C.validate(state),/Zutaten/);
-  assert.throws(()=>C.validate({version:3,recipes:[],plan:{}}),/Dateiformat/);
+  assert.throws(()=>C.validate({version:4,recipes:[],plan:{}}),/Dateiformat/);
 });
 test('upgrading recipe fields keeps references and does not change planned quantities',()=>{
   const state=C.saveDay(C.initial(),'2027-01-03',{type:'cook',recipeId:'demo-1',portions:4,text:'',note:'',sourceDate:null},true);

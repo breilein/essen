@@ -1,0 +1,151 @@
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealSyncCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C){
+'use strict';
+const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS=40,CHUNK=20000,MAX_EVENTS=12000;
+const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
+const empty=()=>({version:C.version,recipes:[],plan:{}});
+const blank=()=>({data:empty(),revisions:{},conflicts:[]});
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const clone=C.clone;
+const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const eventId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
+const keyValid=k=>typeof k==='string'&&/^[rfabp]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='p'||/^\d{4}-\d{2}-\d{2}$/.test(k.slice(2)));
+const val=(m,k)=>m.get(k)??null;
+const rev=(p,k)=>Object.hasOwn(p.revisions,k)?p.revisions[k]:null;
+function fileId(raw){
+ const s=String(raw).trim();if(/^[a-zA-Z0-9_-]{10,150}$/.test(s))return s;
+ try{const u=new URL(s);if(u.origin==='https://docs.google.com'){const m=u.pathname.match(/^\/spreadsheets\/d\/([a-zA-Z0-9_-]{10,150})(?:\/|$)/);if(m)return m[1];}}catch(e){}
+ throw Error('Bitte einen gültigen Google-Tabellenlink oder die Datei-ID eingeben.');
+}
+function slots(data){
+ const m=new Map();
+ for(const r of data.recipes){const {favorite,ratingA,ratingB,...content}=r;m.set('r:'+r.id,content);m.set('f:'+r.id,favorite);m.set('a:'+r.id,ratingA);m.set('b:'+r.id,ratingB);}
+ for(const [d,p] of Object.entries(data.plan))m.set('p:'+d,p);
+ return m;
+}
+function fromSlots(m){
+ const data=empty();
+ for(const [k,v] of m){if(v===null)continue;const id=k.slice(2);if(k.startsWith('r:'))data.recipes.push({...v,favorite:val(m,'f:'+id)??false,ratingA:val(m,'a:'+id),ratingB:val(m,'b:'+id)});else if(k.startsWith('p:'))data.plan[id]=v;
+ else if(!m.get('r:'+id))throw Error('Das zugehörige Gericht fehlt.');}
+ // Stable order makes comparison independent of which device joined first.
+ data.recipes.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ data.plan=Object.fromEntries(Object.entries(data.plan).sort(([a],[b])=>a.localeCompare(b)));
+ return C.validate(data);
+}
+function diff(before,after){
+ const a=slots(before),b=slots(after),keys=new Set([...a.keys(),...b.keys()]);
+ // Guard all preference slots atomically when creating or deleting a recipe.
+ const guard=new Set();
+ for(const k of keys)if(k.startsWith('r:')&&((val(a,k)===null)!==(val(b,k)===null)))for(const prefix of ['r','f','a','b'])guard.add(prefix+k.slice(1));
+ return [...new Set([...keys,...guard])].sort().filter(k=>guard.has(k)||!eq(val(a,k),val(b,k))).map(key=>({key,before:val(a,key),after:val(b,key)}));
+}
+function checkValue(k,v){
+ if(v===null)return;
+ const t=k[0],id=k.slice(2);
+ if(t==='r'){
+   if(!obj(v)||v.id!==id)throw Error('Ungültiger Rezeptbezug im Protokoll.');
+   const {favorite,ratingA,ratingB,...canonical}=C.validateRecipe({...v,favorite:false,ratingA:null,ratingB:null});
+   if(!eq(v,canonical))throw Error('Ungültiges Rezept im Protokoll.');
+ }else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
+ else if(t==='a'||t==='b'){if(!C.ratingValue(v))throw Error('Ungültige Bewertung.');}
+ else{
+   if(!obj(v)||!['cook','warm','out','free'].includes(v.type)||!(v.recipeId===null||typeof v.recipeId==='string'&&v.recipeId.length<=150)||!(v.sourceDate===null||typeof v.sourceDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.sourceDate))||typeof v.text!=='string'||v.text.length>160||typeof v.note!=='string'||v.note.length>500||!(v.portions===null||Number.isInteger(v.portions)&&v.portions>=1&&v.portions<=24)||Object.keys(v).sort().join(',')!=='note,portions,recipeId,sourceDate,text,type')throw Error('Ungültiger Planungseintrag im Protokoll.');
+ }
+}
+function validateEvent(e){
+ if(!obj(e)||!eventId(e.id)||!['A','B'].includes(e.device)||typeof e.time!=='string'||!Number.isFinite(Date.parse(e.time))||!(e.resolves===null||eventId(e.resolves)&&e.resolves!==e.id)||!Array.isArray(e.changes)||e.changes.length>70000||(!e.resolves&&!e.changes.length))throw Error('Ungültiges Änderungsereignis.');
+ const keys=new Set();
+ for(const ch of e.changes){
+   if(!obj(ch)||!keyValid(ch.key)||keys.has(ch.key)||!(ch.base===null||eventId(ch.base))||!Object.hasOwn(ch,'before')||!Object.hasOwn(ch,'after'))throw Error('Ungültiger Änderungsbezug.');
+   keys.add(ch.key);checkValue(ch.key,ch.before);checkValue(ch.key,ch.after);
+ }
+ const clean={id:e.id,device:e.device,time:e.time,resolves:e.resolves,changes:e.changes.map(ch=>({key:ch.key,base:ch.base,before:ch.before,after:ch.after}))};
+ if(new TextEncoder().encode(JSON.stringify(clean)).length>700000)throw Error('Diese einzelne Änderung ist zu groß. Bitte in kleineren Schritten speichern.');
+ return clean;
+}
+function createEvent(projection,next,meta){
+ const changes=diff(projection.data,C.validate(next)).map(ch=>({...ch,base:rev(projection,ch.key)}));
+ if(!changes.length)return null;
+ return validateEvent({...meta,resolves:null,changes});
+}
+function resolution(projection,conflictId,choice,meta){
+ const conflict=projection.conflicts.find(x=>x.event.id===conflictId);
+ if(!conflict||!['online','proposal'].includes(choice))throw Error('Dieser Konflikt ist nicht mehr verfügbar.');
+ const m=slots(projection.data);
+ const changes=conflict.event.changes.map(ch=>({key:ch.key,base:rev(projection,ch.key),before:val(m,ch.key),after:choice==='online'?val(m,ch.key):ch.after}));
+ const e=validateEvent({...meta,resolves:conflictId,changes});
+ const preview=apply(projection,e);
+ if(preview.conflicts.some(x=>x.event.id===conflictId))throw Error('Der Vorschlag ist nicht mit der aktuellen Planung vereinbar. Behalte den gemeinsamen Stand und bearbeite die betroffenen Einträge danach gezielt.');
+ return e;
+}
+// Events are transactions: verify every touched revision and then validate the whole graph.
+// Only the append order defines the canonical shared state. Rejected proposals remain in the log.
+function apply(p,e){
+ const m=slots(p.data),target=e.resolves&&p.conflicts.find(x=>x.event.id===e.resolves);
+ if(e.resolves&&!target)return p; // another device has already resolved it
+ function reject(reason){
+   if(e.resolves)return p; // original proposal remains unresolved; stale resolution changes nothing
+   return {...p,conflicts:[...p.conflicts,{event:e,reason}]};
+ }
+ for(const ch of e.changes){if(rev(p,ch.key)!==ch.base||!eq(val(m,ch.key),ch.before))return reject('Ein betroffener Eintrag wurde inzwischen geändert.');}
+ for(const ch of e.changes){if(ch.after===null)m.delete(ch.key);else m.set(ch.key,ch.after);}
+ let data;
+ try{data=fromSlots(m);}catch(err){return reject('Die Änderung passt nicht zum aktuellen Rezept- und Wochenplan: '+err.message);}
+ const revisions={...p.revisions};for(const ch of e.changes)if(!eq(ch.before,ch.after)||!e.resolves)revisions[ch.key]=e.id;
+ return {data,revisions,conflicts:e.resolves?p.conflicts.filter(x=>x.event.id!==e.resolves):p.conflicts};
+}
+function row(e){
+ const s=JSON.stringify(validateEvent(e)),r=[e.id];
+ // Avoid splitting surrogate pairs (emoji) across cells.
+ let i=0;while(i<s.length){let end=Math.min(i+CHUNK,s.length);if(end<s.length&&/[\uD800-\uDBFF]/.test(s[end-1]))end--;r.push(s.slice(i,end));i=end;}
+ if(r.length>CHUNKS+1)throw Error('Änderung zu groß. Bitte in kleineren Schritten speichern.');
+ return r;
+}
+function decode(rows){
+ if(!Array.isArray(rows)||!eq(rows[0],HEADER))throw Error('Keine gültige produktive Wochenmenü-Tabelle. Die A03-Testdatei darf nicht verwendet werden.');
+ if(rows.length>MAX_EVENTS+1)throw Error('Das Änderungsprotokoll ist zu groß. Bitte vor weiteren Änderungen eine Sicherung erstellen und Wartung klären.');
+ return rows.slice(1).map(r=>{
+   if(!Array.isArray(r)||r.length<2||r.length>CHUNKS+1||r.some(x=>typeof x!=='string'))throw Error('Beschädigte Protokollzeile.');
+   let e;try{e=validateEvent(JSON.parse(r.slice(1).join('')));}catch(err){throw Error('Beschädigtes Änderungsprotokoll: '+err.message);}
+   if(e.id!==r[0])throw Error('Widersprüchliche Ereignis-ID.');
+   return e;
+ });
+}
+function replay(events,start=blank()){
+ const seen=new Map();let projection=start;
+ for(const raw of events){
+   const e=validateEvent(raw),serial=JSON.stringify(e);
+   if(seen.has(e.id)){if(seen.get(e.id)!==serial)throw Error('Widersprüchliche doppelte Ereignis-ID. Abgleich gestoppt.');continue;}
+   seen.set(e.id,serial);projection=apply(projection,e);
+ }
+ return {projection,seen};
+}
+function project(meta){return replay(meta.pending,meta.base).projection;}
+function validateMeta(m){
+ if(!obj(m)||fileId(m.fileId)!==m.fileId||!['A','B'].includes(m.device)||!obj(m.base)||!obj(m.base.revisions)||!Array.isArray(m.base.conflicts)||!Array.isArray(m.pending)||m.pending.length>1000||!Number.isInteger(m.count)||m.count<0||m.count>MAX_EVENTS||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)||!(m.lastSync===null||typeof m.lastSync==='string'&&Number.isFinite(Date.parse(m.lastSync))))throw Error('Lokale Synchronisationsdaten sind beschädigt.');
+ const data=C.validate(m.base.data);
+ for(const [k,v] of Object.entries(m.base.revisions))if(!keyValid(k)||!eventId(v))throw Error('Ungültige lokale Revision.');
+ const conflicts=m.base.conflicts.map(x=>{if(!obj(x)||typeof x.reason!=='string')throw Error('Ungültiger Konflikt.');return {event:validateEvent(x.event),reason:x.reason};});
+ const pending=m.pending.map(validateEvent);if(new Set(pending.map(e=>e.id)).size!==pending.length)throw Error('Doppelte lokale Vormerkung.');
+ const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts},pending,count:m.count,digest:m.digest,lastSync:m.lastSync};
+ project(clean);return clean;
+}
+function mergeInitial(local,online,choice){
+ const l=slots(C.validate(local)),o=slots(C.validate(online)),m=new Map(o);
+ if(!['merge-online','merge-local','online'].includes(choice))throw Error('Bitte eine Zusammenführung auswählen.');
+ if(choice!=='online'){
+   for(const [k,v] of l){
+     // When a recipe exists on both sides its content/preferences are compared independently.
+     const recipeKey='r:'+k.slice(2);
+     if(!o.has(k)||choice==='merge-local'||(['a','b'].includes(k[0])&&val(o,k)===null&&v!==null))m.set(k,v);
+     // unmatched preferences are already registered by the corresponding new recipe
+     if(k[0]!=='p'&&!l.has(recipeKey))throw Error('Ungültiger lokaler Bestand.');
+   }
+ }
+ return fromSlots(m);
+}
+function compareInitial(local,online){
+ const l=slots(local),o=slots(online);
+ return [...l].filter(([k,v])=>o.has(k)&&!eq(v,val(o,k))).map(([key,value])=>({key,local:value,online:val(o,key)}));
+}
+return {TAB,TITLE,HEADER,CHUNKS,MAX_EVENTS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,replay,project,validateMeta,mergeInitial,compareInitial};
+});

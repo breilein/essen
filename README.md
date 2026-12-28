@@ -1,18 +1,18 @@
-# Unser Wochenmenü – v0.3.0
+# Unser Wochenmenü – v0.4.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
-Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung und JSON-Sicherungen.
+Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen und JSON-Notfallsicherungen.
 
 ## Start
 
 - Für eine lokale Ansicht ZIP entpacken und `index.html` öffnen. Die Browser können Dateizugriff und lokalen Speicher unterschiedlich behandeln. Zuverlässiger: im entpackten Verzeichnis `python3 -m http.server 8000` starten und http://localhost:8000 öffnen.
 - Für GitHub Pages die Dateien im öffentlichen Repository in dessen Wurzel ablegen, unter Settings → Pages → Deploy from a branch → main / (root) bereitstellen. Die PWA wird über die HTTPS-Adresse installiert.
-- In der PWA „Daten & App“ für Sicherung/Import öffnen. Import ersetzt den Datenstand erst nach Bestätigung. Vorher sichern. Es findet noch keine automatisierte Synchronisierung statt.
+- In der PWA „Daten & App“ für Sicherung/Import öffnen. Import ersetzt einen rein lokalen Datenstand erst nach Bestätigung. Vorher sichern. Für die gemeinsame Nutzung siehe A05a unten.
 - Bei einer späteren Bereitstellung unter einer anderen Webadresse entsteht ein eigener Browser-Speicher. Eine zuvor lokal exportierte Sicherung kann dort importiert werden.
 
 ## Projektstruktur
 
-`index.html` enthält die Oberfläche, `css/app.css` das Design, `js/core.js` die Daten- und Kalenderlogik, `js/app.js` die Bedienlogik. Manifest, Service Worker und Icons bilden die PWA-Basis. Keine externen Laufzeitbibliotheken.
+`index.html` enthält die Oberfläche, `css/app.css` das Design, `js/core.js` die Daten- und Kalenderlogik, `js/app.js` die Bedienlogik. Manifest, Service Worker und Icons bilden die PWA-Basis. Keine externen Laufzeitbibliotheken für die lokale Anwendung; Google Identity Services und Picker werden nur für den Online-Abgleich geladen.
 
 ## Planung
 
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Gemeinsame Google-Drive-Synchronisation (A05), Einkaufsliste / Bring!-Test, Inspiration, Bewertungen und Statistik. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Nach A05a: Rezeptimport (A05b), Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -40,9 +40,13 @@ Gemeinsame Google-Drive-Synchronisation (A05), Einkaufsliste / Bring!-Test, Insp
 
 ## A03 · Gemeinsame Datenspeicherung erproben
 
-[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) Der A03-Zwei-Konten-Test ist nach Nutzerbestätigung erfolgreich abgeschlossen; Google Sheets mit Picker-Dateifreigabe wurde gewählt. Die produktive Synchronisation folgt mit A05. Kein echtes Google-Konto wird in CI verwendet.
+[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) Der A03-Zwei-Konten-Test ist nach Nutzerbestätigung erfolgreich abgeschlossen; Google Sheets mit Picker-Dateifreigabe wurde gewählt. Die produktive Synchronisation ist in A05a implementiert und muss auf beiden Geräten abgenommen werden. Kein echtes Google-Konto wird in CI verwendet.
 
 
 ## A04 · Gerichtesammlung und Rezeptdaten (v0.3.0)
 
-[Rezeptdatenmodell, Migration und manuelle Abnahme](A04-REZEPTDATEN.md). Bestehende Sicherungen und lokale Daten der Schemaversion 1 werden beim Lesen auf Version 2 erweitert; geschrieben wird die neue Version erst bei der nächsten erfolgreichen Speicherung. Export vor Aktualisierung empfohlen. Die PWA ist weiterhin vollständig lokal/offline nutzbar. Es werden keine Rezeptdaten oder Schlüssel öffentlich gespeichert.
+[Rezeptdatenmodell, Migration und manuelle Abnahme](A04-REZEPTDATEN.md). Bestehende Sicherungen und lokale Daten der Schemaversion 1 werden beim Lesen auf Version 2 erweitert; geschrieben wird die neue Version erst bei der nächsten erfolgreichen Speicherung. Export vor Aktualisierung empfohlen. Die PWA bleibt lokal/offline nutzbar. A04 wurde praktisch abgenommen; A05a ersetzt die beiden Vorkoch-/Einfriermerkmale durch Favorit und zwei Bewertungen.
+
+## A05a · Gemeinsame Nutzung (v0.4.0)
+
+[Einrichtung, Datensicherheit und Praxistest](A05A-SYNCHRONISATION.md). Produktive, privat geteilte Google-Tabelle getrennt von A03, bewusste Erstzusammenführung, Offline-Warteschlange, Konfliktauflösung und zwei unabhängige Bewertungen. Schema 3 migriert v1/v2 beim Lesen; die lokale Datensicherung bleibt erhalten. Vor Update und erster Verbindung auf beiden Geräten sichern. Keine Produktionsdaten oder Schlüssel ins Repository. Live-Abnahme steht aus. A05b: komfortabler Rezeptimport (vorgesehen: ChatGPT-Rezepteingang und Zwischenablage).

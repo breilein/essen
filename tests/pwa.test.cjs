@@ -21,9 +21,9 @@ function worker({fail=false}={}){
 test('precache includes complete app shell and all files exist',async()=>{
   const w=worker();await w.lifecycle('install');
   assert.equal(w.skipped,0);
-  assert.equal(w.requests.length,10);
+  assert.equal(w.requests.length,14);
   for(const req of w.requests){assert.equal(req.cache,'reload');assert.ok(req.url.startsWith(scope));assert.ok(fs.existsSync(path.join(root,new URL(req.url).pathname.slice('/essen/'.length))))}
-  const files=['js/core.js','js/storage.js','js/app.js','js/pwa.js','css/app.css','icons/icon-192.png','icons/icon-512.png','manifest.webmanifest','index.html'];
+  const files=['js/sync-core.js','js/sync-engine.js','js/google-sync.js','js/sync-ui.js','js/core.js','js/storage.js','js/app.js','js/pwa.js','css/app.css','icons/icon-192.png','icons/icon-512.png','manifest.webmanifest','index.html'];
   for(const f of files)assert.ok(w.requests.some(r=>r.url===scope+f),f);
 });
 test('install failure rejects rather than activating broken update',async()=>{
@@ -66,7 +66,7 @@ test('manifest matches subpath, correctly-sized icon files and version shown',()
   assert.ok(html.includes('Entwicklungsstand · '+source.match(/VERSION='([^']+)'/)[1]));
   for(const m of html.matchAll(/(?:src|href)="([^"]+\.(?:png|css|js|webmanifest))"/g))assert.ok(fs.existsSync(path.join(root,m[1])),m[1]);
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length);
-  for(const file of ['app.js','pwa.js']){
+  for(const file of ['app.js','pwa.js','sync-ui.js']){
     const js=fs.readFileSync(path.join(root,'js',file),'utf8');
     for(const m of js.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);
   }
