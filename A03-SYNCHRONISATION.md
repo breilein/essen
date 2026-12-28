@@ -1,8 +1,14 @@
 # A03 – Gemeinsamer Datenspeicher: Machbarkeitstest
 
-Stand: 28.12.2026. A02 wurde auf dem Pixel 10 erfolgreich abgenommen. A03 ist bewusst getrennt von der produktiven PWA v0.2.0. Es werden ausschließlich fiktive Testwerte benutzt. Keine Migration und keine Änderung der bisherigen Wochenpläne.
+Stand: 28.12.2026. A02 wurde auf dem Pixel 10 erfolgreich abgenommen. A03 ist bewusst getrennt von der produktiven PWA. Es werden ausschließlich fiktive Testwerte benutzt. Keine Migration und keine Änderung der bisherigen Wochenpläne.
 
-## 1. Vergleich und Empfehlung
+## 0. Ergebnis und Entscheidung (28.12.2026)
+
+Der Nutzer hat den praktischen Zwei-Geräte-Test mit Pixel 10 und Pixel 9 (zwei private Google-Konten) erfolgreich bestätigt. Der direkte Dateizugriff des zweiten Kontos meldete zunächst HTTP 403 bzw. 404, obwohl die Datei in Google Tabellen selbst zugänglich war. Der eingeschränkte OAuth-Scope blieb unverändert. Nach zusätzlicher Aktivierung des Google Picker, einem eingeschränkten Browser-API-Key und Auswahl derselben freigegebenen Tabelle konnte B Testdaten schreiben, die A anschließend abrief. Damit ist Google Drive / Sheets als gemeinsamer Speicher für A05 ausgewählt.
+
+A03 ist als Machbarkeitsprüfung abgenommen. Parallele Konflikte und Offline-Wiederholungen sind automatisiert mit simuliertem Anbieter geprüft; separate reale Konflikt-/Offline-Abnahmen und Anmeldekomfort wurden nicht ausdrücklich bestätigt und bleiben Aufgaben für A05. Keine echten Kennungen, Dateilinks oder Schlüssel im Repo. Die A03-Datei bleibt eine separate Testdatei, nicht der spätere produktive Speicher.
+
+## 1. Vergleich und Empfehlung (ursprünglicher Prüfrahmen)
 
 | Verfahren | Pluspunkte | Einschränkung |
 |---|---|---|
@@ -53,16 +59,16 @@ Echte Geräte- und Dateifreigabetests sind erst nach eigener Google-Konfiguratio
 ## 4. Optionaler Picker-Fallback (nur wenn direkter gemeinsamer Zugriff scheitert)
 
 1. Im selben Google-Cloud-Projekt unter API-Bibliothek zusätzlich **Google Picker API** aktivieren.
-2. Unter APIs & Services → Credentials einen API-Key erstellen. **Application restrictions: Websites**, erlaubte Referrer `https://breilein.github.io/*` (ggf. zusätzlich exakt `https://breilein.github.io`, je nach Oberfläche). **API restrictions: Restrict key → Google Picker API**. Keine unbeschränkten Keys. Die Projektnummer (nicht Projekt-ID) aus den Projektinformationen kopieren.
+2. Unter APIs & Services → Credentials einen API-Key erstellen. **Application restrictions: Websites**, erlaubte Referrer `https://breilein.github.io/*` und `https://docs.google.com/*` (Picker wird von Google eingebettet). **API restrictions: Restrict key → Google Picker API und Google Drive API**. Keine unbeschränkten Keys. Die Projektnummer (nicht Projekt-ID) aus den Projektinformationen kopieren.
 3. Auf B im Test den Abschnitt „Dateiauswahl als Alternative“ öffnen, Projektnummer und eingeschränkten Browser-Key eintragen, mit Google verbinden und die freigegebene A03-Testtabelle im Picker auswählen. Der Picker soll den Dateizugriff gezielt autorisieren.
 4. In der Testseite niemals OAuth-Client-Secret, Service-Account-Schlüssel oder Zugangstoken eintragen; Picker-Key wird nicht dauerhaft gespeichert. Sollte es auch über Picker scheitern, keine breiteren Zugriffsumfänge freigeben – dann weitere Alternative bewerten.
 
 [Google Picker Web-Integration](https://developers.google.com/workspace/drive/picker/guides/web-picker), [API-Key beschränken](https://docs.cloud.google.com/api-keys/docs/add-restrictions-api-keys).
 
-## 5. Freigabekriterien
+## 5. Freigabekriterien für den ursprünglichen Test und weiterführende A05-Abnahme
 
 - Beide Konten können dieselbe zugriffsgeschützte Testdatei lesen und schreiben.
 - Wiederholte Sendungen, parallele Vorschläge und Offline-Vormerkungen führen nicht zu stillschweigendem Datenverlust.
 - Der Anmeldeaufwand ist alltagstauglich; kurze OAuth-Zugriffstoken müssen nach Ablauf durch eine Nutzeraktion erneuert werden. Die PWA-Testseite speichert keine Refresh-Tokens und verwendet keinen Backend-Dienst.
 - Die Protokolllogik wurde automatisiert geprüft; echte Google-API-Aufrufe und Kontenfreigaben müssen noch manuell bestätigt werden.
-- Erst nach Entscheidung folgt A04 (Rezeptschema) und A05 (produktive Integration, Abgleich, Konfliktauflösung und Sicherung). Bis dahin bleibt die produktive PWA v0.2.0 unverändert.
+- A04 (Rezeptschema) folgt nach der oben dokumentierten Entscheidung. A05 übernimmt die produktive Integration einschließlich Abgleich, Konfliktauflösung und Sicherung.

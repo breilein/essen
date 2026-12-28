@@ -31,14 +31,16 @@
     </section>
     <section id="recipeView" hidden aria-labelledby="recipeHeading">
       <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Gericht</button></div>
-      <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Gericht suchen …">
+      <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
+      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Geeignet für</label><select id="recipeUseFilter"><option value="">Alle Gerichte</option><option value="makeAhead">Vorkochen</option><option value="freezable">Einfrieren</option></select></div></div>
+      <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
       <article class="panel"><h3>Lokale Speicherung</h3><p>Der Wochenplan und die Gerichte werden in diesem Browser gespeichert. Für den Austausch mit einem zweiten Gerät kannst Du eine Sicherungsdatei exportieren und dort importieren. Automatische Synchronisierung folgt später. Beim Löschen der Browserdaten können lokale Einträge verloren gehen.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="primary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.2.0</h3><p>Der Wochenplan, die einfache Gerichtesammlung und der Datenaustausch sind die erste Ausbaustufe. Zutaten, Inspiration, Bring!, Bewertungen, Statistik und automatische Synchronisation folgen in getrennten Entwicklungsschritten.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.3.0</h3><p>Wochenplan und erweiterte Gerichtesammlung mit Zutaten und Portionsberechnung. Eure Google-Drive-Verbindung wurde getrennt erfolgreich erprobt. Die gemeinsame Synchronisation folgt mit A05; Einkaufsliste, Bring! und weitere Funktionen später.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -55,7 +57,7 @@
       <select id="mealType"><option value="cook">Kochen</option><option value="warm">Aufwärmen / Reste</option><option value="out">Auswärts essen</option><option value="free">Keine eigene Zubereitung</option></select>
       <div id="recipeField"><label for="planRecipe">Gericht</label><select id="planRecipe"></select><button type="button" class="text-button" id="addFromPlan">+ Neues Gericht anlegen</button></div>
       <div id="customField" hidden><label for="planText">Bezeichnung (optional)</label><input id="planText" maxlength="160" placeholder="z. B. Einladung"></div>
-      <div id="cookField"><label for="portions">Portionen</label><input id="portions" type="number" min="1" max="24" step="1" inputmode="numeric" value="4"><label class="check"><input id="nextWarm" type="checkbox" checked><span>Folgetag automatisch zum Aufwärmen einplanen</span></label><p class="hint" id="nextHint"></p></div>
+      <div id="cookField"><label for="portions">Portionen</label><input id="portions" type="number" min="1" max="24" step="1" inputmode="numeric" value="4"><label class="check"><input id="nextWarm" type="checkbox" checked><span>Folgetag automatisch zum Aufwärmen einplanen</span></label><p class="hint" id="nextHint"></p><details class="ingredient-preview" id="planIngredients" hidden><summary>Zutaten für geplante Portionen</summary><ul id="planIngredientList" class="scale-list"></ul></details></div>
       <label for="planNote">Notiz (optional)</label><textarea id="planNote" rows="2" maxlength="500" placeholder="z. B. Beilage austauschen"></textarea>
       <p class="error" id="planError" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="removePlan" class="danger" hidden>Eintrag löschen</button><button type="submit" class="primary">Speichern</button></div>
@@ -65,9 +67,33 @@
     <form id="recipeForm">
       <div class="dialog-heading"><h2 id="recipeTitle">Neues Gericht</h2><button type="button" class="close" data-close="recipeDialog" aria-label="Schließen">×</button></div>
       <label for="recipeName">Name *</label><input id="recipeName" required maxlength="120">
-      <label for="recipeCategory">Kategorie</label><select id="recipeCategory"><option>Sonstiges</option><option>Fleisch</option><option>Fisch</option><option>Vegetarisch</option><option>Nudeln</option><option>Suppen &amp; Eintöpfe</option><option>Auflauf</option></select>
-      <label for="recipeTime">Zubereitungszeit in Minuten (optional)</label><input id="recipeTime" type="number" min="1" max="1440" step="1" inputmode="numeric">
-      <label for="recipeSource">Quelle / Kochbuch / Rezeptlink (optional)</label><input id="recipeSource" maxlength="500" placeholder="z. B. Kochbuch, S. 34">
+      <div class="field-grid">
+        <div><label for="recipeCategory">Kategorie</label><select id="recipeCategory"></select></div>
+        <div><label for="recipeBase">Basisportionen</label><input id="recipeBase" type="number" min="1" max="24" step="1" inputmode="numeric" value="4" required></div>
+      </div>
+      <div class="field-grid">
+        <div><label for="recipeActiveTime">Aktive Zeit (Min.)</label><input id="recipeActiveTime" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional"></div>
+        <div><label for="recipeTime">Gesamtzeit (Min.)</label><input id="recipeTime" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional"></div>
+      </div>
+      <fieldset class="recipe-section"><legend>Zutaten</legend>
+        <p class="hint">Mengen für die Basisportionen eingeben. Name allein genügt, z. B. Salz nach Bedarf.</p>
+        <div id="ingredientRows" class="ingredient-rows"></div>
+        <button type="button" class="secondary" id="addIngredient">+ Zutat hinzufügen</button>
+        <datalist id="ingredientUnits"></datalist>
+        <details class="ingredient-preview" id="recipePreview" hidden><summary>Portionsberechnung ausprobieren</summary>
+          <label for="previewPortions">Gewünschte Portionen</label><input id="previewPortions" type="text" maxlength="2" inputmode="numeric" value="4">
+          <ul id="recipePreviewList" class="scale-list" aria-live="polite"></ul>
+          <p class="hint">Die gespeicherten Basismengen bleiben unverändert.</p>
+        </details>
+      </fieldset>
+      <fieldset class="recipe-section"><legend>Weitere Angaben (optional)</legend>
+        <label for="recipeTags">Stichwörter</label><input id="recipeTags" maxlength="850" placeholder="z. B. schnell, mediterran, vegetarisch">
+        <div class="recipe-flags"><label class="check"><input id="recipeMakeAhead" type="checkbox"><span>Zum Vorkochen geeignet</span></label><label class="check"><input id="recipeFreezable" type="checkbox"><span>Zum Einfrieren geeignet</span></label></div>
+        <label for="recipeSource">Quelle / Kochbuch</label><input id="recipeSource" maxlength="500" placeholder="z. B. Kochbuch, S. 34">
+        <label for="recipePage">Seite / Fundstelle</label><input id="recipePage" maxlength="80" placeholder="z. B. 72–73">
+        <label for="recipeUrl">Rezeptlink</label><input id="recipeUrl" inputmode="url" maxlength="1000" placeholder="https://…"><a id="openRecipeUrl" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Rezeptlink öffnen</a>
+        <label for="recipeNotes">Eigene Zubereitung / Notizen</label><textarea id="recipeNotes" rows="3" maxlength="5000" placeholder="Eigene Hinweise zum Gericht"></textarea>
+      </fieldset>
       <p class="error" id="recipeError" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="removeRecipe" class="danger" hidden>Gericht löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>

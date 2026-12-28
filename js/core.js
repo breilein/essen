@@ -1,6 +1,8 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MealCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
-const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Nudeln','Suppen & Eintöpfe','Auflauf'];
+const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Vegan','Nudeln','Reis & Getreide','Kartoffeln','Suppen & Eintöpfe','Auflauf','Salat'];
+const units=['g','kg','ml','l','Stück','EL','TL','Prise','Bund','Dose','Packung','Becher','Zehe','Scheibe'];
+const version=2;
 const types=['cook','warm','out','free'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 function key(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -9,21 +11,76 @@ function validDate(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&
 function add(s,n){const d=date(s);d.setDate(d.getDate()+n);return key(d)}
 function monday(s){return add(s,-((date(s).getDay()+6)%7))}
 function isoWeek(s){const th=date(add(monday(s),3));const year=th.getFullYear();const origin=monday(key(new Date(year,0,4,12)));const days=(Date.UTC(th.getFullYear(),th.getMonth(),th.getDate())-Date.UTC(date(origin).getFullYear(),date(origin).getMonth(),date(origin).getDate()))/86400000;return {year,week:Math.floor(days/7)+1}}
-function initial(){return {version:1,recipes:[
+function recipeDefaults(){return {basePortions:4,activeMinutes:null,ingredients:[],tags:[],sourceUrl:'',sourcePage:'',notes:'',makeAhead:false,freezable:false}}
+function initial(){return {version,recipes:[
 {id:'demo-1',name:'Hähnchen-Gemüse-Pfanne',category:'Fleisch',minutes:30,source:''},
 {id:'demo-2',name:'Spaghetti Bolognese',category:'Nudeln',minutes:35,source:''},
 {id:'demo-3',name:'Lachs mit Ofenkartoffeln',category:'Fisch',minutes:35,source:''},
 {id:'demo-4',name:'Gemüse-Lasagne',category:'Vegetarisch',minutes:60,source:''}
-],plan:{}}}
+].map(r=>({...r,...recipeDefaults()})),plan:{}}}
 const str=(v,max)=>typeof v==='string'&&v.length<=max;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const portionCount=v=>Number.isInteger(v)&&v>=1&&v<=24;
+const timeValue=v=>v===null||Number.isInteger(v)&&v>=1&&v<=1440;
+const amountValue=v=>v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0.000001&&v<=1000000&&Math.round(v*1000000)/1000000===v;
+function parseAmount(raw){
+  const value=String(raw).trim();
+  if(!value)return null;
+  if(!/^\d+(?:[,.]\d{1,6})?$/.test(value))throw Error('Bitte gib eine positive Menge als Zahl ein (z. B. 0,5).');
+  const n=Number(value.replace(',','.'));
+  if(!amountValue(n))throw Error('Die Zutatenmenge muss größer als 0 und höchstens 1.000.000 sein.');
+  return n;
+}
+function safeUrl(value){
+  if(typeof value!=='string'||value.length>1000)return false;
+  if(value==='')return true;
+  try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password&&!!u.hostname;}catch(e){return false}
+}
+function normalizeTags(tags){
+  if(!Array.isArray(tags)||tags.length>20)throw Error('Maximal 20 Stichwörter sind möglich.');
+  const result=[],seen=new Set();
+  for(const tag of tags){
+    if(!str(tag,40)||!tag.trim()||/[,;]/.test(tag))throw Error('Ein Stichwort ist ungültig (maximal 40 Zeichen, ohne Komma oder Semikolon).');
+    const t=tag.trim(),k=t.toLocaleLowerCase('de-DE');if(!seen.has(k)){seen.add(k);result.push(t)}
+  }
+  return result;
+}
+function validateRecipe(r,legacy=false){
+  if(!plain(r)||!str(r.id,150)||!r.id||!str(r.name,120)||!r.name.trim()||!categories.includes(r.category)||!timeValue(r.minutes)||!str(r.source,500))throw Error('Die Gerichtedaten sind ungültig.');
+  const ext=legacy?recipeDefaults():r;
+  if(!portionCount(ext.basePortions))throw Error('Basisportionen müssen zwischen 1 und 24 liegen.');
+  if(!timeValue(ext.activeMinutes))throw Error('Die aktive Zubereitungszeit ist ungültig.');
+  if(r.minutes!==null&&ext.activeMinutes!==null&&ext.activeMinutes>r.minutes)throw Error('Die aktive Zeit darf nicht länger als die Gesamtzeit sein.');
+  if(!Array.isArray(ext.ingredients)||ext.ingredients.length>100)throw Error('Maximal 100 Zutaten je Gericht sind möglich.');
+  const ingredients=ext.ingredients.map(item=>{
+    if(!plain(item)||!str(item.name,120)||!item.name.trim()||!amountValue(item.amount)||!str(item.unit,40))throw Error('Eine Zutat ist ungültig. Bitte Name, Menge und Einheit prüfen.');
+    return {name:item.name.trim(),amount:item.amount,unit:item.unit.trim()};
+  });
+  const tags=normalizeTags(ext.tags);
+  if(!safeUrl(ext.sourceUrl))throw Error('Bitte einen gültigen Rezeptlink mit http:// oder https:// eingeben.');
+  if(!str(ext.sourcePage,80)||!str(ext.notes,5000)||typeof ext.makeAhead!=='boolean'||typeof ext.freezable!=='boolean')throw Error('Weitere Rezeptangaben sind ungültig.');
+  return {id:r.id,name:r.name.trim(),category:r.category,minutes:r.minutes,source:r.source,
+    basePortions:ext.basePortions,activeMinutes:ext.activeMinutes,ingredients,tags,
+    sourceUrl:ext.sourceUrl,sourcePage:ext.sourcePage,notes:ext.notes,makeAhead:ext.makeAhead,freezable:ext.freezable};
+}
+function scaleIngredients(ingredients,base,target){
+  if(!portionCount(base)||!portionCount(target))throw Error('Die Portionszahl muss zwischen 1 und 24 liegen.');
+  return ingredients.map(item=>({...item,amount:item.amount===null?null:item.amount*target/base}));
+}
+function matchesRecipe(r,search='',category='',use=''){
+  if(category&&r.category!==category)return false;
+  if(use==='makeAhead'&&!r.makeAhead||use==='freezable'&&!r.freezable)return false;
+  const hay=[r.name,r.category,r.source,r.sourcePage,r.sourceUrl,r.notes,...r.tags,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de-DE');
+  return search.toLocaleLowerCase('de-DE').trim().split(/\s+/).every(word=>hay.includes(word));
+}
 function validate(data){
-  if(!plain(data)||data.version!==1||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
+  if(!plain(data)||![1,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
   if(data.recipes.length>10000||Object.keys(data.plan).length>60000)throw new Error('Die Sicherung ist zu groß.');
   const ids=new Set();
   const recipes=data.recipes.map(r=>{
-    if(!plain(r)||!str(r.id,150)||!r.id||ids.has(r.id)||!str(r.name,120)||!r.name.trim()||!categories.includes(r.category)||!(r.minutes===null||Number.isInteger(r.minutes)&&r.minutes>=1&&r.minutes<=1440)||!str(r.source,500))throw new Error('Die Gerichtedaten sind ungültig.');
-    ids.add(r.id);return {id:r.id,name:r.name.trim(),category:r.category,minutes:r.minutes,source:r.source};
+    const result=validateRecipe(r,data.version===1);
+    if(ids.has(result.id))throw Error('Eine Gerichts-ID ist mehrfach vorhanden.');
+    ids.add(result.id);return result;
   });
   const plan={};
   for(const [d,p] of Object.entries(data.plan)){
@@ -39,7 +96,7 @@ function validate(data){
       const cook=plan[p.sourceDate];if(!cook||cook.type!=='cook'||cook.recipeId!==p.recipeId||add(p.sourceDate,1)!==d)throw new Error('Eine Verknüpfung zum Kochtag fehlt.');
     }
   }
-  return {version:1,recipes,plan};
+  return {version,recipes,plan};
 }
 function linkedNext(plan,d){const next=plan[add(d,1)];return !!next&&next.sourceDate===d;}
 function removeDay(state,d){const copy=clone(state);if(linkedNext(copy.plan,d))delete copy.plan[add(d,1)];delete copy.plan[d];return copy;}
@@ -52,5 +109,5 @@ function saveDay(state,d,entry,withNext){
   if(entry.type==='cook'&&withNext)copy.plan[next]={type:'warm',recipeId:entry.recipeId,portions:null,text:'',note:'',sourceDate:d};
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories};
+return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe};
 });

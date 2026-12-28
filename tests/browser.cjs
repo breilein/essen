@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.2.0'","VERSION='0.2.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.3.0'","VERSION='0.3.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -45,7 +45,11 @@ async function importFile(page,name,content,accept=true){
     const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin',acceptDownloads:true});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',err=>errors.push(err.message));
+    const legacy={version:1,recipes:require('../js/core.js').initial().recipes.map(({id,name,category,minutes,source})=>({id,name,category,minutes,source})),plan:{}};
+    legacy.recipes[0].source='Altes Kochbuch, S. 7';
+    await context.addInitScript(({key,legacy})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(legacy));},{key:storageKey,legacy});
     await fixed(page);await page.goto(url);await controlled(page);
+    assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).version,storageKey),1);
     await waitText(page,'#offlineInfo','Offline-Cache bereit');
     assert.equal(await page.locator('.day').count(),7);assert.equal(await page.locator('#weekLabel').innerText(),'KW 53 · 2026');await fits(page);
 
@@ -65,17 +69,69 @@ async function importFile(page,name,content,accept=true){
     await page.locator('.day').first().click();await page.locator('#addFromPlan').click();
     await page.locator('#recipeName').fill('Kartoffelgratin Test');
     await page.locator('#recipeCategory').selectOption('Auflauf');
+    await page.locator('#recipeBase').fill('2');
+    await page.locator('#recipeActiveTime').fill('15');
+    await page.locator('#recipeTime').fill('45');
+    await page.locator('#addIngredient').click();
+    await page.locator('[data-field=name]').nth(0).fill('Kartoffeln');
+    await page.locator('[data-field=amount]').nth(0).fill('400');
+    await page.locator('[data-field=unit]').nth(0).fill('g');
+    await page.locator('#addIngredient').click();
+    await page.locator('[data-field=name]').nth(1).fill('Öl');
+    await page.locator('[data-field=amount]').nth(1).fill('0,5');
+    await page.locator('[data-field=unit]').nth(1).fill('EL');
+    await page.locator('#addIngredient').click();
+    await page.locator('[data-field=name]').nth(2).fill('Pfeffer');
+    await page.locator('#recipePreview summary').click();await page.locator('#previewPortions').fill('6');
+    assert.match(await page.locator('#recipePreviewList').innerText(),/1200 g Kartoffeln/);
+    assert.match(await page.locator('#recipePreviewList').innerText(),/1,5 EL Öl/);
+    assert.match(await page.locator('#recipePreviewList').innerText(),/Pfeffer/);
+    await page.locator('#recipeTags').fill('schnell, Ofen');
+    await page.locator('#recipeMakeAhead').check();
+    await page.locator('#recipeFreezable').check();
+    await page.locator('#recipeSource').fill('Eigenes Buch');
+    await page.locator('#recipePage').fill('34');
+    await page.locator('#recipeUrl').fill('https://example.test/rezept');
+    await page.locator('#recipeNotes').fill('Eigene Notiz');
+    assert.equal(await page.locator('#openRecipeUrl').getAttribute('href'),'https://example.test/rezept');
+    assert.ok(await page.locator('#recipeDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'recipe dialog overflow');
     await page.locator('#recipeForm button[type=submit]').click();
     assert.equal(await page.locator('#planRecipe option:checked').innerText(),'Kartoffelgratin Test');
+    await page.locator('#planIngredients summary').click();
+    assert.match(await page.locator('#planIngredientList').innerText(),/800 g Kartoffeln/);
+    await page.locator('#portions').fill('6');assert.match(await page.locator('#planIngredientList').innerText(),/1200 g Kartoffeln/);
+    await page.locator('#portions').fill('4');
     await page.locator('#planForm button[type=submit]').click();
     assert.match(await page.locator('.day').nth(1).innerText(),/Aufwärmen/);
     await page.locator('.day').first().click();await page.locator('#planRecipe').selectOption('demo-2');
     await page.locator('#planForm button[type=submit]').click();
     assert.match(await page.locator('.day').nth(1).innerText(),/Spaghetti Bolognese/);
     await nav(page,'recipe');await page.locator('#recipeSearch').fill('Kartoffelgratin');assert.equal(await page.locator('.recipe-card').count(),1);
+    await page.locator('#recipeSearch').fill('Kartoffeln schnell');
+    assert.equal(await page.locator('.recipe-card').count(),1);
+    await page.locator('#recipeUseFilter').selectOption('freezable');
+    assert.equal(await page.locator('.recipe-card').count(),1);
+    await page.locator('#recipeFilter').selectOption('Fisch');
+    assert.equal(await page.locator('.recipe-card').count(),0);
+    await page.locator('#recipeFilter').selectOption('Auflauf');
+    await page.locator('.recipe-card').click();
+    assert.equal(await page.locator('#recipeBase').inputValue(),'2');
+    assert.equal(await page.locator('[data-field=amount]').nth(1).inputValue(),'0,5');
+    assert.equal(await page.locator('#recipePage').inputValue(),'34');
+    const recipeBefore=await page.evaluate(key=>localStorage.getItem(key),storageKey);
+    await page.locator('[data-field=amount]').nth(0).fill('falsch');
+    await page.locator('#recipeForm button[type=submit]').click();
+    await waitText(page,'#recipeError','positive Menge');
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),storageKey),recipeBefore);
+    await page.locator('[data-field=amount]').nth(0).fill('400');
+    await page.locator('#recipeForm button[type=submit]').click();
+    await page.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
+    assert.equal(data.version,2);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
+    assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.makeAhead&&gratin.freezable);
 
     // Invalid backup and cancelled import leave the prior state unchanged.
     const before=await page.evaluate(key=>localStorage.getItem(key),storageKey);
@@ -92,6 +148,9 @@ async function importFile(page,name,content,accept=true){
     await p2.goto(url);await controlled(p2);await fits(p2);
     assert.match(await p2.locator('.day').first().innerText(),/Noch offen/);
     await nav(p2,'data');await importFile(p2,'copy.json',backup.content,true);await waitText(p2,'#notice','Sicherung importiert');
+    await nav(p2,'recipe');await p2.locator('#recipeSearch').fill('Kartoffelgratin');await p2.locator('.recipe-card').click();
+    assert.equal(await p2.locator('#recipeNotes').inputValue(),'Eigene Notiz');assert.ok(await p2.locator('#recipeDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'320px dialog overflow');
+    await p2.locator('[data-close=recipeDialog]').click();
     await nav(p2,'week');assert.match(await p2.locator('.day').first().innerText(),/Spaghetti Bolognese/);await fits(p2);
 
     // Whole app can be closed and relaunched offline; edit is saved locally.
@@ -104,6 +163,9 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#planForm button[type=submit]').click();
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
     await offline.reload();assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
+    await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
+    assert.equal(await offline.locator('#recipeBase').inputValue(),'2');await offline.locator('#recipeNotes').fill('Offline bearbeitet');
+    await offline.locator('#recipeForm button[type=submit]').click();await offline.locator('#recipeDialog').waitFor({state:'hidden'});
     await context.setOffline(false);
 
     // Explicit Service Worker update preserves existing data.
@@ -113,8 +175,10 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.2.1-test'))&&!keys.some(k=>k.endsWith(':0.2.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.3.1-test'))&&!keys.some(k=>k.endsWith(':0.3.0'));}));
     assert.deepEqual(errors,[]);
+    await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
+    assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

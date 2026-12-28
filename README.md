@@ -1,7 +1,7 @@
-# Unser Wochenmenü – v0.2.0
+# Unser Wochenmenü – v0.3.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
-Diese Version enthält einen Wochenplan, eine einfache Gerichtesammlung, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung und JSON-Sicherungen.
+Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung und JSON-Sicherungen.
 
 ## Start
 
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Rezeptverwaltung mit Mengen und Zutaten, Suche und Quellen, Inspiration, Einkaufsliste / Bring!-Test, gemeinsame Google-Drive-Synchronisation, Bewertungen und Statistik. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Gemeinsame Google-Drive-Synchronisation (A05), Einkaufsliste / Bring!-Test, Inspiration, Bewertungen und Statistik. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -40,4 +40,9 @@ Rezeptverwaltung mit Mengen und Zutaten, Suche und Quellen, Inspiration, Einkauf
 
 ## A03 · Gemeinsame Datenspeicherung erproben
 
-[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) (nach Veröffentlichung). Die produktive PWA bleibt unverändert. Kein echtes Google-Konto wird in CI verwendet.
+[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) Der A03-Zwei-Konten-Test ist nach Nutzerbestätigung erfolgreich abgeschlossen; Google Sheets mit Picker-Dateifreigabe wurde gewählt. Die produktive Synchronisation folgt mit A05. Kein echtes Google-Konto wird in CI verwendet.
+
+
+## A04 · Gerichtesammlung und Rezeptdaten (v0.3.0)
+
+[Rezeptdatenmodell, Migration und manuelle Abnahme](A04-REZEPTDATEN.md). Bestehende Sicherungen und lokale Daten der Schemaversion 1 werden beim Lesen auf Version 2 erweitert; geschrieben wird die neue Version erst bei der nächsten erfolgreichen Speicherung. Export vor Aktualisierung empfohlen. Die PWA ist weiterhin vollständig lokal/offline nutzbar. Es werden keine Rezeptdaten oder Schlüssel öffentlich gespeichert.
