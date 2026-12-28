@@ -3,7 +3,7 @@
   "name": "Unser Wochenmenü",
   "short_name": "Wochenmenü",
   "lang": "de",
-  "description": "Gemeinsame Planung warmer Mahlzeiten",
+  "description": "Wochenplanung warmer Mahlzeiten",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

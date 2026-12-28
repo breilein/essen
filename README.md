@@ -1,7 +1,7 @@
-# Unser Wochenmenü – v0.1.0
+# Unser Wochenmenü – v0.2.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
-Die erste Version enthält einen Wochenplan, eine einfache Gerichtesammlung, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung und JSON-Sicherungen.
+Diese Version enthält einen Wochenplan, eine einfache Gerichtesammlung, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung und JSON-Sicherungen.
 
 ## Start
 
@@ -26,4 +26,14 @@ Rezeptverwaltung mit Mengen und Zutaten, Suche und Quellen, Inspiration, Einkauf
 
 ## Tests
 
-`node --test tests/core.test.cjs` prüft die Kalender- und Planlogik.
+`node --test tests/*.test.cjs` prüft die Kalender- und Planlogik.
+
+## A02 · Technische Abnahme (v0.2.0)
+
+- **Pages:** Repository → Settings → Pages → Build and deployment → Deploy from a branch → main / (root) → Save. HTTPS aktivieren. Voraussichtliche Adresse: https://breilein.github.io/essen/
+- **Android:** Seite in Chrome öffnen, im Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen. Auf „Daten & App“ prüfen, dass der Offline-Cache bereit ist.
+- **Updates:** „Daten & App“ → „Auf Aktualisierung prüfen“. Neue Version erst über den eingeblendeten Aktualisieren-Knopf übernehmen (oder alle Fenster der App schließen und neu öffnen). Gespeicherte Nutzungsdaten werden bei einem App-Update nicht gelöscht. Beim nächsten Code-Update die Cache-Version in sw.js und die Versionsanzeige in index.html konsistent erhöhen.
+- **Datensicherung:** Vor Gerätewechsel oder Löschen von Browserdaten JSON exportieren. Beim Import wird der bisherige Stand erst nach Validierung und ausdrücklicher Bestätigung ersetzt. Beschädigter vorhandener Speicher bleibt erhalten; Rohdaten können als Rettungsdatei exportiert werden. Bei erkanntem konkurrierendem Browserfenster ist Neuladen erforderlich; das ist noch keine geräteübergreifende Synchronisation.
+- **Branch-Schutz:** Nach erfolgreich beobachtetem CI-Lauf unter Settings → Rules → Rulesets einen Branch-Ruleset für den Standardbranch (main) erstellen: Require a pull request before merging, 0 required approvals; Restrict deletions und Block force pushes. Erst danach optional den tatsächlich angezeigten erfolgreichen Statuscheck „Kalender, Daten, PWA und Browser“ verpflichtend machen. Kein signierter-Commit-Zwang und keine zweite Person nötig. PRs nicht automatisch mergen.
+- **Automatische Tests:** `node --test tests/*.test.cjs` (Logik, Daten, PWA). GitHub Actions führt zusätzlich einen Chromium-Test aus, inkl. Offline-Neustart, Sicherung und App-Aktualisierung. Keine Bibliothek wird in der ausgelieferten App benötigt.
+- **Manuelle Abnahme:** Auf beiden Smartphones die App installieren, mehrere Kochtage und einen Aufwärmtag über die Wochengrenze anlegen, App schließen und im Flugmodus erneut öffnen, testweise offline ändern, Internet wieder aktivieren, JSON exportieren und auf dem zweiten Gerät testweise nach seiner eigenen Sicherung importieren. Die App synchronisiert noch nicht automatisch.

@@ -3,14 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#315f50">
+  <meta name="theme-color" content="#214539">
   <meta name="description" content="Unser persönlicher Wochenplan für warme Mahlzeiten.">
   <title>Unser Wochenmenü</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/core.js"></script>
+  <script defer src="js/storage.js"></script>
   <script defer src="js/app.js"></script>
+  <script defer src="js/pwa.js"></script>
 </head>
 <body>
   <header class="topbar"><div class="top-inner">
@@ -18,6 +21,8 @@
     <button class="status-button" id="dataShortcut" type="button" aria-label="Datenspeicherung und Einstellungen">Lokal</button>
   </div></header>
   <main id="main">
+    <aside id="updateBanner" class="system-banner" hidden aria-live="polite"><p id="updateText"></p><button id="applyUpdate" type="button" class="primary">Jetzt aktualisieren</button></aside>
+    <aside id="storageBanner" class="system-banner warning" hidden role="alert"></aside>
     <section id="weekView" aria-labelledby="weekHeading">
       <div class="section-top"><div><p class="eyebrow">Mittagsplanung</p><h2 id="weekHeading">Wochenplan</h2></div><button id="today" class="secondary" type="button">Heute</button></div>
       <div class="week-nav"><button id="prev" class="arrow" type="button" aria-label="Vorherige Woche">‹</button><div class="week-title"><strong id="weekLabel"></strong><span id="weekDates"></span></div><button id="next" class="arrow" type="button" aria-label="Nächste Woche">›</button></div>
@@ -31,9 +36,9 @@
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
-      <article class="panel"><h3>Lokale Speicherung</h3><p>Der Wochenplan und die Gerichte werden in diesem Browser gespeichert. Für den Austausch mit einem zweiten Gerät kannst Du eine Sicherungsdatei exportieren und dort importieren. Automatische Synchronisierung folgt später.</p><div class="actions"><button id="export" class="primary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
-      <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.1.0</h3><p>Der Wochenplan, die einfache Gerichtesammlung und der Datenaustausch sind die erste Ausbaustufe. Zutaten, Inspiration, Bring!, Bewertungen, Statistik und automatische Synchronisation folgen in getrennten Entwicklungsschritten.</p></article>
+      <article class="panel"><h3>Lokale Speicherung</h3><p>Der Wochenplan und die Gerichte werden in diesem Browser gespeichert. Für den Austausch mit einem zweiten Gerät kannst Du eine Sicherungsdatei exportieren und dort importieren. Automatische Synchronisierung folgt später. Beim Löschen der Browserdaten können lokale Einträge verloren gehen.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="primary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
+      <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.2.0</h3><p>Der Wochenplan, die einfache Gerichtesammlung und der Datenaustausch sind die erste Ausbaustufe. Zutaten, Inspiration, Bring!, Bewertungen, Statistik und automatische Synchronisation folgen in getrennten Entwicklungsschritten.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
