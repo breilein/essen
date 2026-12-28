@@ -37,7 +37,7 @@ async function stub(context,actor){
 }
 async function waitText(page,sel,value){await page.waitForFunction(({sel,value})=>document.querySelector(sel)?.textContent.includes(value),{sel,value});}
 async function nav(page,name){await page.locator('[data-view="'+name+'"]').click();}
-async function state(page,check,arg){await page.waitForFunction(({key,check,arg})=>{const d=JSON.parse(localStorage.getItem(key)||'{}');return check==='joined'?d.sync&&d.sync.pending.length===0:check==='pending'?d.sync?.pending.length===arg:check==='recipe'?d.recipes?.some(r=>r.name===arg):check==='ratings'?d.recipes?.find(r=>r.id==='demo-1')?.ratingA===9&&d.recipes?.find(r=>r.id==='demo-1')?.ratingB===8:check==='conflict'?d.sync?.base.conflicts.length===arg:false;},{key,check,arg},{timeout:20000});}
+async function state(page,check,arg){try{await page.waitForFunction(({key,check,arg})=>{const d=JSON.parse(localStorage.getItem(key)||'{}');return check==='joined'?d.sync&&d.sync.pending.length===0:check==='pending'?d.sync?.pending.length===arg:check==='recipe'?d.recipes?.some(r=>r.name===arg):check==='ratings'?d.recipes?.find(r=>r.id==='demo-1')?.ratingA===9&&d.recipes?.find(r=>r.id==='demo-1')?.ratingB===8:check==='conflict'?d.sync?.base.conflicts.length===arg:false;},{key,check,arg},{timeout:20000});}catch(e){console.error('State waiting:',check,arg,await page.evaluate(key=>{const d=JSON.parse(localStorage.getItem(key)||'{}');return {pending:d.sync?.pending.length,conflicts:d.sync?.base.conflicts.length,status:document.querySelector('#syncStatus')?.textContent,error:document.querySelector('#syncError')?.textContent};},key));throw e;}}
 async function clickConfirm(page,selector){page.once('dialog',d=>d.accept());await page.locator(selector).click();}
 async function login(page){
  await nav(page,'data');
@@ -82,7 +82,7 @@ async function edit(page,field,value){
    await a.setOffline(true);await b.setOffline(true);await edit(p,'recipeNotes','Vorschlag A');await edit(q,'recipeNotes','Vorschlag B');
    await a.setOffline(false);await b.setOffline(false);await Promise.all([sync(p),sync(q)]);await Promise.all([sync(p),sync(q)]);
    await state(p,'conflict',1);await state(q,'conflict',1);
-   await nav(q,'data');await clickConfirm(q,'#syncConflictList button.primary');await state(q,'joined');await sync(p);await state(p,'conflict',0);await state(q,'conflict',0);
+   await nav(q,'data');await clickConfirm(q,'#syncConflictList button.primary');await state(q,'conflict',0);await state(q,'joined');await sync(p);await state(p,'conflict',0);
    // Lost HTTP reply: server wrote; after reauthentication, read exact ID and do not append again.
    await b.setOffline(true);await nav(q,'recipe');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');await q.locator('.favorite-button').click();await state(q,'pending',1);
    drop=true;await b.setOffline(false);await nav(q,'data');await waitText(q,'#syncError','antwortet nicht');await state(q,'pending',1);
