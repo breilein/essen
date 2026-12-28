@@ -1,0 +1,44 @@
+# Unser Wochenmenü – Phasen- und Entwicklungsplan
+
+Stand: 28.12.2026 · Ausgangsbasis v0.1
+
+## Ziel und Rahmen
+
+Private Essensplanung für zwei Personen mit gemeinsamem Wochenplan, Gerichtesammlung, Einkaufsvorbereitung und Bewertungen. Standard: vier Portionen für zwei Tage, Aufwärmtag flexibel, Restaurant-/Einladungstage möglich. Mobiloptimierte PWA auf GitHub Pages; HTML/CSS/JavaScript, keine zusätzlichen kostenpflichtigen Dienste. Persönliche Nutzungsdaten werden nicht im öffentlichen Repository gespeichert. Offline-Nutzung und JSON-Datensicherung bleiben erhalten. Bring! bleibt die eigentliche Einkaufs-App. Google Drive ist der bevorzugte, noch zu prüfende gemeinsame Datenspeicher.
+
+## Vorgehen
+
+Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und in der Regel einem Pull Request. Für größere Datenimporte oder technische Integrationen sind mehrere kleine PRs innerhalb eines Meilensteins möglich. Keine automatische Zusammenführung. Vor jedem nächsten Paket: Tests, nachvollziehbare Änderungsübersicht, erforderliche Entscheidungen oder manuelle Schritte und Freigabe. Datenmodellversion, Migration und Rückfalllösung bei Änderungen mitführen. Keine produktiven Geheimnisse, personenbezogenen Daten oder JSON-Sicherungen im Repository.
+
+| Phase | ID | Meilenstein | Ergebnis / Abnahme | Mitwirkung |
+|---|---|---|---|---|
+| Grundlage | A01 | Version 0.1 ins Repository übernehmen | Initialisierung, erster PR mit Wochenplan, 4-Portionen-System, einfacher Gerichtesammlung, lokaler Speicherung, Sicherung und PWA-Basis | PR prüfen und zusammenführen |
+| Grundlage | A02 | PWA bereitstellen und absichern | GitHub Pages, mobile Installation, Offline-Start, Wochenwechsel, Wiederherstellung aus Sicherung, automatisierte Tests; sinnvolle Branch-Regeln | Pages aktivieren, auf beiden Smartphones testen, Branch-Regeln bestätigen |
+| Daten und Zusammenarbeit | A03 | Synchronisationsverfahren erproben | Kleiner Test mit nicht vertraulichen Beispieldaten; Google Drive als Favorit, ggf. Vergleich mit einem schlanken alternativen Verfahren. Zugriffsrechte, Anmeldung, Kosten, Konflikte, Offline-Rückfall bewerten | Bei Bedarf Google-Projekt/Konto freigeben, gemeinsam über die Speicherlösung entscheiden |
+| Daten und Zusammenarbeit | A04 | Gerichtesammlung und Datenmodell | Basisportionen, strukturierte Zutaten (Mengen/Einheiten), aktive/Gesamtzeit, Kategorien/Tags, Quellen/Buchseiten, Vorkochen/Einfrieren, Suche, Rezepteditor; Migration der v0.1 | Felder und Kategorien anhand weniger eigener Beispielrezepte bestätigen |
+| Daten und Zusammenarbeit | A05 | Gemeinsame Nutzung auf beiden Geräten | Gewählte Synchronisation produktiv integrieren, beide Profile, gemeinsame Datei bzw. Datenhaltung, Änderungsabgleich und Konfliktanzeige, lokale Sicherung und Offline-Strategie | Beide Geräte verbinden, parallele Änderungen, Offline-/Wiederverbindung an beiden Geräten testen |
+| Einkauf | A06 | Automatische Wochen-Einkaufsliste | Portionenskalierung, identische Zutaten mit kompatiblen Einheiten addieren, Aufwärmtag nicht doppelt zählen, Vorräte abwählen, Zusatzartikel und Kopierexport | Beispielwoche mit realen Mengen prüfen |
+| Einkauf | A07 | Bring!-Anbindung | Offizielle Import-/Teilen-Möglichkeiten mit Testdaten erproben; sofern belastbar, komfortable Übergabe, ansonsten zuverlässiger Kopierexport. Inoffizielle Schnittstellen nur nach gesonderter Entscheidung; keine Passwörter im Frontend | Übertragung in die eigene Bring!-Liste testen; Variante auswählen |
+| Inhalte | A08 | Inspiration und Rezeptsammlung ausbauen | Suchbare Inspirationsansicht; ca. 50 ausgewählte kostenlose Rezeptverweise in überschaubaren Gruppen; eigene Kochbuchrezepte, Cookit, Weblinks, eigene Kreationen. Keine vollständigen fremden Rezepttexte/-fotos im öffentlichen Repository | Quellen/Filter bewerten, persönliche Gerichte ergänzen; Auswahl freigeben |
+| Komfort | A09 | Bewertungen, Wünsche und Historie | Je Profil eigene Bewertung (Skala 1–10), Wünsche, Notizen, Favoriten, gekochte Mahlzeiten separat vom Plan bestätigen; Historie/Statistik aus tatsächlichen Zubereitungen | Bewertungslogik, Ansichten und Favoriten testen |
+| Komfort | A10 | Intelligente Vorschläge und Abschluss | Regelbasierte, nachvollziehbare Wochenvorschläge nach Vorlieben, letzter Zubereitung, Saison, Aufwand, Abwechslung, Restetagen; PWA-/Sync-/Datensicherungs-Gesamttest; v1.0 | Mehrwöchiger Alltagstest, letzte Abnahme |
+
+## Entscheidungspunkte
+
+- A02: öffentliche GitHub-Pages-Web-App, ausschließlich Programmcode öffentlich; keine private Datendatei im Repo.
+- A03: Google Drive bevorzugt, aber erst nach technisch und praktisch gelungenem Test verbindlich auswählen; manueller JSON-Austausch bleibt Rückfalllösung. Keine kostenpflichtige Datenbank ohne ausdrückliche Zustimmung.
+- A04: wenige Pflichtfelder für schnelle Erfassung; strukturierte Zutaten nur dort zwingend, wo die Einkaufsliste automatisch berechnet werden soll.
+- A05: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Nutzerprofile und Synchr.-Status müssen verständlich sein.
+- A07: offiziell unterstützte Bring!-Übergabe bevorzugen; kein Versprechen direkter Wochenlisten-Synchronisierung vor Praxistest.
+- A08: Quellenlinks und eigene ergänzende Angaben; Quellenprüfung und keine unberechtigte Veröffentlichung fremder geschützter Inhalte.
+- A10: Funktion ohne kostenpflichtigen KI-Dienst aus regelbasierter Logik, externe KI nur optional und nach Entscheidung.
+
+## Abnahme je Meilenstein
+
+1. Änderungen auf getrenntem Branch; bestehende Funktionen erhalten.
+2. Automatisierte Tests angemessen erweitern; Testergebnis und nicht prüfbare Punkte benennen.
+3. Pull Request mit Ziel, Änderungen, Prüfliste, offenen Entscheidungen und manuellen Aufgaben.
+4. Zusammenführung/Freigabe durch den Nutzer.
+5. Praxistest der veröffentlichten Version, ggf. Korrektur-PR. Nächsten Meilenstein erst danach starten.
+
+Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit einem funktionalen Paket oder bei Bedarf als Korrektur zum laufenden Paket umgesetzt.
