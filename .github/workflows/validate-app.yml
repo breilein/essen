@@ -1,0 +1,42 @@
+name: App-Prüfung
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validate-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Kalender, Daten, PWA und Browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Quellcode auschecken
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Node.js einrichten
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Syntax prüfen
+        run: |
+          node --check js/core.js
+          node --check js/storage.js
+          node --check js/app.js
+          node --check js/pwa.js
+          node --check sw.js
+          node --check tests/browser.cjs
+      - name: Automatische Logik- und PWA-Tests
+        run: node --test tests/*.test.cjs
+      - name: Browser-Testwerkzeuge installieren
+        run: npm install --no-save --ignore-scripts --package-lock=false playwright@1.62.1
+      - name: Chromium installieren
+        run: npx playwright install --with-deps chromium
+      - name: Mobiler Browser- und Offline-Test
+        run: node tests/browser.cjs

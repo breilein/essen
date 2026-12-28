@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 28.12.2026 · Ausgangsbasis v0.1
+Stand: 28.12.2026 · A01 zusammengeführt, A02 v0.2.0 zur Abnahme vorbereitet.
 
 ## Ziel und Rahmen
 
