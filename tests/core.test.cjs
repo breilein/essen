@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'), C=require('../js/core.js');
+const cook=(recipeId='demo-1')=>({type:'cook',recipeId,portions:4,text:'',note:'',sourceDate:null});
+test('ISO week crossing calendar year',()=>{assert.equal(C.monday('2027-01-01'),'2026-12-28');assert.deepEqual(C.isoWeek('2027-01-01'),{year:2026,week:53});assert.deepEqual(C.isoWeek('2027-01-04'),{year:2027,week:1});});
+test('Sunday cooking creates Monday leftovers',()=>{const s=C.saveDay(C.initial(),'2027-01-10',cook(),true);assert.equal(s.plan['2027-01-11'].type,'warm');assert.equal(s.plan['2027-01-11'].sourceDate,'2027-01-10');assert.equal(s.plan['2027-01-11'].portions,null)});
+test('editing cooking updates linked leftovers',()=>{let s=C.saveDay(C.initial(),'2027-01-10',cook(),true);s=C.saveDay(s,'2027-01-10',cook('demo-2'),true);assert.equal(s.plan['2027-01-11'].recipeId,'demo-2')});
+test('deleting cooking removes linked leftovers',()=>{let s=C.saveDay(C.initial(),'2027-01-10',cook(),true);assert.deepEqual(C.removeDay(s,'2027-01-10').plan,{})});
+test('existing independent entry is not overwritten',()=>{let s=C.saveDay(C.initial(),'2027-01-11',cook(),false);assert.throws(()=>C.saveDay(s,'2027-01-10',cook(),true),/belegt/);assert.equal(Object.keys(s.plan).length,1)});
+test('replacing rest with independent meal protects it later',()=>{let s=C.saveDay(C.initial(),'2027-01-10',cook(),true);s=C.saveDay(s,'2027-01-11',cook('demo-2'),false);s=C.removeDay(s,'2027-01-10');assert.equal(s.plan['2027-01-11'].recipeId,'demo-2')});
+test('import rejects unknown IDs, broken linkage and malformed versions',()=>{let s=C.initial();assert.throws(()=>C.saveDay(s,'2027-01-10',cook('missing'),false));assert.throws(()=>C.validate({version:2,plan:{},recipes:[]}));s=C.saveDay(s,'2027-01-10',cook(),true);delete s.plan['2027-01-10'];assert.throws(()=>C.validate(s),/Verknüpfung/)});
+test('DST and leap-day date math',()=>{assert.equal(C.add('2027-03-28',1),'2027-03-29');assert.equal(C.add('2028-02-28',1),'2028-02-29');assert.equal(C.add('2028-02-29',1),'2028-03-01')});
+test('backup round trip',()=>{const s=C.saveDay(C.initial(),'2026-12-31',cook(),true);assert.deepEqual(C.validate(JSON.parse(JSON.stringify(s))),s)});
