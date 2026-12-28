@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.4.0'","VERSION='0.4.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.5.0'","VERSION='0.5.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -132,7 +132,7 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,4);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
     assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
@@ -179,7 +179,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.4.1-test'))&&!keys.some(k=>k.endsWith(':0.4.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.5.1-test'))&&!keys.some(k=>k.endsWith(':0.5.0'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();

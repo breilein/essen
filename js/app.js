@@ -167,6 +167,13 @@ for(const unit of C.units){const o=node('option');o.value=unit;$('ingredientUnit
 renderAll();storageBanner(store.problem);
 sync=window.MealSyncUI.create({store,save:storeState,canApply:()=>!document.querySelector('dialog[open]')&&!store.problem&&!store.hasChanged(),showData:()=>showView('data'),announce});
 sync.render();
+window.MealImportUI.create({getState:()=>state,sync,showData:()=>showView('data'),announce,save:async(steps,original)=>{
+ if(state!==original)throw Error('Der Datenstand hat sich geändert. Bitte Vorschau neu laden.');
+ let meta=store.sync;
+ if(meta){for(const next of steps)meta=E.enqueue(meta,next,sync.eventMeta(meta.device));await storeState(S.project(meta).data,false,meta);}
+ else await storeState(steps.at(-1),false,null);
+ sync.schedule();
+}});
 for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('close',()=>sync.schedule());
 window.addEventListener('storage',()=>sync.render());
 })();

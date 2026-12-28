@@ -1,8 +1,8 @@
 /* Real Chromium, two isolated profiles, simulated OAuth/Sheets/Picker, no real Google data. */
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
-const C=require('../js/core.js'),S=require('../js/sync-core.js');
+const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../js/import-core.js');
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
-let rows=[],drop=false,denyB=true,requests=0;
+let rows=[],inboxRows=null,drop=false,denyB=true,requests=0;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{
   try{const p=new URL(req.url,'http://localhost').pathname;if(!p.startsWith('/essen/'))throw Error();const name=decodeURIComponent(p.slice(7))||'index.html',f=path.resolve(root,name);if(!f.startsWith(root+path.sep))throw Error();
@@ -28,6 +28,12 @@ async function stub(context,actor){
    if(u.pathname.includes(wrong))return reply(200,{values:[['A03']]});
    if(!u.pathname.includes(file))return reply(404,{});
    if(actor==='B'&&denyB)return reply(403,{});
+   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[])]});
+   if(req.method()==='POST'&&u.pathname.endsWith(':batchUpdate')){
+     const [add,update]=req.postDataJSON().requests;assert.equal(add.addSheet.properties.title,I.TAB);
+     assert.equal(inboxRows,null);inboxRows=[update.updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue)];assert.deepEqual(inboxRows[0],I.HEADER);return reply(200,{});
+   }
+   if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes(I.TAB+'!')){assert.equal(u.searchParams.get('valueRenderOption'),'FORMULA');return reply(200,{values:inboxRows});}
    if(req.method()==='GET')return reply(200,{values:rows});
    assert.ok(u.pathname.endsWith(':append'));assert.equal(u.searchParams.get('valueInputOption'),'RAW');assert.equal(u.searchParams.get('insertDataOption'),'INSERT_ROWS');
    rows.push(...req.postDataJSON().values);if(drop){drop=false;return route.abort('failed');}return reply(200,{});
@@ -91,8 +97,31 @@ async function edit(page,field,value){
    await b.setOffline(true);await q.reload();await nav(q,'recipe');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');assert.equal(await q.locator('.favorite-button').getAttribute('aria-pressed'),'true');
    await state(q,'ratings');await b.setOffline(false);await nav(q,'data');await waitText(q,'#syncStatus','Anmeldung erforderlich');
    await login(q);await state(q,'joined');
+   // A05b: explicit inbox creation; Google and clipboard import the same ID while one device is offline.
+   const proposal={importId:'fake-browser-import-1',name:'Import Browser Test',category:'Vegetarisch',minutes:20,source:'Nur Test',basePortions:2,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'- Testschritt'};
+   const other={...proposal,importId:'fake-browser-import-2',name:'Verwerf-Test',warnings:['Prüfen']};
+   const row=x=>[x.importId,x.name,JSON.stringify(x),x.source,''];
+   await nav(p,'recipe');await p.locator('#openRecipeImport').click();
+   await p.locator('#inboxCreate').waitFor({state:'visible'});await p.locator('#inboxCreate').click();await waitText(p,'#importStatus','0 neue Vorschläge');
+   inboxRows.push(row(proposal),row(other));
+   await p.locator('#inboxRead').click();await waitText(p,'#importStatus','2 neue Vorschläge');
+   assert.equal(await p.locator('.import-card').count(),2);
+   assert.ok(await p.locator('#recipeImportDialog').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'recipe import mobile overflow');
+   await b.setOffline(true);
+   await nav(q,'recipe');await q.locator('#openRecipeImport').click();await q.locator('#clipboardImport summary').click();
+   await q.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[proposal]}));await q.locator('#importPreview').click();await waitText(q,'#importStatus','1 neue Vorschläge');
+   await q.locator('#importAccept').click();await state(q,'pending',1);await state(q,'recipe',proposal.name);
+   await p.locator('#importAccept').click();await state(p,'recipe',proposal.name);await state(p,'joined');
+   await b.setOffline(false);await sync(q);await sync(p);await state(q,'conflict',0);
+   assert.equal(await q.evaluate(({key,name})=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.name===name).length,{key,name:proposal.name}),1);
+   await nav(q,'recipe');await q.locator('#openRecipeImport').click();await waitText(q,'#importStatus','1 bereits bearbeitet');
+   await q.locator('.import-card input[type=checkbox]').first().check();await clickConfirm(q,'#importDismiss');await q.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)).imports[id]?.status==='dismissed',{key,id:other.importId});await state(q,'joined');await sync(p);
+   await nav(p,'recipe');await p.locator('#openRecipeImport').click();await waitText(p,'#importStatus','2 bereits bearbeitet');
+   assert.equal(await p.locator('.import-card').count(),0);
+   await p.locator('[data-close="recipeImportDialog"]').click();
+   assert.deepEqual(inboxRows,[I.HEADER,row(proposal),row(other)]);
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
    assert.deepEqual(errors,[]);await a.close();await b.close();
-   console.log('A05a browser: two devices, initial merge, Picker, wrong sheet, isolated ratings, offline, conflict, ambiguous append and restart passed.');
+   console.log('A05a/A05b browser: two devices, Picker, join, ratings, offline, conflict, ambiguous append, restart, inbox creation, offline clipboard, deduplication and dismissal passed.');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{console.error(err);process.exitCode=1;});

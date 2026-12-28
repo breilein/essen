@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 28.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zur technischen Prüfung und Geräteabnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
+Stand: 28.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zur Prüfung und praktischen Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
@@ -21,12 +21,13 @@ Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und i
 | Einkauf | A06 | Automatische Wochen-Einkaufsliste | Portionenskalierung, identische Zutaten mit kompatiblen Einheiten addieren, Aufwärmtag nicht doppelt zählen, Vorräte abwählen, Zusatzartikel und Kopierexport | Beispielwoche mit realen Mengen prüfen |
 | Einkauf | A07 | Bring!-Anbindung | Offizielle Import-/Teilen-Möglichkeiten mit Testdaten erproben; sofern belastbar, komfortable Übergabe, ansonsten zuverlässiger Kopierexport. Inoffizielle Schnittstellen nur nach gesonderter Entscheidung; keine Passwörter im Frontend | Übertragung in die eigene Bring!-Liste testen; Variante auswählen |
 | Inhalte | A08 | Inspiration und Rezeptsammlung ausbauen | Suchbare Inspirationsansicht; ca. 50 ausgewählte kostenlose Rezeptverweise in überschaubaren Gruppen; eigene Kochbuchrezepte, Cookit, Weblinks, eigene Kreationen. Keine vollständigen fremden Rezepttexte/-fotos im öffentlichen Repository | Quellen/Filter bewerten, persönliche Gerichte ergänzen; Auswahl freigeben |
-| Komfort | A09 | Bewertungen, Wünsche und Historie | Je Profil eigene Bewertung (Skala 1–10), Wünsche, Notizen, Favoriten, gekochte Mahlzeiten separat vom Plan bestätigen; Historie/Statistik aus tatsächlichen Zubereitungen | Bewertungslogik, Ansichten und Favoriten testen |
+| Komfort | A09 | Bewertungen, Wünsche und Historie | Aufbauend auf Favoriten und Bewertungen aus A05a: Wünsche, Notizen, gekochte Mahlzeiten separat vom Plan bestätigen; Historie/Statistik aus tatsächlichen Zubereitungen | Bewertungslogik, Ansichten und Favoriten testen |
 | Komfort | A10 | Intelligente Vorschläge und Abschluss | Regelbasierte, nachvollziehbare Wochenvorschläge nach Vorlieben, letzter Zubereitung, Saison, Aufwand, Abwechslung, Restetagen; PWA-/Sync-/Datensicherungs-Gesamttest; v1.0 | Mehrwöchiger Alltagstest, letzte Abnahme |
 
 A03: [Machbarkeitsprüfung und Live-Ergebnis](A03-SYNCHRONISATION.md).
 A04: [Rezeptdatenmodell und Abnahme](A04-REZEPTDATEN.md).
 A05a: [Produktive Einrichtung und Abnahme](A05A-SYNCHRONISATION.md).
+A05b: [Rezeptimport und Abnahme](A05B-REZEPTIMPORT.md).
 
 ## Entscheidungspunkte
 

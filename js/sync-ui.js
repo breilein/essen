@@ -24,11 +24,13 @@ function create({store,save,canApply,showData,announce}){
  function labelKey(k,local,online){
    const id=k.slice(2);
    if(k[0]==='p')return 'Plan '+id;
+   if(k[0]==='i')return 'Rezeptimport '+id;
    const name=local.recipes.find(r=>r.id===id)?.name||online.recipes.find(r=>r.id===id)?.name||id;
    return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung Person 1',b:' – Bewertung Person 2'}[k[0]]||'');
  }
  function describe(k,v,source){
    if(v===null)return k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
+   if(k[0]==='i')return v.status==='accepted'?'Übernommen ('+v.basePortions+' Portionen)':'Verworfen';
    if(k[0]==='f')return v?'❤️ Favorit':'Kein Favorit';
    if(k[0]==='a'||k[0]==='b')return v+' / 10';
    if(k[0]==='p'){
@@ -218,7 +220,13 @@ function create({store,save,canApply,showData,announce}){
  // Also refresh controls when the backoff expires, without requiring interaction.
  setInterval(()=>{if(!document.hidden){renderButtons();if(!busy&&store.sync&&api.connected()&&navigator.onLine&&Date.now()>=backoff&&(!lastCheck||Date.now()-Date.parse(lastCheck)>=60000))schedule(1000);}},15000);
  if(store.sync)link(store.sync.fileId);else if(prefs.file){try{link(S.fileId(prefs.file));}catch(e){}}
- return {render,schedule,eventMeta};
+ async function inbox(create=false){
+   const meta=store.sync;
+   if(!meta)throw Error('Bitte zuerst die gemeinsame Tabelle unter Daten & App verbinden. Alternativ kannst Du Rezeptdaten einfügen.');
+   if(!navigator.onLine||!api.connected())throw Error('Bitte online gehen und unter Daten & App mit Google verbinden. Der Einfüge-Import ist auch offline möglich.');
+   return api.inbox(meta.fileId,create);
+ }
+ return {render,schedule,eventMeta,inbox,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine};
 }
 root.MealSyncUI={create};
 })(window);
