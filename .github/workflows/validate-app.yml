@@ -27,6 +27,11 @@ jobs:
       - name: Syntax prüfen
         run: |
           node --check js/core.js
+          node --check js/sync-core.js
+          node --check js/sync-engine.js
+          node --check js/google-sync.js
+          node --check js/sync-ui.js
+          node --check tests/a05-browser.cjs
           node --check js/storage.js
           node --check js/app.js
           node --check js/pwa.js
@@ -42,3 +47,5 @@ jobs:
         run: node tests/browser.cjs
       - name: A03 Synchronisationstest mit simulierter Google-API
         run: node tests/a03-browser.cjs
+      - name: A05a Produktive Synchronisation mit simulierter Google-API
+        run: node tests/a05-browser.cjs

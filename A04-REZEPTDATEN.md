@@ -1,6 +1,6 @@
 # A04 – Gerichtesammlung und Datenmodell
 
-Stand: 28.12.2026 · App v0.3.0 · Datenmodell 2 · Abnahme auf den Smartphones ausstehend.
+Stand: 28.12.2026 · App v0.3.0 · Datenmodell 2 · Praktische Geräteabnahme durch den Nutzer bestätigt. A05a ändert anschließend Bewertungen/Favoriten und entfernt die beiden Vorkoch-/Einfriermerkmale; siehe [A05a](A05A-SYNCHRONISATION.md).
 
 ## Umfang
 

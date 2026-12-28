@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.3.0'","VERSION='0.3.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.4.0'","VERSION='0.4.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -41,7 +41,7 @@ async function importFile(page,name,content,accept=true){
   try{
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const url='http://127.0.0.1:'+server.address().port+'/essen/';
-    browser=await chromium.launch();
+    browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
     const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin',acceptDownloads:true});
     const page=await context.newPage(),errors=[];
     page.on('pageerror',err=>errors.push(err.message));
@@ -87,8 +87,8 @@ async function importFile(page,name,content,accept=true){
     assert.match(await page.locator('#recipePreviewList').innerText(),/1,5 EL Öl/);
     assert.match(await page.locator('#recipePreviewList').innerText(),/Pfeffer/);
     await page.locator('#recipeTags').fill('schnell, Ofen');
-    await page.locator('#recipeMakeAhead').check();
-    await page.locator('#recipeFreezable').check();
+    await page.locator('#recipeFavorite').check();
+    await page.locator('#recipeRatingA').selectOption('9');await page.locator('#recipeRatingB').selectOption('8');
     await page.locator('#recipeSource').fill('Eigenes Buch');
     await page.locator('#recipePage').fill('34');
     await page.locator('#recipeUrl').fill('https://example.test/rezept');
@@ -96,20 +96,23 @@ async function importFile(page,name,content,accept=true){
     assert.equal(await page.locator('#openRecipeUrl').getAttribute('href'),'https://example.test/rezept');
     assert.ok(await page.locator('#recipeDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'recipe dialog overflow');
     await page.locator('#recipeForm button[type=submit]').click();
+    await page.locator('#recipeDialog').waitFor({state:'hidden'});
     assert.equal(await page.locator('#planRecipe option:checked').innerText(),'Kartoffelgratin Test');
     await page.locator('#planIngredients summary').click();
     assert.match(await page.locator('#planIngredientList').innerText(),/800 g Kartoffeln/);
     await page.locator('#portions').fill('6');assert.match(await page.locator('#planIngredientList').innerText(),/1200 g Kartoffeln/);
     await page.locator('#portions').fill('4');
     await page.locator('#planForm button[type=submit]').click();
+    await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Aufwärmen/);
     await page.locator('.day').first().click();await page.locator('#planRecipe').selectOption('demo-2');
     await page.locator('#planForm button[type=submit]').click();
+    await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Spaghetti Bolognese/);
     await nav(page,'recipe');await page.locator('#recipeSearch').fill('Kartoffelgratin');assert.equal(await page.locator('.recipe-card').count(),1);
     await page.locator('#recipeSearch').fill('Kartoffeln schnell');
     assert.equal(await page.locator('.recipe-card').count(),1);
-    await page.locator('#recipeUseFilter').selectOption('freezable');
+    await page.locator('#recipeUseFilter').selectOption('favorite');
     assert.equal(await page.locator('.recipe-card').count(),1);
     await page.locator('#recipeFilter').selectOption('Fisch');
     assert.equal(await page.locator('.recipe-card').count(),0);
@@ -129,9 +132,9 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,2);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
-    assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.makeAhead&&gratin.freezable);
+    assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
     // Invalid backup and cancelled import leave the prior state unchanged.
     const before=await page.evaluate(key=>localStorage.getItem(key),storageKey);
@@ -161,6 +164,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('.day').nth(3).click();await offline.locator('#mealType').selectOption('out');
     await offline.locator('#planText').fill('Restaurant Test');
     await offline.locator('#planForm button[type=submit]').click();
+    await offline.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
     await offline.reload();assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -175,7 +179,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.3.1-test'))&&!keys.some(k=>k.endsWith(':0.3.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.4.1-test'))&&!keys.some(k=>k.endsWith(':0.4.0'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();

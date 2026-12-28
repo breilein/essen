@@ -11,7 +11,11 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/core.js"></script>
+  <script defer src="js/sync-core.js"></script>
+  <script defer src="js/sync-engine.js"></script>
+  <script defer src="js/google-sync.js"></script>
   <script defer src="js/storage.js"></script>
+  <script defer src="js/sync-ui.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/pwa.js"></script>
 </head>
@@ -23,6 +27,7 @@
   <main id="main">
     <aside id="updateBanner" class="system-banner" hidden aria-live="polite"><p id="updateText"></p><button id="applyUpdate" type="button" class="primary">Jetzt aktualisieren</button></aside>
     <aside id="storageBanner" class="system-banner warning" hidden role="alert"></aside>
+    <aside id="syncBanner" class="system-banner warning" hidden role="status"><p id="syncBannerText"></p><button id="syncDetails" class="secondary" type="button">Details</button></aside>
     <section id="weekView" aria-labelledby="weekHeading">
       <div class="section-top"><div><p class="eyebrow">Mittagsplanung</p><h2 id="weekHeading">Wochenplan</h2></div><button id="today" class="secondary" type="button">Heute</button></div>
       <div class="week-nav"><button id="prev" class="arrow" type="button" aria-label="Vorherige Woche">‹</button><div class="week-title"><strong id="weekLabel"></strong><span id="weekDates"></span></div><button id="next" class="arrow" type="button" aria-label="Nächste Woche">›</button></div>
@@ -32,15 +37,50 @@
     <section id="recipeView" hidden aria-labelledby="recipeHeading">
       <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Gericht</button></div>
       <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
-      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Geeignet für</label><select id="recipeUseFilter"><option value="">Alle Gerichte</option><option value="makeAhead">Vorkochen</option><option value="freezable">Einfrieren</option></select></div></div>
+      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Auswahl</label><select id="recipeUseFilter"><option value="">Alle Gerichte</option><option value="favorite">❤️ Favoriten</option></select></div></div>
       <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
-      <article class="panel"><h3>Lokale Speicherung</h3><p>Der Wochenplan und die Gerichte werden in diesem Browser gespeichert. Für den Austausch mit einem zweiten Gerät kannst Du eine Sicherungsdatei exportieren und dort importieren. Automatische Synchronisierung folgt später. Beim Löschen der Browserdaten können lokale Einträge verloren gehen.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="primary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
+      <article class="panel" id="syncPanel">
+        <h3>Gemeinsame Daten</h3>
+        <p id="syncStatus" role="status">Die App speichert zunächst lokal.</p>
+        <div class="actions"><button id="syncConnect" class="primary" type="button">Mit Google verbinden</button><button id="syncNow" class="secondary" type="button" hidden>Jetzt abgleichen</button><button id="syncSignOut" class="secondary" type="button" hidden>Google trennen</button></div>
+        <details id="syncSettings" class="sync-settings">
+          <summary>Einrichtung &amp; Google-Zugang</summary>
+          <label for="syncDevice">Dieses Gerät gehört zu</label><select id="syncDevice"><option value="A">Person 1 – erstes Gerät</option><option value="B">Person 2 – zweites Gerät</option></select>
+          <label for="syncClient">OAuth-Client-ID</label><input id="syncClient" autocomplete="off" spellcheck="false" placeholder="…apps.googleusercontent.com">
+          <p class="hint">Nur die Client-ID der bisherigen Webanwendung. Kein Client-Secret oder Passwort.</p>
+          <label for="syncProject">Google-Projektnummer (Picker)</label><input id="syncProject" inputmode="numeric" autocomplete="off">
+          <label for="syncKey">Eingeschränkter Browser-API-Key (Picker)</label><input id="syncKey" type="password" autocomplete="off" spellcheck="false">
+          <p class="hint">Diese Einstellungen bleiben nur auf diesem Gerät. Die Google-Anmeldung selbst wird nicht gespeichert.</p>
+          <div id="syncChooseFile">
+            <label for="syncFile">Link zur gemeinsamen Google-Tabelle</label><input id="syncFile" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/…">
+            <div class="actions"><button id="syncOpen" class="secondary" type="button">Tabelle prüfen</button><button id="syncCreate" class="secondary" type="button">Neue gemeinsame Tabelle</button></div>
+            <p class="hint">Nur Person 1 erstellt einmal eine neue Tabelle; Person 2 wählt dieselbe freigegebene Datei.</p>
+          </div>
+          <div class="actions"><button id="syncPicker" class="secondary" type="button">Google-Dateiauswahl öffnen</button></div>
+          <p><a id="syncLink" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Google-Tabelle / Freigabe öffnen</a></p>
+          <button id="syncDetach" class="danger" type="button" hidden>Nur lokal weiterarbeiten</button>
+        </details>
+        <div id="syncJoin" class="sync-inset" hidden>
+          <h4>Erste Verbindung: Daten vergleichen</h4>
+          <p id="syncJoinSummary"></p>
+          <label for="syncJoinChoice">Welche Daten sollen übernommen werden?</label>
+          <select id="syncJoinChoice"><option value="merge-online">Zusammenführen – bei Überschneidung gemeinsamen Stand behalten</option><option value="merge-local">Zusammenführen – bei Überschneidung diesen Gerätestand nutzen</option><option value="online">Nur gemeinsamen Stand übernehmen (lokale Daten ersetzen)</option></select>
+          <details id="syncJoinDetails"><summary>Unterschiede &amp; Vorschau</summary><div id="syncJoinPreview"></div></details>
+          <p id="syncJoinError" class="error" hidden role="alert"></p>
+          <div class="actions"><button id="syncBackup" class="secondary" type="button">Lokale Sicherung exportieren</button></div>
+          <label class="check"><input id="syncBackedUp" type="checkbox"><span>Ich habe die lokale Sicherung gespeichert und die Auswahl geprüft.</span></label>
+          <div class="actions"><button id="syncJoinConfirm" class="primary" type="button">Auswahl übernehmen &amp; verbinden</button><button id="syncJoinCancel" class="secondary" type="button">Abbrechen</button></div>
+        </div>
+        <p id="syncError" class="error" hidden role="alert"></p>
+        <div id="syncConflicts" hidden class="sync-inset"><h4>Konflikte prüfen</h4><p>Die gemeinsame Version bleibt zunächst sichtbar. Prüfe beide Varianten; es wird nichts stillschweigend überschrieben.</p><div id="syncConflictList"></div></div>
+      </article>
+      <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.3.0</h3><p>Wochenplan und erweiterte Gerichtesammlung mit Zutaten und Portionsberechnung. Eure Google-Drive-Verbindung wurde getrennt erfolgreich erprobt. Die gemeinsame Synchronisation folgt mit A05; Einkaufsliste, Bring! und weitere Funktionen später.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.4.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, Einkaufsliste und Bring! folgen.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -75,6 +115,11 @@
         <div><label for="recipeActiveTime">Aktive Zeit (Min.)</label><input id="recipeActiveTime" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional"></div>
         <div><label for="recipeTime">Gesamtzeit (Min.)</label><input id="recipeTime" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="Optional"></div>
       </div>
+      <fieldset class="recipe-section"><legend>Favorit &amp; Bewertungen (optional)</legend>
+        <label class="check"><input id="recipeFavorite" type="checkbox"><span>❤️ Gemeinsamer Favorit</span></label>
+        <div class="field-grid"><div><label id="ratingLabelA" for="recipeRatingA">Bewertung Person 1</label><select id="recipeRatingA"><option value="">Noch nicht bewertet</option></select></div><div><label id="ratingLabelB" for="recipeRatingB">Bewertung Person 2</label><select id="recipeRatingB"><option value="">Noch nicht bewertet</option></select></div></div>
+        <p id="ratingAverage" class="hint"></p>
+      </fieldset>
       <fieldset class="recipe-section"><legend>Zutaten</legend>
         <p class="hint">Mengen für die Basisportionen eingeben. Name allein genügt, z. B. Salz nach Bedarf.</p>
         <div id="ingredientRows" class="ingredient-rows"></div>
@@ -88,7 +133,6 @@
       </fieldset>
       <fieldset class="recipe-section"><legend>Weitere Angaben (optional)</legend>
         <label for="recipeTags">Stichwörter</label><input id="recipeTags" maxlength="850" placeholder="z. B. schnell, mediterran, vegetarisch">
-        <div class="recipe-flags"><label class="check"><input id="recipeMakeAhead" type="checkbox"><span>Zum Vorkochen geeignet</span></label><label class="check"><input id="recipeFreezable" type="checkbox"><span>Zum Einfrieren geeignet</span></label></div>
         <label for="recipeSource">Quelle / Kochbuch</label><input id="recipeSource" maxlength="500" placeholder="z. B. Kochbuch, S. 34">
         <label for="recipePage">Seite / Fundstelle</label><input id="recipePage" maxlength="80" placeholder="z. B. 72–73">
         <label for="recipeUrl">Rezeptlink</label><input id="recipeUrl" inputmode="url" maxlength="1000" placeholder="https://…"><a id="openRecipeUrl" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Rezeptlink öffnen</a>

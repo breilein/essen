@@ -38,3 +38,19 @@ dialog{border:none;border-radius:22px;width:min(94vw,480px);max-height:90dvh;pad
 #recipeForm .dialog-actions{position:sticky;bottom:-22px;background:#fff;padding:12px 0 16px;margin:10px 0 -12px;border-top:1px solid var(--line)}
 #recipeForm .error{margin-top:12px;scroll-margin-bottom:84px}
 @media(max-width:350px){.recipe-section{padding:8px}.ingredient-row{padding:8px}.filter-row,.field-grid{gap:7px}#recipeDialog{padding:16px}#recipeForm .dialog-actions{bottom:-16px}}
+
+/* A05a: a separate quick favourite control; no nested interactive elements. */
+.recipe-item{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.recipe-item .recipe-card{border:0;border-radius:0;min-width:0;padding:14px}
+.favorite-button{background:#fff;color:#6b756d;border-left:1px solid var(--line);border-radius:0;padding:4px;font-size:1.35rem}
+.favorite-button[aria-pressed=true]{color:#a52a38;background:#fff1f2}
+.recipe-rating{font-size:.82rem!important;color:var(--green-dark)}
+.sync-settings{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.sync-settings summary,.sync-inset summary{cursor:pointer;color:var(--green-dark);font-weight:650;min-height:44px;display:list-item;padding:8px 0}
+.sync-inset{margin-top:15px;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.sync-inset h4{margin:0;color:var(--green-dark)}
+.sync-inset select{font-size:.85rem}
+.sync-change{border-top:1px solid var(--line);padding:10px 0;font-size:.85rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.sync-change p{white-space:pre-wrap}
+.sync-conflict-card{border:1px solid #e3c2b9;background:#fff;border-radius:12px;padding:10px;margin-top:12px}
+button:disabled{opacity:.55;cursor:not-allowed}
