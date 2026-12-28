@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>A03 – Synchronisationstest</title>
+  <link rel="stylesheet" href="style.css">
+  <script async defer src="https://accounts.google.com/gsi/client"></script>
+  <script defer src="core.js"></script>
+  <script defer src="test-app.js"></script>
+</head>
+<body>
+  <header><div><h1>Synchronisationstest</h1><p>Unser Wochenmenü · A03</p></div><a href="../">Zur App</a></header>
+  <main>
+    <p class="intro">Nur Beispieldaten. Diese Testseite hat keinen Zugriff auf den tatsächlichen Wochenplan und speichert keine Google-Zugangstoken dauerhaft.</p>
+    <section>
+      <h2>1. Google verbinden</h2>
+      <label for="clientId">OAuth-Client-ID (Webanwendung)</label>
+      <input id="clientId" type="text" autocomplete="off" placeholder="…apps.googleusercontent.com" spellcheck="false">
+      <div class="actions"><button id="connect" type="button">Mit Google verbinden</button><button id="disconnect" type="button" class="secondary" hidden>Verbindung lokal beenden</button></div>
+      <p class="hint" id="authStatus" role="status">Nicht verbunden.</p>
+      <p class="hint">Nur Dateizugriff (drive.file). Keine Passwörter oder Client-Secrets eingeben.</p>
+    </section>
+    <section>
+      <h2>2. Gemeinsame Testtabelle</h2>
+      <p>Nur Gerät A erstellt eine neue Tabelle. Anschließend den Tabellendatei-Link an Gerät B weitergeben und in Google Tabellen Bearbeitungsrechte erteilen.</p>
+      <button id="create" type="button" class="secondary" disabled>Neue A03-Testtabelle erstellen</button>
+      <label for="file">Freigegebener Tabellenlink oder Datei-ID</label>
+      <input id="file" type="text" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
+      <div class="actions"><button id="open" type="button" disabled>Testtabelle öffnen</button><a id="sheetLink" class="secondary linkbutton" target="_blank" rel="noopener noreferrer" hidden>Google Tabelle / Freigabe öffnen</a></div>
+      <details>
+        <summary>Dateiauswahl als Alternative (Google Picker)</summary>
+        <p>Nur nötig, falls die freigegebene Tabelle trotz korrekter Dateifreigabe nicht direkt geöffnet werden kann. Benötigt eine aktivierte Picker API, Projekt-Nummer und eingeschränkten Browser-API-Key.</p>
+        <label for="projectNumber">Google Cloud Projektnummer</label><input id="projectNumber" type="text" inputmode="numeric" autocomplete="off">
+        <label for="apiKey">Eingeschränkter Picker API-Key</label><input id="apiKey" type="password" autocomplete="off">
+        <button id="picker" class="secondary" type="button" disabled>Google-Dateiauswahl öffnen</button>
+      </details>
+      <p id="fileStatus" class="hint" role="status">Noch keine Testtabelle geöffnet.</p>
+    </section>
+    <section id="testArea" hidden>
+      <h2>3. Zwei Geräte testen</h2>
+      <label for="device">Dieses Testgerät</label><select id="device"><option value="A">Gerät A</option><option value="B">Gerät B</option></select>
+      <div id="snapshot" class="snapshot"></div>
+      <label for="slot">Testtag</label><select id="slot"><option>Montag</option><option>Donnerstag</option></select>
+      <label for="value">Beispielgericht</label><select id="value"><option>Testgericht 1</option><option>Testgericht 2</option><option>Testgericht 3</option><option>Noch offen</option></select>
+      <div class="actions"><button id="queue" type="button">Änderung lokal vormerken</button><button id="send" class="secondary" type="button">Vormerkungen senden</button><button id="refresh" class="secondary" type="button">Online-Stand abrufen</button></div>
+      <p id="queueStatus" class="hint" role="status"></p>
+      <div id="pending"></div>
+      <h3>Erkannte Konflikte</h3><div id="conflicts"></div>
+      <p class="hint" id="logInfo"></p>
+      <p>Für den Offline-Test die Seite geöffnet lassen, Flugmodus aktivieren und vormerken. Anschließend wieder online gehen und senden. Ein Offline-Neustart dieser separaten Testseite ist noch nicht vorgesehen.</p>
+    </section>
+    <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
+  </main>
+</body>
+</html>

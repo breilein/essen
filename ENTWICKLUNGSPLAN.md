@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 28.12.2026 · A01 zusammengeführt, A02 v0.2.0 zur Abnahme vorbereitet.
+Stand: 28.12.2026 · A01 und A02 erfolgreich abgenommen (PWA v0.2.0); A03-Testseite vorbereitet, Entscheidung nach Live-Test.
 
 ## Ziel und Rahmen
 
@@ -22,6 +22,8 @@ Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und i
 | Inhalte | A08 | Inspiration und Rezeptsammlung ausbauen | Suchbare Inspirationsansicht; ca. 50 ausgewählte kostenlose Rezeptverweise in überschaubaren Gruppen; eigene Kochbuchrezepte, Cookit, Weblinks, eigene Kreationen. Keine vollständigen fremden Rezepttexte/-fotos im öffentlichen Repository | Quellen/Filter bewerten, persönliche Gerichte ergänzen; Auswahl freigeben |
 | Komfort | A09 | Bewertungen, Wünsche und Historie | Je Profil eigene Bewertung (Skala 1–10), Wünsche, Notizen, Favoriten, gekochte Mahlzeiten separat vom Plan bestätigen; Historie/Statistik aus tatsächlichen Zubereitungen | Bewertungslogik, Ansichten und Favoriten testen |
 | Komfort | A10 | Intelligente Vorschläge und Abschluss | Regelbasierte, nachvollziehbare Wochenvorschläge nach Vorlieben, letzter Zubereitung, Saison, Aufwand, Abwechslung, Restetagen; PWA-/Sync-/Datensicherungs-Gesamttest; v1.0 | Mehrwöchiger Alltagstest, letzte Abnahme |
+
+A03: [Machbarkeitsprüfung Google Sheets / Alternativen](A03-SYNCHRONISATION.md).
 
 ## Entscheidungspunkte
 

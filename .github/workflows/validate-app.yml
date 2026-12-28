@@ -40,3 +40,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Mobiler Browser- und Offline-Test
         run: node tests/browser.cjs
+      - name: A03 Synchronisationstest mit simulierter Google-API
+        run: node tests/a03-browser.cjs

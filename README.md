@@ -37,3 +37,7 @@ Rezeptverwaltung mit Mengen und Zutaten, Suche und Quellen, Inspiration, Einkauf
 - **Branch-Schutz:** Nach erfolgreich beobachtetem CI-Lauf unter Settings → Rules → Rulesets einen Branch-Ruleset für den Standardbranch (main) erstellen: Require a pull request before merging, 0 required approvals; Restrict deletions und Block force pushes. Erst danach optional den tatsächlich angezeigten erfolgreichen Statuscheck „Kalender, Daten, PWA und Browser“ verpflichtend machen. Kein signierter-Commit-Zwang und keine zweite Person nötig. PRs nicht automatisch mergen.
 - **Automatische Tests:** `node --test tests/*.test.cjs` (Logik, Daten, PWA). GitHub Actions führt zusätzlich einen Chromium-Test aus, inkl. Offline-Neustart, Sicherung und App-Aktualisierung. Keine Bibliothek wird in der ausgelieferten App benötigt.
 - **Manuelle Abnahme:** Auf beiden Smartphones die App installieren, mehrere Kochtage und einen Aufwärmtag über die Wochengrenze anlegen, App schließen und im Flugmodus erneut öffnen, testweise offline ändern, Internet wieder aktivieren, JSON exportieren und auf dem zweiten Gerät testweise nach seiner eigenen Sicherung importieren. Die App synchronisiert noch nicht automatisch.
+
+## A03 · Gemeinsame Datenspeicherung erproben
+
+[Machbarkeitsprüfung und Einrichtung](A03-SYNCHRONISATION.md) · [Isolierte Testseite](https://breilein.github.io/essen/a03-sync/) (nach Veröffentlichung). Die produktive PWA bleibt unverändert. Kein echtes Google-Konto wird in CI verwendet.
