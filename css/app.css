@@ -9,3 +9,32 @@ dialog{border:none;border-radius:22px;width:min(94vw,480px);max-height:90dvh;pad
 .system-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--soft);border:1px solid #aac9b5;color:var(--green-dark);border-radius:14px;padding:12px 14px;margin-bottom:16px;font-size:.88rem;overflow-wrap:anywhere}
 .system-banner p{flex:1 1 190px;color:inherit}.system-banner.warning{background:#fff1ee;border-color:#e3c2b9;color:#8e2d24}.system-banner .primary{flex-shrink:0}.status-button{max-width:118px;white-space:normal;line-height:1.2}
 @media(max-width:350px){.status-button{max-width:96px;font-size:.73rem}}
+
+/* A04: compact recipe editor and search, preserving the existing visual system. */
+.filter-row,.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.filter-row>div,.field-grid>div{min-width:0}
+.filter-row select{padding:10px 8px;font-size:.86rem}
+#recipeCount{margin:12px 0 0}
+#recipeDialog{width:min(94vw,560px)}
+.recipe-section{margin:18px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;min-width:0}
+.recipe-section legend{padding:0 6px;font-size:.96rem;font-weight:750;color:var(--green-dark)}
+.recipe-section .hint{margin:0 0 10px}
+.ingredient-rows{display:grid;gap:8px;margin-bottom:12px}
+.ingredient-row{min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:4px}
+.ingredient-row label{margin:0 0 4px;font-size:.79rem}
+.ingredient-row input{min-width:0;padding:10px;font-size:.9rem}
+.ingredient-row .ingredient-head{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:end}
+.ingredient-remove{min-width:44px;background:#fff0eb;color:#913b2e;padding:4px;font-size:1.35rem}
+.ingredient-preview{margin-top:12px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px;overflow-wrap:anywhere}
+.ingredient-preview summary{cursor:pointer;min-height:36px;font-size:.88rem;font-weight:650;color:var(--green-dark)}
+.ingredient-preview[open] summary{margin-bottom:4px}
+.scale-list{padding-left:20px;margin:6px 0 8px;font-size:.9rem;overflow-wrap:anywhere}
+.scale-list li{margin:5px 0}
+.recipe-flags{display:flex;flex-wrap:wrap;gap:0 12px}
+.recipe-flags .check{margin:7px 0}
+.recipe-card .recipe-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.recipe-tag{font-size:.73rem;font-weight:550;color:var(--green-dark);background:var(--soft);padding:3px 8px;border-radius:20px;overflow-wrap:anywhere}
+.recipe-link{display:inline-block;color:var(--green-dark);font-weight:650;padding:8px 0;font-size:.87rem}
+#recipeForm .dialog-actions{position:sticky;bottom:-22px;background:#fff;padding:12px 0 16px;margin:10px 0 -12px;border-top:1px solid var(--line)}
+#recipeForm .error{margin-top:12px;scroll-margin-bottom:84px}
+@media(max-width:350px){.recipe-section{padding:8px}.ingredient-row{padding:8px}.filter-row,.field-grid{gap:7px}#recipeDialog{padding:16px}#recipeForm .dialog-actions{bottom:-16px}}

@@ -12,10 +12,16 @@ test('fresh storage, persisted edits, reload and backup retain linked dates',()=
   assert.deepEqual(second.data,plan());
   assert.deepEqual(JSON.parse(second.backup().content),plan());
 });
-test('existing version-1 backup can be restored without changing format',()=>{
-  const storage=memory(JSON.stringify(C.initial())),session=create(()=>storage,key,C);
-  assert.deepEqual(session.save(plan(),true),plan());
-  assert.equal(JSON.parse(storage.raw()).version,1);
+test('existing version-1 backup migrates in memory, raw data unchanged until a successful write',()=>{
+  const old=plan();old.version=1;old.recipes=old.recipes.map(({id,name,category,minutes,source})=>({id,name,category,minutes,source}));
+  old.recipes[0].source='Eigenes Kochbuch, S. 34';const raw=JSON.stringify(old);
+  const storage=memory(raw),session=create(()=>storage,key,C);
+  assert.equal(session.problem,'');assert.equal(storage.raw(),raw);
+  assert.equal(session.data.version,2);assert.deepEqual(session.data.plan,old.plan);
+  assert.equal(session.data.recipes[0].basePortions,4);assert.equal(session.data.recipes[0].source,old.recipes[0].source);
+  assert.deepEqual(JSON.parse(session.backup().content),session.data);
+  session.save(session.data);assert.equal(JSON.parse(storage.raw()).version,2);
+  assert.deepEqual(create(()=>storage,key,C).data,session.data);
 });
 test('damaged data is not replaced implicitly; raw recovery is exact',()=>{
   const storage=memory('{broken '),session=create(()=>storage,key,C);

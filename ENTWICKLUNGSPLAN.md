@@ -1,10 +1,10 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 28.12.2026 · A01 und A02 erfolgreich abgenommen (PWA v0.2.0); A03-Testseite vorbereitet, Entscheidung nach Live-Test.
+Stand: 28.12.2026 · A01–A03 erfolgreich abgenommen; A04 v0.3.0 zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
-Private Essensplanung für zwei Personen mit gemeinsamem Wochenplan, Gerichtesammlung, Einkaufsvorbereitung und Bewertungen. Standard: vier Portionen für zwei Tage, Aufwärmtag flexibel, Restaurant-/Einladungstage möglich. Mobiloptimierte PWA auf GitHub Pages; HTML/CSS/JavaScript, keine zusätzlichen kostenpflichtigen Dienste. Persönliche Nutzungsdaten werden nicht im öffentlichen Repository gespeichert. Offline-Nutzung und JSON-Datensicherung bleiben erhalten. Bring! bleibt die eigentliche Einkaufs-App. Google Drive ist der bevorzugte, noch zu prüfende gemeinsame Datenspeicher.
+Private Essensplanung für zwei Personen mit gemeinsamem Wochenplan, Gerichtesammlung, Einkaufsvorbereitung und Bewertungen. Standard: vier Portionen für zwei Tage, Aufwärmtag flexibel, Restaurant-/Einladungstage möglich. Mobiloptimierte PWA auf GitHub Pages; HTML/CSS/JavaScript, keine zusätzlichen kostenpflichtigen Dienste. Persönliche Nutzungsdaten werden nicht im öffentlichen Repository gespeichert. Offline-Nutzung und JSON-Datensicherung bleiben erhalten. Bring! bleibt die eigentliche Einkaufs-App. Google Drive/Sheets ist nach erfolgreichem A03-Praxistest der gewählte gemeinsame Datenspeicher für A05.
 
 ## Vorgehen
 
@@ -23,12 +23,13 @@ Ein Meilenstein entspricht einem in sich abgeschlossenen Entwicklungspaket und i
 | Komfort | A09 | Bewertungen, Wünsche und Historie | Je Profil eigene Bewertung (Skala 1–10), Wünsche, Notizen, Favoriten, gekochte Mahlzeiten separat vom Plan bestätigen; Historie/Statistik aus tatsächlichen Zubereitungen | Bewertungslogik, Ansichten und Favoriten testen |
 | Komfort | A10 | Intelligente Vorschläge und Abschluss | Regelbasierte, nachvollziehbare Wochenvorschläge nach Vorlieben, letzter Zubereitung, Saison, Aufwand, Abwechslung, Restetagen; PWA-/Sync-/Datensicherungs-Gesamttest; v1.0 | Mehrwöchiger Alltagstest, letzte Abnahme |
 
-A03: [Machbarkeitsprüfung Google Sheets / Alternativen](A03-SYNCHRONISATION.md).
+A03: [Machbarkeitsprüfung und Live-Ergebnis](A03-SYNCHRONISATION.md).
+A04: [Rezeptdatenmodell und Abnahme](A04-REZEPTDATEN.md).
 
 ## Entscheidungspunkte
 
 - A02: öffentliche GitHub-Pages-Web-App, ausschließlich Programmcode öffentlich; keine private Datendatei im Repo.
-- A03: Google Drive bevorzugt, aber erst nach technisch und praktisch gelungenem Test verbindlich auswählen; manueller JSON-Austausch bleibt Rückfalllösung. Keine kostenpflichtige Datenbank ohne ausdrückliche Zustimmung.
+- A03: Google Drive / Sheets gewählt; Google Picker für die einmalige Dateiautorisierung des zweiten Kontos. Geräteübergreifendes Lesen/Schreiben bestätigt. Live-Konflikt-/Offline- und Komforttests folgen erneut in A05. Manueller JSON-Austausch bleibt Rückfalllösung. Keine kostenpflichtige Datenbank ohne ausdrückliche Zustimmung.
 - A04: wenige Pflichtfelder für schnelle Erfassung; strukturierte Zutaten nur dort zwingend, wo die Einkaufsliste automatisch berechnet werden soll.
 - A05: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Nutzerprofile und Synchr.-Status müssen verständlich sein.
 - A07: offiziell unterstützte Bring!-Übergabe bevorzugen; kein Versprechen direkter Wochenlisten-Synchronisierung vor Praxistest.
