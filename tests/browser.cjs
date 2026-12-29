@@ -381,6 +381,20 @@ async function importFile(page,name,content,accept=true){
     await p2.locator('.history-card').click();p2.once('dialog',d=>d.accept());await p2.locator('#removeCook').click();await p2.locator('#cookDialog').waitFor({state:'hidden'});
     assert.equal(await p2.locator('.history-card').count(),0);await nav(p2,'week');assert.match(await p2.locator('.day').first().innerText(),/Spaghetti Bolognese/);
     await second.setOffline(false);
+    // Desktop A09: keyboard operation, no overflow and verified backup/restore.
+    const desk=await browser.newContext({viewport:{width:1280,height:800},timezoneId:'Europe/Berlin',acceptDownloads:true});
+    const dp=await desk.newPage();dp.on('pageerror',err=>errors.push(err.message));await fixed(dp);await dp.goto(url);await controlled(dp);await fits(dp);
+    await nav(dp,'history');await dp.locator('#newCook').focus();await dp.keyboard.press('Enter');
+    await dp.locator('#cookRecipe').selectOption('demo-2');await dp.locator('#cookPortions').fill('2');await dp.locator('#cookNote').fill('Desktop Test');await fits(dp);
+    await dp.locator('#saveCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
+    await nav(dp,'recipe');await dp.locator('#recipeSearch').fill('Spaghetti Bolognese');await dp.locator('.recipe-card').click();await dp.locator('#recipeWishB').check();await dp.locator('#recipeForm button[type=submit]').click();await dp.locator('#recipeDialog').waitFor({state:'hidden'});
+    await nav(dp,'data');const desktopBackup=await download(dp);const restored=JSON.parse(desktopBackup.content);
+    assert.equal(restored.version,7);assert.equal(restored.cooked['2026-12-28'].note,'Desktop Test');assert.equal(restored.wishes['demo-2'].B,true);
+    await nav(dp,'history');await dp.locator('.history-card').click();dp.once('dialog',d=>d.accept());await dp.locator('#removeCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
+    await nav(dp,'data');await importFile(dp,'a09-copy.json',desktopBackup.content,true);await waitText(dp,'#notice','Sicherung importiert');
+    await nav(dp,'history');assert.match(await dp.locator('.history-card').innerText(),/Desktop Test/);await fits(dp);
+    await nav(dp,'recipe');await dp.locator('#recipeUseFilter').selectOption('wishB');assert.equal(await dp.locator('.recipe-card').count(),1);
+    await desk.close();
     assert.deepEqual(errors,[]);
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');

@@ -39,7 +39,7 @@ function showView(view){for(const v of ['week','recipe','shopping','history','da
 function renderWeek(){
  const w=C.isoWeek(week), end=C.add(week,6), dates=Array.from({length:7},(_,i)=>C.add(week,i)), count=dates.filter(d=>state.plan[d]).length, cooks=dates.filter(d=>state.plan[d]?.type==='cook').length;
  $('weekLabel').textContent='KW '+w.week+' · '+w.year;$('weekDates').textContent=df.format(C.date(week))+' – '+df.format(C.date(end));
- $('weekSummary').replaceChildren(node('strong','',count+' von 7 Tagen geplant'),node('span','',cooks+' '+(cooks===1?'Kochtag':'Kochtage')));
+ $('weekSummary').replaceChildren(node('strong','',count+' von 7 Tagen geplant'),node('span','',cooks+' '+(cooks===1?'geplanter Kochtag':'geplante Kochtage')));
  $('days').replaceChildren();dates.forEach((d,i)=>{
    const today=C.key(new Date()),past=d<today,p=state.plan[d], r=p&&recipe(p.recipeId), b=node('button','day'+(!p?' empty':p.type==='warm'?' warm':'')+(d===today?' is-today':'')+(past?' past':''));
    b.type='button';b.dataset.date=d;const box=node('span','datebox');box.append(node('small','',weekdays[i]),node('strong','',String(C.date(d).getDate())));

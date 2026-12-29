@@ -21,6 +21,6 @@ Neue Protokollslots: u:/v: je Rezept/Person (true oder fehlend), h: je Datum, l:
 2. Je einen Wunsch markieren, mit getrennten Konten abgleichen, Wunschfilter und vorhandene Favoriten/Bewertungen prüfen.
 3. Einen vergangenen Kochtag ohne Bestätigung öffnen: Historie unverändert. Tatsächliches Kochen bestätigen, Aufwärmtag nicht mitzählen. Dann Plan ändern/löschen: Historie unverändert. Bestätigung korrigieren, entfernen, ungeplantes Kochen nachtragen.
 4. Offline je Gerät unabhängig Wünsche setzen, neu starten, wieder anmelden/abgleichen. Abweichende Bestätigungen desselben Datums bewusst im Konfliktdialog auflösen. Rezeptverweis mit Historie später per Import vervollständigen; Häufigkeit bleibt zugeordnet.
-5. Einkauf, Bring!, Inspiration, Profil, Import und Offline-Start prüfen. Keine Produktivdaten in Tests. Node- und Chromium-CI (inkl. simulierter Google-API) sind keine reale Geräte-/Google-/Bring!-Abnahme.
+5. Einkauf, Bring!, Inspiration, Profil, Import und Offline-Start prüfen. Keine Produktivdaten in Tests. Node- und Chromium-CI (320/393 px Mobil, 1280 px Desktop, inkl. simulierter Google-API) sind keine reale Geräte-/Google-/Bring!-Abnahme.
 
 Erst nach ausdrücklicher Freigabe A10 bearbeiten.
