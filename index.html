@@ -51,7 +51,7 @@
       <div id="recipeOwnPanel">
       <button id="openRecipeImport" class="secondary import-open" type="button">Rezepte importieren</button>
       <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
-      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option></select></div></div>
+      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option><option value="wishA" id="wishFilterA">Wünsche Person 1</option><option value="wishB" id="wishFilterB">Wünsche Person 2</option><option value="wishAny">Alle Wünsche</option></select></div></div>
       <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
       </div>
@@ -90,6 +90,14 @@
       <div id="shopExtras" class="shop-list"></div>
       <p class="hint">Zusatzartikel bleiben bis zum Ende der ausgewählten Woche sichtbar.</p>
       <div class="shop-actions shop-bottom-actions"><button id="shopExtraAddBottom" type="button" class="secondary">+ Zusatzartikel</button><button id="shopBringBottom" type="button" class="primary">An Bring! übergeben</button></div>
+    </section>
+    <section id="historyView" hidden aria-labelledby="historyHeading">
+      <div class="section-top"><div><p class="eyebrow">Tatsächlich gekocht</p><h2 id="historyHeading">Historie</h2></div><button id="newCook" class="primary" type="button">+ Gekocht</button></div>
+      <p class="hint">Nur ausdrücklich bestätigte Zubereitungen zählen. Aufwärmen und Planung zählen nicht.</p>
+      <div class="summary" id="historySummary" aria-live="polite"></div>
+      <label for="historySearch">Historie durchsuchen</label><input id="historySearch" type="search" placeholder="Gericht suchen …">
+      <div id="historyList" class="recipe-list"></div>
+      <button id="historyMore" type="button" class="secondary" hidden>Weitere Einträge</button>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
@@ -138,7 +146,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.8.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, Zutatenstatus, Einkaufsgruppen, manuelle Sortierung und Lebensmittelauswahl.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.9.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, Zutatenstatus, Einkaufsgruppen, manuelle Sortierung und Lebensmittelauswahl. Persönliche Wünsche und bestätigte Kochhistorie.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -146,8 +154,21 @@
     <button type="button" data-view="week" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>Wochenplan</button>
     <button type="button" data-view="recipe"><span class="nav-icon" aria-hidden="true">☷</span>Gerichte</button>
     <button type="button" data-view="shopping"><span class="nav-icon" aria-hidden="true">🛒</span>Einkauf</button>
+  <button type="button" data-view="history"><span class="nav-icon" aria-hidden="true">✓</span>Historie</button>
   </nav>
 
+  <dialog id="cookDialog">
+    <form id="cookForm">
+      <div class="dialog-heading"><div><p class="eyebrow">Kochhistorie</p><h2 id="cookTitle">Kochen bestätigen</h2></div><button type="button" class="close" data-close="cookDialog" aria-label="Schließen">×</button></div>
+      <label for="cookDate">Tatsächliches Kochdatum</label><input id="cookDate" type="date" required>
+      <label for="cookRecipe">Tatsächlich gekochtes Gericht</label><select id="cookRecipe" required></select>
+      <label for="cookPortions">Gekochte Portionen</label><input id="cookPortions" type="number" min="1" max="24" required>
+      <label for="cookNote">Notiz zur Zubereitung (optional)</label><textarea id="cookNote" maxlength="500" rows="3"></textarea>
+      <p class="hint">Ein bestätigtes Mittagessen pro Datum. Der Wochenplan und Einkauf bleiben unverändert.</p>
+      <p class="error" id="cookError" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" id="removeCook" class="danger" hidden>Bestätigung entfernen</button><button type="submit" class="primary" id="saveCook">Gekocht bestätigen</button></div>
+    </form>
+  </dialog>
   <dialog id="planDialog">
     <form id="planForm">
       <div class="dialog-heading"><div><p class="eyebrow">Mittagsplanung</p><h2 id="planTitle">Tag planen</h2></div><button type="button" class="close" data-close="planDialog" aria-label="Schließen">×</button></div>
@@ -157,6 +178,7 @@
       <div id="customField" hidden><label for="planText">Bezeichnung (optional)</label><input id="planText" maxlength="160" placeholder="z. B. Einladung"></div>
       <div id="cookField"><label for="portions">Portionen</label><input id="portions" type="number" min="1" max="24" step="1" inputmode="numeric" value="4"><label class="check"><input id="nextWarm" type="checkbox" checked><span>Folgetag automatisch zum Aufwärmen einplanen</span></label><p class="hint" id="nextHint"></p><details class="ingredient-preview" id="planIngredients" hidden><summary>Zutaten für geplante Portionen</summary><ul id="planIngredientList" class="scale-list"></ul></details></div>
       <label for="planNote">Notiz (optional)</label><textarea id="planNote" rows="2" maxlength="500" placeholder="z. B. Beilage austauschen"></textarea>
+      <button id="planConfirmCook" class="secondary" type="button" hidden>Tatsächlich gekocht bestätigen</button>
       <p class="error" id="planError" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="removePlan" class="danger" hidden>Eintrag löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>
@@ -176,6 +198,8 @@
       </div>
       <fieldset class="recipe-section"><legend>Favorit &amp; Bewertungen (optional)</legend>
         <label class="check"><input id="recipeFavorite" type="checkbox"><span>❤️ Gemeinsamer Favorit</span></label>
+        <label class="check"><input id="recipeWishA" type="checkbox"><span id="wishLabelA">Wunsch Person 1</span></label>
+        <label class="check"><input id="recipeWishB" type="checkbox"><span id="wishLabelB">Wunsch Person 2</span></label>
         <div class="field-grid"><div><label id="ratingLabelA" for="recipeRatingA">Bewertung Person 1</label><select id="recipeRatingA"><option value="">Noch nicht bewertet</option></select></div><div><label id="ratingLabelB" for="recipeRatingB">Bewertung Person 2</label><select id="recipeRatingB"><option value="">Noch nicht bewertet</option></select></div></div>
         <p id="ratingAverage" class="hint"></p>
       </fieldset>

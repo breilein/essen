@@ -158,3 +158,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .recipe-ingredient-status.missing{color:#8e4222}
 .idea-types{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 3px}.idea-types button{white-space:normal;line-height:1.2}
 @media(max-width:350px){.shop-row .shop-check{min-width:20px;width:20px;height:20px}.shop-edit{min-width:36px;flex-basis:36px}.shop-grip{min-width:32px;flex-basis:32px;width:32px}.shop-row{gap:5px}.shop-food-icon{font-size:1.19rem}.idea-types button{font-size:.77rem}}
+
+/* A09 – dedicated confirmation and four compact navigation targets. */
+.bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:6px}.bottom-nav button{min-width:0;padding-inline:3px;overflow-wrap:anywhere}
+.history-card{border:1px solid var(--line);border-radius:15px;background:#fff;display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:14px;gap:8px;color:var(--ink)}.history-card .meal-info{min-width:0;overflow-wrap:anywhere}.history-card .meal-info>span{display:block}.cooked-badge{background:var(--soft);color:var(--green-dark);white-space:normal;overflow-wrap:anywhere}#historyMore{margin-top:12px;width:100%}#planConfirmCook{margin-top:12px;width:100%}#cookDate{min-width:0;max-width:100%}

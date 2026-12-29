@@ -33,12 +33,14 @@ test('complete a bookmarked URL with explicitly accepted ingredients, keep perso
  const idea=Ideas.catalog.find(x=>!x.complete&&x.url.includes('chefkoch.de'));
  const old={...Ideas.seed(idea),name:'Mein Rezept',favorite:true,ratingA:9,ratingB:7,notes:'Eigene Notiz'};
  let state=S.empty();state.recipes=[old];state=C.saveDay(state,'2026-12-29',{type:'cook',recipeId:old.id,sourceDate:null,portions:4,text:'',note:''},true);
+ state=C.setWish(state,old.id,'A',true);state=C.confirmCook(state,'2026-12-28',old.id,4,'Test','2026-12-29');
  const proposal={importId:'recipe-completion-test',name:'Importierter Titel',category:old.category,basePortions:2,source:'Testquelle',sourceUrl:idea.url+'?utm_source=sharing',minutes:20,ingredients:[{name:'Zwiebeln',amount:2,unit:'Stück'}],notes:'Zubereiten'};
  const {records}=await I.parse(JSON.stringify({format:I.FORMAT,records:[proposal]}));const entry={...records[0],basePortions:2,enrichId:old.id};
  assert.equal(I.enrichable(state,proposal)[0].id,old.id);
  const [next]=await I.apply(state,[entry],'accepted'),r=next.recipes[0];
  assert.equal(next.recipes.length,1);assert.equal(r.name,old.name);assert.equal(r.favorite,true);assert.equal(r.ratingA,9);assert.equal(r.ratingB,7);assert.equal(r.basePortions,2);assert.equal(r.ingredients[0].amount,2);
  assert.match(r.notes,/Eigene Notiz/);assert.equal(next.plan['2026-12-29'].recipeId,r.id);assert.equal(next.plan['2026-12-30'].recipeId,r.id);
+ assert.equal(next.wishes[r.id].A,true);assert.equal(next.cooked['2026-12-28'].recipeId,old.id);assert.equal(C.cookStats(next,r.id).count,1);
  const base=S.replay([S.createEvent(S.blank(),state,{id:'bookmarked',device:'A',time:'2026-12-29T11:00:00Z'})]).projection;
  const event=S.createEvent(base,next,{id:'enriched',device:'A',time:'2026-12-29T11:01:00Z'});
  assert.deepEqual(S.replay([S.createEvent(S.blank(),state,{id:'bookmarked',device:'A',time:'2026-12-29T11:00:00Z'}),event]).projection.data,next);

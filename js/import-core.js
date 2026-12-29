@@ -96,6 +96,9 @@ async function apply(state,entries,choice){
        // the same validated transaction; do not retain a second placeholder recipe.
        next.recipes=next.recipes.map(r=>r.id===old.id?accepted:r);
        for(const entry of Object.values(next.plan))if(entry.recipeId===old.id)entry.recipeId=accepted.id;
+       // Preserve historical snapshots, including confirmations concurrently added offline.
+       next.recipeLinks[old.id]=accepted.id;
+       if(Object.hasOwn(next.wishes,old.id)){next.wishes[accepted.id]=next.wishes[old.id];delete next.wishes[old.id];}
      }else{
        if(!entry.allowDuplicate&&(next.recipes.some(r=>similar(r,accepted))||entries.some(other=>other!==entry&&similar({...other.proposal,...other.edited},accepted))))throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+accepted.name);
        next.recipes.push(accepted);

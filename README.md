@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.8.2
+# Unser Wochenmenü – v0.9.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -84,3 +84,7 @@ Vor der Übernahme sind Rezeptname, Mengen/Einheiten, Zutaten, Basisportionen, Z
 
 
 **Erweiterung v0.8.2:** Unter Einkauf zusätzliche Aktionsbuttons am Fuß, 121 alphabetisch durchsuchbare Lebensmittel/Getränke (keine Hygieneartikel), Icons und Warengruppen für Zutaten und Zusatzartikel, alphabetische und manuelle Sortierung. Die Reihenfolge ist geräte- und wochenbezogen lokal; Einkaufsmengen, Vorräte und Zusatzartikel werden weiterhin gemeinsam synchronisiert. Unter **Daten & App → Persönliche Namen** die zwei Vornamen einmalig in die vorhandene private Tabelle schreiben; auf dem zweiten Gerät abrufen. Rezeptstatus in Wochenplan/Gerichten, Inspirationen mit 80/30/50 Auswahl, optional beim Import einen vorhandenen Linkmerker mit Zutaten vervollständigen. Siehe [Komfort und Abnahme](A08-INSPIRATION.md#komfort-v082). Kein neuer Google-Scope, keine neue gemeinsame Datei, Datenmodell 6 unverändert.
+
+## A09 · Wünsche und tatsächliches Kochen (v0.9.0)
+
+In der Gerichtesammlung können beide Personen unabhängig Wünsche markieren und filtern; der gemeinsame Favorit und die zwei Bewertungen bleiben bestehen. Wochenplan → gespeicherten Kochtag öffnen → **Tatsächlich gekocht bestätigen**. Alternativ Historie → **+ Gekocht** für eine ungeplante Zubereitung. Ein Eintrag pro Datum, nur heute oder rückwirkend; Aufwärmen und verstrichene Pläne bestätigen nichts automatisch. Historie enthält Datum, Gericht, Portionen und optionale Notiz; Korrektur/Entfernung betrifft ausschließlich die Kochbestätigung. Gerichtestatistik enthält Häufigkeit und letztes tatsächliches Kochen. Bei Rezeptlöschung bleibt der historische Name erhalten. Keine neue Google-Datei, kein neuer Scope. Schema 7: vor dem Update auf beiden Geräten sichern und abgleichen, dann beide aktualisieren, erst anschließend A09-Funktionen verwenden. [Details und Abnahme](A09-HISTORIE.md).

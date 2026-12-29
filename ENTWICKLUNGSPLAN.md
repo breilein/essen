@@ -55,3 +55,7 @@ Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit ein
 
 
 - A08 Komfort v0.8.2: 121 frei wählbare und durchsuchbare Lebensmittel/Getränke, Kategorie-Icons, gruppierte/alphabetische/manuelle Einkaufsdarstellung mit Griff, zusätzliche Aktionen am Listenende; privates Namensprofil (gleiche Datei), Zutatenstatus, getrennte Filter für Vollrezepte/Links, explizite Vervollständigung vorhandener Rezeptverweise. Lokale Sortierung verändert keine Einkaufsdaten, kein neues Schema, kein neuer Dienst. Vor A09 praktische Freigabe auf beiden Geräten.
+
+
+- A08 Komfort v0.8.2: nach Merge #13 und erfolgreicher CI/Pages-Veröffentlichung am 29.12.2026 zur Fortsetzung freigegeben.
+- A09 v0.9.0: persönliche Wünsche A/B unabhängig vom gemeinsamen Favoriten und den Bewertungen, ausdrücklich bestätigte Kochhistorie (ein Mittagessen je Datum), Korrektur/Entfernung, Häufigkeit/letzte Zubereitung. Schema 7, bestehendes Protokoll und Google-Datei. Umsetzung und Prüfliste: [A09-HISTORIE.md](A09-HISTORIE.md). Praktische Abnahme nach Merge und Pages noch offen. A10 bleibt bis zur Nutzerfreigabe gesperrt.

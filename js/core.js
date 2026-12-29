@@ -2,7 +2,7 @@
 'use strict';
 const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Vegan','Nudeln','Reis & Getreide','Kartoffeln','Suppen & Eintöpfe','Auflauf','Salat'];
 const units=['g','kg','ml','l','Stück','EL','TL','Prise','Bund','Dose','Packung','Becher','Zehe','Scheibe'];
-const version=6;
+const version=7;
 const types=['cook','warm','out','free','baguette'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 function key(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -17,7 +17,7 @@ function initial(){return {version,recipes:[
 {id:'demo-2',name:'Spaghetti Bolognese',category:'Nudeln',minutes:35,source:''},
 {id:'demo-3',name:'Lachs mit Ofenkartoffeln',category:'Fisch',minutes:35,source:''},
 {id:'demo-4',name:'Gemüse-Lasagne',category:'Vegetarisch',minutes:60,source:''}
-].map(r=>({...r,...recipeDefaults()})),plan:{},imports:{},shopping:{}}}
+].map(r=>({...r,...recipeDefaults()})),plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{}}}
 const str=(v,max)=>typeof v==='string'&&v.length<=max;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const portionCount=v=>Number.isInteger(v)&&v>=1&&v<=24;
@@ -152,8 +152,49 @@ function validateShopping(data,legacy=false){
   if(count>50000)throw Error('Die Einkaufsliste ist zu groß.');
   return result;
 }
+// A confirmed lunch is independent of planning. A date is its stable shared key.
+function validateCooked(v){
+  if(!plain(v)||!str(v.recipeId,150)||!v.recipeId||!str(v.name,120)||!v.name.trim()||!portionCount(v.portions)||!str(v.note,500))throw Error('Ungültige Kochbestätigung.');
+  return {recipeId:v.recipeId,name:v.name.trim(),portions:v.portions,note:v.note};
+}
+function validLink(id,v){return typeof id==='string'&&id.startsWith('idea-')&&id.length<=150&&typeof v==='string'&&v.startsWith('import-')&&validImportId(v.slice(7));}
+function validateA09(data,ids,imports){
+  const wishes={},cooked={},recipeLinks={};
+  if(data.version<7)return {wishes,cooked,recipeLinks};
+  if(!plain(data.wishes)||!plain(data.cooked)||!plain(data.recipeLinks)||Object.keys(data.wishes).length>10000||Object.keys(data.cooked).length>60000||Object.keys(data.recipeLinks).length>10000)throw Error('Ungültige Wünsche oder Kochhistorie.');
+  for(const [id,v] of Object.entries(data.wishes).sort(([a],[b])=>a.localeCompare(b))){
+    if(!ids.has(id)||!plain(v)||typeof v.A!=='boolean'||typeof v.B!=='boolean')throw Error('Ungültiger Wunschbezug.');
+    if(v.A||v.B)Object.defineProperty(wishes,id,{value:{A:v.A,B:v.B},enumerable:true,writable:true,configurable:true});
+  }
+  for(const [d,v] of Object.entries(data.cooked).sort(([a],[b])=>a.localeCompare(b))){
+    if(!validDate(d))throw Error('Ungültiges Kochdatum.');
+    cooked[d]=validateCooked(v);
+  }
+  for(const [id,v] of Object.entries(data.recipeLinks).sort(([a],[b])=>a.localeCompare(b))){
+    if(!validLink(id,v)||ids.has(id)||imports[v.slice(7)]?.status!=='accepted')throw Error('Ungültige historische Rezeptverknüpfung.');
+    recipeLinks[id]=v;
+  }
+  return {wishes,cooked,recipeLinks};
+}
+function linkedRecipe(state,id){return Object.hasOwn(state.recipeLinks||{},id)?state.recipeLinks[id]:id;}
+function cookStatistics(state){const stats=new Map();for(const [d,v] of Object.entries(state.cooked||{})){const id=linkedRecipe(state,v.recipeId),old=stats.get(id);stats.set(id,{count:(old?.count||0)+1,last:!old||d>old.last?d:old.last});}return stats;}
+function cookStats(state,id){return cookStatistics(state).get(id)||{count:0,last:null};}
+function setWish(state,id,person,value){
+  if(!state.recipes.some(r=>r.id===id)||!['A','B'].includes(person)||typeof value!=='boolean')throw Error('Ungültiger Wunsch.');
+  const next=clone(state),w=Object.hasOwn(next.wishes,id)?next.wishes[id]:{A:false,B:false};
+  Object.defineProperty(next.wishes,id,{value:{...w,[person]:value},enumerable:true,writable:true,configurable:true});
+  return validate(next);
+}
+function confirmCook(state,d,recipeId,portions,note='',today=key(new Date())){
+  if(!validDate(d)||d>today)throw Error('Kochen kann nur für heute oder vergangene Tage bestätigt werden.');
+  const previous=state.cooked[d],r=previous?.recipeId===recipeId?previous:state.recipes.find(r=>r.id===recipeId);
+  if(!r)throw Error('Bitte ein vorhandenes Gericht auswählen.');
+  const next=clone(state);next.cooked[d]=validateCooked({recipeId,name:r.name,portions,note});
+  return validate(next);
+}
+function removeCook(state,d){const next=clone(state);delete next.cooked[d];return validate(next);}
 function validate(data){
-  if(!plain(data)||![1,2,3,4,5,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
+  if(!plain(data)||![1,2,3,4,5,6,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
   if(data.recipes.length>10000||Object.keys(data.plan).length>60000)throw new Error('Die Sicherung ist zu groß.');
   const ids=new Set();
   const recipes=data.recipes.map(r=>{
@@ -180,7 +221,7 @@ function validate(data){
     if(!plain(data.imports)||Object.keys(data.imports).length>20000)throw Error('Ungültige Importquittungen.');
     for(const [id,r] of Object.entries(data.imports))imports[id]=validateReceipt(id,r);
   }
-  return {version,recipes,plan,imports,shopping:data.version>=5?validateShopping(data.shopping,data.version===5):{}};
+  return {version,recipes,plan,imports,shopping:data.version>=5?validateShopping(data.shopping,data.version===5):{},...validateA09(data,ids,imports)};
 }
 function linkedNext(plan,d){const next=plan[add(d,1)];return !!next&&next.sourceDate===d;}
 function removeDay(state,d){const copy=clone(state);if(linkedNext(copy.plan,d))delete copy.plan[add(d,1)];delete copy.plan[d];return copy;}
@@ -193,5 +234,5 @@ function saveDay(state,d,entry,withNext){
   if(entry.type==='cook'&&withNext)copy.plan[next]={type:'warm',recipeId:entry.recipeId,portions:null,text:'',note:'',sourceDate:d};
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping};
+return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook};
 });
