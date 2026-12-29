@@ -1,6 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const C=require('../js/core.js'),Q=require('../js/shopping-core.js'),S=require('../js/sync-core.js'),E=require('../js/sync-engine.js'),Storage=require('../js/storage.js');
+const C=require('../js/core.js'),rawQ=require('../js/shopping-core.js'),S=require('../js/sync-core.js'),E=require('../js/sync-engine.js'),Storage=require('../js/storage.js');
 const week='2026-12-28',nextWeek='2027-01-04';
+// Pin the old A06 fixtures to their starting Monday; A07 tests exercise advancing dates separately.
+const Q={...rawQ,calculate:(s,w)=>rawQ.calculate(s,w,week),setExcluded:(s,w,k,x,signature)=>rawQ.setExcluded(s,w,k,x,signature,week)};
 const cook=(recipeId,portions)=>({type:'cook',recipeId,portions,text:'',note:'',sourceDate:null});
 const noncook=type=>({type,recipeId:null,portions:null,text:'',note:'',sourceDate:null});
 const item=(name,amount,unit)=>({name,amount,unit});

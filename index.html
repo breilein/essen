@@ -52,13 +52,13 @@
       <div class="week-nav"><button id="shopPrev" class="arrow" type="button" aria-label="Vorherige Einkaufswoche">‹</button><div class="week-title"><strong id="shopWeekLabel"></strong><span id="shopWeekDates"></span></div><button id="shopNext" class="arrow" type="button" aria-label="Nächste Einkaufswoche">›</button></div>
       <div class="summary" id="shopSummary" aria-live="polite"></div>
       <div id="shopWarnings" class="shop-warnings" hidden role="status"></div>
-      <div class="shop-actions"><button id="shopCopy" type="button" class="primary">Liste kopieren</button><button id="shopExtraAdd" type="button" class="secondary">+ Zusatzartikel</button></div>
-      <p class="hint">Haken entfernen, wenn der Vorrat reicht. Berechnet werden alle Kochtage der gewählten Woche, keine Aufwärmtage.</p>
+      <div class="shop-actions"><button id="shopBring" type="button" class="primary">An Bring! übergeben</button><button id="shopCopy" type="button" class="secondary">Liste kopieren</button><button id="shopExtraAdd" type="button" class="secondary">+ Zusatzartikel</button></div>
+      <p class="hint">Haken entfernen, wenn der Vorrat reicht. Berechnet werden nur Kochtage ab heute in der gewählten Woche. Vergangene Tage und Aufwärmtage entfallen.</p>
       <div class="shop-section-heading"><h3>Zutaten aus dem Wochenplan</h3><button type="button" id="shopReset" class="text-button" hidden>Vorräte zurücksetzen</button></div>
       <div id="shopItems" class="shop-list"></div>
       <h3 class="shop-extra-heading">Zusatzartikel</h3>
       <div id="shopExtras" class="shop-list"></div>
-      <p class="hint">Zusatzartikel werden separat aufgeführt. Die kopierte Liste ist eine Textliste; Bring! wird noch nicht automatisch befüllt.</p>
+      <p class="hint">Zusatzartikel bleiben bis zum Ende der ausgewählten Woche sichtbar.</p>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
@@ -100,7 +100,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.6.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Die Bring!-Übergabe folgt.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.7.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Rezeptzuordnung und Bring!-Teilen bzw. Kopierübergabe.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -170,6 +170,20 @@
       <p id="shopExtraError" class="error" hidden role="alert"></p>
       <div class="dialog-actions"><button id="shopExtraDelete" type="button" class="danger" hidden>Artikel löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>
+  </dialog>
+  <dialog id="shopBringDialog" aria-labelledby="shopBringTitle">
+    <div class="dialog-heading"><h2 id="shopBringTitle">An Bring! übergeben</h2><button type="button" class="close" data-close="shopBringDialog" aria-label="Schließen">×</button></div>
+    <p class="hint" id="shopBringInfo"></p>
+    <div class="bring-actions">
+      <button id="shopBringShare" type="button" class="primary">Mit App teilen …</button>
+      <button id="shopBringCopy" type="button" class="secondary">Gesamte Liste kopieren</button>
+    </div>
+    <p class="hint" id="shopBringHelp">Wähle beim Teilen Bring!, falls es angeboten wird. Prüfe danach, ob die Artikel tatsächlich in Deiner Bring!-Liste stehen. Bring! bietet keinen bestätigten Direktimport für beliebige Textlisten.</p>
+    <p id="shopBringMessage" class="hint" role="status" aria-live="polite"></p>
+    <label for="shopBringText">Kopiertext für Bring!</label><textarea id="shopBringText" rows="6" readonly></textarea>
+    <details id="shopBringItems"><summary>Artikel einzeln kopieren</summary><p class="hint">Je Artikel kopieren und in die Bring!-Suchleiste einfügen. Mengen stehen vor dem Namen.</p><div id="shopBringRows" class="bring-list"></div></details>
+    <div class="actions"><a class="recipe-link" href="https://web.getbring.com/" target="_blank" rel="noopener noreferrer">Bring! Web öffnen</a></div>
+    <details class="bring-test"><summary>Offiziellen Rezeptimport testen</summary><p class="hint">Der offizielle Import benötigt eine öffentlich abrufbare Rezeptseite. Dieser Test verwendet ausschließlich neutrale Beispielzutaten, nicht Eure Daten.</p><a class="recipe-link" href="a07-bring/" target="_blank" rel="noopener noreferrer">Bring!-Test öffnen</a></details>
   </dialog>
   <dialog id="shopCopyDialog" aria-labelledby="shopCopyTitle">
     <div class="dialog-heading"><h2 id="shopCopyTitle">Liste kopieren</h2><button type="button" class="close" data-close="shopCopyDialog" aria-label="Schließen">×</button></div>

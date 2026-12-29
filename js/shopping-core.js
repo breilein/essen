@@ -23,12 +23,13 @@ function quantity(amount,unit,unknown=0){
  if(amount===null)return 'Menge offen'+(unit?' · '+unit:'');
  return [num(amount),unit].filter(Boolean).join(' ')+(unknown?' + Menge offen':'');
 }
-function calculate(state,week){
- if(!C.validShoppingWeek(week))throw Error('Ungültige Einkaufswoche.');
+function calculate(state,week,today=C.key(new Date())){
+ if(!C.validShoppingWeek(week)||!/^\d{4}-\d{2}-\d{2}$/.test(today)||C.key(C.date(today))!==today)throw Error('Ungültige Einkaufswoche oder Tagesangabe.');
+ const pastWeek=C.add(week,6)<today;
  const saved=state.shopping?.[week]||emptyWeek(),groups=new Map(),recipes=new Map(state.recipes.map(r=>[r.id,r]));
- const missing=[],open=[];let cooks=0;
+ const missing=[],open=[];let cooks=0,pastDays=0;
  for(let i=0;i<7;i++){
-   const day=C.add(week,i),p=state.plan[day];
+   const day=C.add(week,i);if(day<today){pastDays++;continue;}const p=state.plan[day];
    if(!p){open.push(day);continue;}
    if(p.type!=='cook')continue;
    cooks++;
@@ -50,11 +51,11 @@ function calculate(state,week){
    return {...row,total,amount,unit,signature,excluded:saved.excluded[row.key]===signature,
      changed:Object.hasOwn(saved.excluded,row.key)&&saved.excluded[row.key]!==signature};
  }).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.unit.localeCompare(b.unit,'de')||a.key.localeCompare(b.key));
- const extras=Object.entries(saved.extras).map(([id,v])=>({id,...v})).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id));
- return {week,items,extras,missing,open,cooks};
+ const extras=Object.entries(pastWeek?{}:saved.extras).map(([id,v])=>({id,...v})).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id));
+ return {week,items,extras,missing,open,cooks,pastDays,pastWeek};
 }
-function setExcluded(state,week,key,exclude,expected){
- const item=calculate(state,week).items.find(x=>x.key===key);
+function setExcluded(state,week,key,exclude,expected,today=C.key(new Date())){
+ const item=calculate(state,week,today).items.find(x=>x.key===key);
  if(!item||item.signature!==expected)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
  const next=C.clone(state),w=next.shopping[week]??=emptyWeek();
  if(exclude)w.excluded[key]=item.signature;else delete w.excluded[key];
@@ -76,5 +77,22 @@ function exportText(list){
    ...list.extras.map(x=>x.amount===null&&!x.unit?x.name:x.name+' – '+quantity(x.amount,x.unit))]
    .join('\n');
 }
-return {calculate,setExcluded,clearExcluded,saveExtra,quantity,exportText,unitInfo};
+// Bring's documented article search accepts quantity before the item name.
+ // The prepared text is not an API and does not imply a successful import.
+ function bringRows(list){
+   const line=x=>{
+     const hasKnown=x.amount!==null,amount=hasKnown?[num(x.amount),x.unit].filter(Boolean).join(' '):'';
+     const unknown=x.unknown||(!hasKnown&&!!x.unit);
+     return [amount,x.name].filter(Boolean).join(' ')+(unknown?(hasKnown?' (weitere Menge offen)':' (Menge offen)'):'');
+   };
+   return [...list.items.filter(x=>!x.excluded).map(x=>({key:x.key,text:line(x)})),
+     ...list.extras.map(x=>({key:'extra:'+x.id,text:line(x)}))];
+ }
+ function bringText(list){return bringRows(list).map(x=>x.text).join('\n');}
+ function shortRecipeName(value,max=44){
+   const full=clean(value),chars=Array.from(full);if(chars.length<=max)return full;
+   const prefix=chars.slice(0,max-1).join(''),last=prefix.lastIndexOf(' ');
+   return (last>=Math.floor(max*0.6)?prefix.slice(0,last):prefix).trimEnd()+'…';
+ }
+ return {calculate,setExcluded,clearExcluded,saveExtra,quantity,exportText,unitInfo,bringRows,bringText,shortRecipeName};
 });
