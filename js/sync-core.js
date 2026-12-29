@@ -2,13 +2,16 @@
 'use strict';
 const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS=40,CHUNK=20000,MAX_EVENTS=12000;
 const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
-const empty=()=>({version:C.version,recipes:[],plan:{},imports:{}});
+const empty=()=>({version:C.version,recipes:[],plan:{},imports:{},shopping:{}});
 const blank=()=>({data:empty(),revisions:{},conflicts:[],importTimes:{}});
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=C.clone;
 const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const eventId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
-const keyValid=k=>typeof k==='string'&&/^[rfabpi]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='i'||C.validImportId(k.slice(2)))&&(k[0]!=='p'||/^\d{4}-\d{2}-\d{2}$/.test(k.slice(2)));
+const shoppingKey=k=>['x:','s:'].includes(k.slice(0,2));
+const keyValid=k=>typeof k==='string'&&(shoppingKey(k)
+  ?k[12]===':'&&C.validShoppingWeek(k.slice(2,12))&&(k[0]==='x'?C.validShoppingKey(k.slice(13)):C.validExtraId(k.slice(13)))
+  :/^[rfabpi]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='i'||C.validImportId(k.slice(2)))&&(k[0]!=='p'||/^\d{4}-\d{2}-\d{2}$/.test(k.slice(2))));
 const val=(m,k)=>m.get(k)??null;
 const rev=(p,k)=>Object.hasOwn(p.revisions,k)?p.revisions[k]:null;
 function fileId(raw){
@@ -21,12 +24,21 @@ function slots(data){
  for(const r of data.recipes){const {favorite,ratingA,ratingB,...content}=r;m.set('r:'+r.id,content);m.set('f:'+r.id,favorite);m.set('a:'+r.id,ratingA);m.set('b:'+r.id,ratingB);}
  for(const [id,r] of Object.entries(data.imports||{}))m.set('i:'+id,r);
  for(const [d,p] of Object.entries(data.plan))m.set('p:'+d,p);
+ for(const [w,items] of Object.entries(data.shopping||{})){
+   for(const [k,v] of Object.entries(items.excluded))m.set('x:'+w+':'+k,v);
+   for(const [id,v] of Object.entries(items.extras))m.set('s:'+w+':'+id,v);
+ }
  return m;
 }
 function fromSlots(m){
  const data=empty();
  for(const [k,v] of m){if(v===null)continue;const id=k.slice(2);if(k.startsWith('r:'))data.recipes.push({...v,favorite:val(m,'f:'+id)??false,ratingA:val(m,'a:'+id),ratingB:val(m,'b:'+id)});else if(k.startsWith('p:'))data.plan[id]=v;else if(k.startsWith('i:'))data.imports[id]=v;
- else if(!m.get('r:'+id))throw Error('Das zugehörige Gericht fehlt.');}
+ else if(shoppingKey(k)){
+   const week=k.slice(2,12),item=k.slice(13);
+   if(!keyValid(k))throw Error('Ungültiger Einkaufsbezug.');
+   const list=data.shopping[week]??={excluded:{},extras:{}};
+   list[k[0]==='x'?'excluded':'extras'][item]=v;
+ }else if(!m.get('r:'+id))throw Error('Das zugehörige Gericht fehlt.');}
  // Stable order makes comparison independent of which device joined first.
  data.recipes.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
  data.imports=Object.fromEntries(Object.entries(data.imports).sort(([a],[b])=>a.localeCompare(b)));
@@ -48,6 +60,8 @@ function checkValue(k,v){
    const {favorite,ratingA,ratingB,...canonical}=C.validateRecipe({...v,favorite:false,ratingA:null,ratingB:null});
    if(!eq(v,canonical))throw Error('Ungültiges Rezept im Protokoll.');
  }else if(t==='i'){if(!eq(v,C.validateReceipt(id,v)))throw Error('Ungültige Importquittung im Protokoll.');}
+ else if(t==='x'){C.validateExclusion(v);}
+ else if(t==='s'){if(!eq(v,C.validateExtra(v)))throw Error('Ungültiger Zusatzartikel im Protokoll.');}
  else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
  else if(t==='a'||t==='b'){if(!C.ratingValue(v))throw Error('Ungültige Bewertung.');}
  else{
@@ -100,6 +114,8 @@ function apply(p,e){
      r.status==='accepted'&&others.length===4&&others.every(ch=>ch.key.slice(2)===r.recipeId&&['r','f','a','b'].includes(ch.key[0])&&ch.before===null)&&others.some(ch=>ch.key==='r:'+r.recipeId&&ch.after?.basePortions===r.basePortions)
    ))return p;
  }
+ // The identical result of a single concurrent pantry/extra action needs no conflict.
+ if(!e.resolves&&e.changes.length===1&&shoppingKey(e.changes[0].key)&&eq(val(m,e.changes[0].key),e.changes[0].after))return p;
  for(const ch of e.changes){if(rev(p,ch.key)!==ch.base||!eq(val(m,ch.key),ch.before))return reject('Ein betroffener Eintrag wurde inzwischen geändert.');}
  for(const ch of e.changes){if(ch.after===null)m.delete(ch.key);else m.set(ch.key,ch.after);}
  let data;

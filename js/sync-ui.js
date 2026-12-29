@@ -48,11 +48,15 @@ function create({store,save,canApply,showData,announce}){
    const id=k.slice(2);
    if(k[0]==='p')return 'Plan '+id;
    if(k[0]==='i')return 'Rezeptimport '+id;
+   if(k[0]==='x'){const [name,unit]=JSON.parse(k.slice(13));return 'Vorrat '+k.slice(2,12)+' · '+name+(unit?' ('+unit.replace(/^custom:/,'')+')':'');}
+   if(k[0]==='s')return 'Zusatzartikel · Woche ab '+k.slice(2,12);
    const name=local.recipes.find(r=>r.id===id)?.name||online.recipes.find(r=>r.id===id)?.name||id;
    return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung Person 1',b:' – Bewertung Person 2'}[k[0]]||'');
  }
  function describe(k,v,source){
-   if(v===null)return k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
+   if(v===null)return k[0]==='x'?'Keine Vorratsmarkierung':k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
+   if(k[0]==='x'){const [amount,unknown]=JSON.parse(v),unit=JSON.parse(k.slice(13))[1].replace(/^custom:/,'');return 'Vorrat vorhanden · '+root.MealShoppingCore.quantity(amount,unit,unknown);}
+   if(k[0]==='s')return v.name+' · '+root.MealShoppingCore.quantity(v.amount,v.unit);
    if(k[0]==='i')return v.status==='accepted'?'Übernommen ('+v.basePortions+' Portionen)':'Verworfen';
    if(k[0]==='f')return v?'❤️ Favorit':'Kein Favorit';
    if(k[0]==='a'||k[0]==='b')return v+' / 10';
@@ -70,7 +74,7 @@ function create({store,save,canApply,showData,announce}){
    $('syncJoin').hidden=!preview;previewValid=false;
    if(!preview)return;
    const local=store.data,online=preview.base.data;previewLocal=local;
-   $('syncJoinSummary').textContent='Dieses Gerät: '+local.recipes.length+' Gerichte, '+Object.keys(local.plan).length+' Tage. Gemeinsam: '+online.recipes.length+' Gerichte, '+Object.keys(online.plan).length+' Tage.';
+   $('syncJoinSummary').textContent='Dieses Gerät: '+local.recipes.length+' Gerichte, '+Object.keys(local.plan).length+' Tage, '+Object.keys(local.shopping).length+' Einkaufswochen. Gemeinsam: '+online.recipes.length+' Gerichte, '+Object.keys(online.plan).length+' Tage, '+Object.keys(online.shopping).length+' Einkaufswochen.';
    const box=$('syncJoinPreview');box.replaceChildren();$('syncJoinError').hidden=true;
    const overlap=S.compareInitial(local,online);
    if(overlap.length){

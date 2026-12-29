@@ -15,7 +15,7 @@ test('legacy migration preserves all fields and linked plan entries',()=>{
   const initial=C.initial();const current=C.saveDay(initial,'2027-01-03',{type:'cook',recipeId:'demo-1',portions:6,text:'',note:'Notiz',sourceDate:null},true);
   const old={version:1,recipes:current.recipes.map(({id,name,category,minutes,source})=>({id,name,category,minutes,source})),plan:current.plan};
   old.recipes[1].source='Buch, Seite 42';const migrated=C.validate(old);
-  assert.equal(migrated.version,4);assert.deepEqual(migrated.plan,old.plan);
+  assert.equal(migrated.version,5);assert.deepEqual(migrated.plan,old.plan);
   for(let i=0;i<old.recipes.length;i++)assert.deepEqual(migrated.recipes[i],{...old.recipes[i],...C.recipeDefaults()});
   assert.deepEqual(C.validate(migrated),migrated);
 });
@@ -54,7 +54,7 @@ test('case-insensitive tag deduplication; search matches ingredients, tags and s
 test('missing required fields or unexpected future versions cannot be silently downgraded',()=>{
   const state=C.initial();delete state.recipes[0].ingredients;
   assert.throws(()=>C.validate(state),/Zutaten/);
-  assert.throws(()=>C.validate({version:5,recipes:[],plan:{}}),/Dateiformat/);
+  assert.throws(()=>C.validate({version:6,recipes:[],plan:{}}),/Dateiformat/);
 });
 test('upgrading recipe fields keeps references and does not change planned quantities',()=>{
   const state=C.saveDay(C.initial(),'2027-01-03',{type:'cook',recipeId:'demo-1',portions:4,text:'',note:'',sourceDate:null},true);

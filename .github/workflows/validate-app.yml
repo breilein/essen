@@ -27,6 +27,8 @@ jobs:
       - name: Syntax prüfen
         run: |
           node --check js/core.js
+          node --check js/shopping-core.js
+          node --check js/shopping-ui.js
           node --check js/sync-core.js
           node --check js/sync-engine.js
           node --check js/import-core.js

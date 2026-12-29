@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/core.js"></script>
+  <script defer src="js/shopping-core.js"></script>
   <script defer src="js/sync-core.js"></script>
   <script defer src="js/sync-engine.js"></script>
   <script defer src="js/import-core.js"></script>
@@ -18,6 +19,7 @@
   <script defer src="js/storage.js"></script>
   <script defer src="js/sync-ui.js"></script>
   <script defer src="js/import-ui.js"></script>
+  <script defer src="js/shopping-ui.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/pwa.js"></script>
 </head>
@@ -44,6 +46,19 @@
       <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option></select></div></div>
       <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
+    </section>
+    <section id="shoppingView" hidden aria-labelledby="shoppingHeading">
+      <div class="section-top"><div><h2 id="shoppingHeading">Einkaufsliste</h2></div><button id="shopToday" class="secondary" type="button">Diese Woche</button></div>
+      <div class="week-nav"><button id="shopPrev" class="arrow" type="button" aria-label="Vorherige Einkaufswoche">‹</button><div class="week-title"><strong id="shopWeekLabel"></strong><span id="shopWeekDates"></span></div><button id="shopNext" class="arrow" type="button" aria-label="Nächste Einkaufswoche">›</button></div>
+      <div class="summary" id="shopSummary" aria-live="polite"></div>
+      <div id="shopWarnings" class="shop-warnings" hidden role="status"></div>
+      <div class="shop-actions"><button id="shopCopy" type="button" class="primary">Liste kopieren</button><button id="shopExtraAdd" type="button" class="secondary">+ Zusatzartikel</button></div>
+      <p class="hint">Haken entfernen, wenn der Vorrat reicht. Berechnet werden alle Kochtage der gewählten Woche, keine Aufwärmtage.</p>
+      <div class="shop-section-heading"><h3>Zutaten aus dem Wochenplan</h3><button type="button" id="shopReset" class="text-button" hidden>Vorräte zurücksetzen</button></div>
+      <div id="shopItems" class="shop-list"></div>
+      <h3 class="shop-extra-heading">Zusatzartikel</h3>
+      <div id="shopExtras" class="shop-list"></div>
+      <p class="hint">Zusatzartikel werden separat aufgeführt. Die kopierte Liste ist eine Textliste; Bring! wird noch nicht automatisch befüllt.</p>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
@@ -85,13 +100,14 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.5.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Einkaufsliste und Bring! folgen.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.6.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Die Bring!-Übergabe folgt.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
   <nav class="bottom-nav" aria-label="Hauptnavigation">
     <button type="button" data-view="week" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>Wochenplan</button>
     <button type="button" data-view="recipe"><span class="nav-icon" aria-hidden="true">☷</span>Gerichte</button>
+    <button type="button" data-view="shopping"><span class="nav-icon" aria-hidden="true">🛒</span>Einkauf</button>
   </nav>
 
   <dialog id="planDialog">
@@ -145,6 +161,21 @@
       <p class="error" id="recipeError" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="removeRecipe" class="danger" hidden>Gericht löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>
+  </dialog>
+  <dialog id="shopExtraDialog" aria-labelledby="shopExtraTitle">
+    <form id="shopExtraForm">
+      <div class="dialog-heading"><h2 id="shopExtraTitle">Zusatzartikel</h2><button type="button" class="close" data-close="shopExtraDialog" aria-label="Schließen">×</button></div>
+      <label for="shopExtraName">Artikel</label><input id="shopExtraName" maxlength="120" required placeholder="z. B. Baguette">
+      <div class="field-grid"><div><label for="shopExtraAmount">Menge (optional)</label><input id="shopExtraAmount" inputmode="decimal" maxlength="20" placeholder="z. B. 2"></div><div><label for="shopExtraUnit">Einheit (optional)</label><input id="shopExtraUnit" list="ingredientUnits" maxlength="40" placeholder="z. B. Stück"></div></div>
+      <p id="shopExtraError" class="error" hidden role="alert"></p>
+      <div class="dialog-actions"><button id="shopExtraDelete" type="button" class="danger" hidden>Artikel löschen</button><button type="submit" class="primary">Speichern</button></div>
+    </form>
+  </dialog>
+  <dialog id="shopCopyDialog" aria-labelledby="shopCopyTitle">
+    <div class="dialog-heading"><h2 id="shopCopyTitle">Liste kopieren</h2><button type="button" class="close" data-close="shopCopyDialog" aria-label="Schließen">×</button></div>
+    <p>Der direkte Zugriff auf die Zwischenablage ist nicht verfügbar. Markiere und kopiere den Text manuell.</p>
+    <label for="shopCopyText">Einkaufsliste</label><textarea id="shopCopyText" rows="10" readonly></textarea>
+    <button id="shopSelectText" type="button" class="secondary">Alles markieren</button>
   </dialog>
   <dialog id="recipeImportDialog" aria-labelledby="importTitle">
     <div class="dialog-heading"><h2 id="importTitle">Rezepte importieren</h2><button type="button" class="close" data-close="recipeImportDialog" aria-label="Schließen">×</button></div>

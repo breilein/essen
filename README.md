@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.5.2
+# Unser Wochenmenü – v0.6.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -63,3 +63,8 @@ Nach A05b: Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. 
 ### A05b-Komfortkorrektur · v0.5.2
 
 Vor der Übernahme sind Rezeptname, Mengen/Einheiten, Zutaten, Basisportionen, Zeiten, Kategorie, Quelle, Stichwörter und Zubereitung editierbar. Prüfhinweise aus dem Vorschlag werden nicht gespeichert. Sortierung alphabetisch (Standard), letzte Importe, Favoriten zuerst oder nur Favoriten. Offene aktuelle/zukünftige Tage sind hellrot; vergangene Tage hellgrau mit Status. Baguette ist ein eigener, nicht mit einem Kochtag verbundener Mahlzeitentyp. Einstellungen über das Zahnrad oben. Optionales privates JPEG-Kopfbild aus dem Blatt `App_Profil` der bereits verbundenen Tabelle, lokal für Offline-Nutzung zwischengespeichert; kein Bild, keine private Datei-ID und kein neuer Scope im Repo. Beide Geräte vor Verwendung der neuen Mahlzeit/Importquittungen auf v0.5.2 aktualisieren. [Details und Abnahme](A05B-REZEPTIMPORT.md#komfort-update-v052).
+
+
+## A06 · Gemeinsame Wochen-Einkaufsliste (v0.6.0)
+
+[Bedienung, Mengenregeln, Migration und Abnahme](A06-EINKAUFSLISTE.md). Unter **Einkauf** die gemeinsame gewählte Woche öffnen. Nur Kochtage skalieren die Zutaten; Vorräte durch Entfernen des Hakens abwählen, Zusatzartikel ergänzen, bearbeiten oder löschen, Liste als Klartext kopieren. Unbekannte Mengen bleiben offen; fehlende Zutaten und ungeplante Tage werden angezeigt. Vorratsmarkierungen sind wochen- und mengenbezogen, bei veränderter Menge erneut prüfen. Die bestehende Google-Datei und Offline-Warteschlange bleiben erhalten. Schema 5 migriert Schema 1–4 ohne Neuerstellung der Tabelle. Beide Geräte vor Verwendung der Einkaufsfunktionen aktualisieren. Bring! wird noch nicht automatisch befüllt (A07).
