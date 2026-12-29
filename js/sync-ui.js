@@ -1,10 +1,29 @@
 (function(root){
 'use strict';
 const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,I=root.MealImportCore,$=id=>document.getElementById(id);
-const PREF='wochenmenue-a05-config';
+const PREF='wochenmenue-a05-config',PHOTO='wochenmenue-header-v1';
 function create({store,save,canApply,showData,announce}){
  let busy=false,preview=null,previewLocal=null,error='',timer,backoff=0,lastCheck=null,previewValid=false;
- let inboxCache=null,lastInboxCheck=0;
+ let inboxCache=null,lastInboxCheck=0,lastPhotoCheck=0,photoCache=null;
+ try{const p=JSON.parse(localStorage.getItem(PHOTO)||'null');if(p&&root.MealGoogleSync.validPhoto(p.src))photoCache=p;}catch(e){}
+ function renderPhoto(){
+   const img=$('headerPhoto'),src=photoCache?.fileId===store.sync?.fileId&&photoCache?.src?photoCache.src:'icons/icon-192.png';
+   if(img.getAttribute('src')!==src)img.src=src;
+ }
+ $('headerPhoto').addEventListener('error',()=>{photoCache=null;try{localStorage.removeItem(PHOTO);}catch(e){}renderPhoto();});
+ async function checkPhoto(){
+   const id=store.sync?.fileId;
+   if(!id||!api.connected()||!navigator.onLine||Date.now()-lastPhotoCheck<600000)return;
+   lastPhotoCheck=Date.now();
+   try{
+     const src=await api.photo(id);
+     if(store.sync?.fileId!==id||!api.connected())return;
+     photoCache=src?{fileId:id,src}:null;
+     try{if(photoCache)localStorage.setItem(PHOTO,JSON.stringify(photoCache));else localStorage.removeItem(PHOTO);}catch(e){}
+     renderPhoto();
+   }catch(e){/* optional private image: never block synchronization */}
+ }
+
  const emailValid=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
  const api=root.MealGoogleSync.create(()=>render());
  function config(){
@@ -38,7 +57,7 @@ function create({store,save,canApply,showData,announce}){
    if(k[0]==='f')return v?'❤️ Favorit':'Kein Favorit';
    if(k[0]==='a'||k[0]==='b')return v+' / 10';
    if(k[0]==='p'){
-     const type={cook:'Kochen',warm:'Aufwärmen',out:'Auswärts',free:'Kein Kochtag'}[v.type];
+     const type={cook:'Kochen',warm:'Aufwärmen',out:'Auswärts',free:'Kein Kochtag',baguette:'Baguette'}[v.type];
      const name=source.recipes.find(r=>r.id===v.recipeId)?.name||v.recipeId||v.text||'';
      return [type,name,v.portions?v.portions+' Portionen':'',v.sourceDate?'vom '+v.sourceDate:'',v.note].filter(Boolean).join(' · ');
    }
@@ -95,6 +114,7 @@ function create({store,save,canApply,showData,announce}){
    $('syncJoinCancel').disabled=busy;
  }
  function render(){
+   renderPhoto();
    if(preview&&!S.eq(previewLocal,store.data)){$('syncBackedUp').checked=false;renderPreview();}
    const meta=store.sync,auth=api.connected(),pending=meta?.pending.length||0;
    const conflicts=meta?S.project(meta).conflicts:[],n=conflicts.length;
@@ -107,7 +127,7 @@ function create({store,save,canApply,showData,announce}){
      if(!auth||error||n||pending)short=n?'Konflikt':offline?'Offline':!auth?'Anmelden':error?'Fehler':'Ausstehend';
    }else if(auth)message='Google verbunden. Neue gemeinsame Tabelle anlegen oder vorhandene Datei prüfen.';
    if(store.problem||stale)short='Speicher prüfen';
-   if(!store.problem&&!stale)$('dataShortcut').textContent=short;
+   $('dataShortcut').title='Daten & App – '+short;$('dataShortcut').setAttribute('aria-label',$('dataShortcut').title);$('dataShortcut').dataset.status=short;
    $('syncStatus').textContent=message;
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
@@ -174,7 +194,7 @@ function create({store,save,canApply,showData,announce}){
            return true;
          }
        });
-       if(done){lastCheck=new Date().toISOString();backoff=0;await checkInbox();}
+       if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
    schedule(store.sync?.pending.length?5000:60000);
@@ -204,7 +224,7 @@ function create({store,save,canApply,showData,announce}){
      rememberedAccount=email;accountClient=email?client:'';
      // Storage trouble must not invalidate an otherwise successful sign-in.
      try{remember();}catch(e){announce('Google verbunden; Konto konnte nicht dauerhaft gemerkt werden.',true);}
-     backoff=0;inboxCache=null;lastInboxCheck=0;
+     backoff=0;inboxCache=null;lastInboxCheck=0;lastPhotoCheck=0;
      if(store.sync)schedule(100);else $('syncSettings').open=true;
    });
  }
@@ -242,7 +262,7 @@ function create({store,save,canApply,showData,announce}){
  $('syncDetach').addEventListener('click',()=>run(async()=>{
    const m=store.sync;if(!m||m.pending.length||m.base.conflicts.length||!canApply())throw Error('Bitte zunächst alle Änderungen und Konflikte abgleichen.');
    if(!confirm('Nur lokal weiterarbeiten? Die gemeinsame Tabelle bleibt unverändert. Dieses Gerät wird nicht mehr automatisch synchronisiert. Vorher sichern.'))return;
-   await save(store.data,false,null,true);preview=null;lastCheck=null;inboxCache=null;lastInboxCheck=0;api.clear();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+m.fileId+'/edit';remember();link(m.fileId);renderPreview();
+   await save(store.data,false,null,true);photoCache=null;lastPhotoCheck=0;try{localStorage.removeItem(PHOTO);}catch(e){}renderPhoto();preview=null;lastCheck=null;inboxCache=null;lastInboxCheck=0;api.clear();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+m.fileId+'/edit';remember();link(m.fileId);renderPreview();
  }));
  $('syncDetails').addEventListener('click',showData);
  root.addEventListener('online',()=>{preloadLogin();render();schedule(1200);});

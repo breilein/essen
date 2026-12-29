@@ -1,18 +1,26 @@
 (function(root){
 'use strict';
-const I=root.MealImportCore,$=id=>document.getElementById(id);
+const I=root.MealImportCore,C=root.MealCore,$=id=>document.getElementById(id);
 function create({getState,sync,save,showData,showRecipes,announce}){
  const dialog=$('recipeImportDialog');let busy=false,items=[],original=null,runId=0;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const message=(text,error=false)=>{const n=$(error?'importError':'importStatus');n.textContent=text;if(error)n.hidden=!text;};
  function controls(){
+   for(const x of items){
+     const candidate=x.identity();
+     const possible=[...new Set([...x.entry.duplicates,...(original?.recipes||[]).filter(r=>I.similar(r,candidate)).map(r=>r.name),...items.filter(y=>y!==x&&I.similar(y.identity(),candidate)).map(y=>y.identity().name)])];
+     const signature=JSON.stringify(possible);
+     if(signature!==x.duplicateSignature){x.duplicate.checked=false;x.duplicateSignature=signature;}
+     x.duplicateLabel.hidden=!possible.length;x.duplicateMsg.hidden=!possible.length;
+     x.duplicateMsg.textContent='Mögliches Duplikat: '+possible.join(', ');
+   }
    const selected=items.filter(x=>x.checked.checked);
-   $('importAccept').disabled=busy||!selected.length||selected.length>I.MAX_BATCH||selected.some(x=>x.entry.idCollision||!x.base.value||!x.base.checkValidity()||x.duplicate&&!x.duplicate.checked);
+   $('importAccept').disabled=busy||!selected.length||selected.length>I.MAX_BATCH||selected.some(x=>x.entry.idCollision||!x.base.value||!x.base.checkValidity()||!x.duplicateLabel.hidden&&!x.duplicate.checked);
    $('importDismiss').disabled=busy||!selected.length||selected.length>I.MAX_BATCH;
    dialog.querySelector('.close').disabled=busy;
    $('importConnect').hidden=sync.inboxReady();
    for(const id of ['inboxRead','inboxCreate','importPreview','importPaste','importConnect'])$(id).disabled=busy;
-   for(const x of items){x.checked.disabled=busy;x.base.disabled=busy;if(x.duplicate)x.duplicate.disabled=busy;}
+   for(const x of items){x.checked.disabled=busy;x.base.disabled=busy;x.duplicate.disabled=busy;x.details.querySelectorAll('input,select,textarea,button').forEach(n=>n.disabled=busy);}
  }
  function reset(){items=[];original=null;$('importList').replaceChildren();message('');message('',true);$('inboxCreate').hidden=true;controls();}
  function render(result){
@@ -29,14 +37,37 @@ function create({getState,sync,save,showData,showRecipes,announce}){
      const label=el('label','Basisportionen laut Vorlage');const base=el('input');base.type='number';base.min=1;base.max=24;base.step=1;base.required=true;base.value=p.basePortions??'';label.append(base);card.append(label);
      if(p.basePortions===null)card.append(el('p','Unbekannte Basisportionen: Bitte anhand der Vorlage ergänzen.','import-warning'));
      for(const w of p.warnings)card.append(el('p',w,'import-warning'));
-     let duplicate=null;
-     if(entry.duplicates.length){card.append(el('p','Mögliches Duplikat: '+entry.duplicates.join(', '),'import-warning'));const warning=el('label',undefined,'check');duplicate=el('input');duplicate.type='checkbox';warning.append(duplicate,el('span','Trotzdem als neues Gericht übernehmen'));card.append(warning);}
+     const duplicateMsg=el('p','','import-warning'),duplicateLabel=el('label',undefined,'check'),duplicate=el('input');duplicate.type='checkbox';duplicateLabel.append(duplicate,el('span','Trotzdem als neues Gericht übernehmen'));card.append(duplicateMsg,duplicateLabel);
      if(entry.idCollision)card.append(el('p','Gerichts-ID bereits belegt. Übernahme gesperrt; eine neue Import-ID ist erforderlich.','import-warning'));
-     const details=el('details');details.open=!!p.warnings.length;details.append(el('summary',p.ingredients.length+' Zutaten & Zubereitung'));
-     const list=el('ul',undefined,'scale-list');
-     for(const ingredient of p.ingredients)list.append(el('li',[ingredient.amount===null?'':ingredient.amount.toLocaleString('de-DE'),ingredient.unit,ingredient.name].filter(Boolean).join(' ')+(ingredient.amount===null?' (Menge offen)':'')));
-     details.append(list);if(p.notes)details.append(el('p',p.notes));if(p.tags.length)details.append(el('p',p.tags.join(', '),'hint'));card.append(details);
-     items.push({entry,checked,base,duplicate});card.addEventListener('input',controls);$('importList').append(card);
+     const details=el('details',undefined,'import-edit');details.open=!!p.warnings.length;details.append(el('summary','Rezept bearbeiten · '+p.ingredients.length+' Zutaten'));
+     if(p.warnings.length)details.append(el('p','Prüfhinweise dienen nur zur Kontrolle und werden nicht als Rezept gespeichert.','hint'));
+     function field(parent,label,value,options={},tag='input'){
+       const wrap=el('label',label),input=el(tag);for(const [k,v] of Object.entries(options))input.setAttribute(k,v);
+       if(tag==='select')for(const c of C.categories){const o=el('option',c);o.value=c;input.append(o);}
+       input.value=value??'';wrap.append(input);parent.append(wrap);return input;
+     }
+     const name=field(details,'Gerichtename',p.name,{maxlength:120,required:''}),category=field(details,'Kategorie',p.category,{},'select');
+     const times=el('div',undefined,'field-grid');details.append(times);
+     const minutes=field(times,'Gesamtzeit (Min.)',p.minutes,{type:'number',min:1,max:1440,step:1}),active=field(times,'Aktivzeit (Min.)',p.activeMinutes,{type:'number',min:1,max:1440,step:1});
+     details.append(el('h3','Zutaten'));const rows=el('div');details.append(rows);
+     const ingredients=[];
+     function addIngredient(item={name:'',amount:null,unit:''}){
+       if(ingredients.length>=100){message('Maximal 100 Zutaten je Gericht.',true);return;}
+       const row=el('div',undefined,'ingredient-row'),n=field(row,'Zutat',item.name,{maxlength:120,required:''});
+       const grid=el('div',undefined,'field-grid');row.append(grid);
+       const amount=field(grid,'Menge',item.amount===null?'':String(item.amount),{inputmode:'decimal',placeholder:'offen'}),unit=field(grid,'Einheit',item.unit,{maxlength:40});
+       const remove=el('button','Zutat entfernen','text-button');remove.type='button';row.append(remove);
+       const record={n,amount,unit};ingredients.push(record);rows.append(row);
+       remove.addEventListener('click',()=>{ingredients.splice(ingredients.indexOf(record),1);row.remove();controls();});
+     }
+     p.ingredients.forEach(addIngredient);
+     const add=el('button','+ Zutat hinzufügen','secondary');add.type='button';add.addEventListener('click',()=>{addIngredient();controls();});details.append(add);
+     const notes=field(details,'Zubereitung / Notizen',p.notes,{rows:5,maxlength:5000},'textarea'),tags=field(details,'Stichwörter (durch Komma trennen)',p.tags.join(', ')),source=field(details,'Quelle',p.source,{maxlength:500}),page=field(details,'Seite',p.sourcePage,{maxlength:80}),url=field(details,'Rezeptlink',p.sourceUrl,{maxlength:1000,type:'url'});
+     card.append(details);
+     const identity=()=>({name:name.value,sourceUrl:url.value});
+     const read=()=>{for(const n of details.querySelectorAll('input,select,textarea'))if(!n.checkValidity())throw Error('Bitte die Eingaben für '+name.value+' prüfen: '+n.validationMessage);
+       return {...identity(),category:category.value,minutes:minutes.value?Number(minutes.value):null,activeMinutes:active.value?Number(active.value):null,ingredients:ingredients.map(x=>({name:x.n.value,amount:C.parseAmount(x.amount.value),unit:x.unit.value})),notes:notes.value,tags:tags.value.split(/[,;]/).map(t=>t.trim()).filter(Boolean),source:source.value,sourcePage:page.value};};
+     items.push({entry,checked,base,duplicate,duplicateMsg,duplicateLabel,details,identity,read});card.addEventListener('input',controls);$('importList').append(card);
    }
    controls();
  }
@@ -57,10 +88,11 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    const selected=items.filter(x=>x.checked.checked);
    if(!selected.length)return;
    if(choice==='dismissed'&&!confirm(selected.length+' Vorschläge dauerhaft verwerfen? Die Quittung gilt auch auf dem anderen Gerät.'))return;
-   busy=true;controls();message('',true);
    try{
+     const drafts=selected.map(x=>({...x.entry,basePortions:x.base.value,allowDuplicate:x.duplicate.checked,edited:choice==='accepted'?x.read():undefined}));
+     busy=true;controls();message('',true);
      if(original!==getState())throw Error('Der Datenstand hat sich geändert. Bitte Vorschau neu laden.');
-     const steps=I.apply(original,selected.map(x=>({...x.entry,basePortions:x.base.value,allowDuplicate:!!x.duplicate?.checked})),choice);
+     const steps=await I.apply(original,drafts,choice);
      await save(steps,original);announce(selected.length+(choice==='accepted'?' Gericht(e) übernommen.':' Vorschläge verworfen.'));dialog.close();
    }catch(e){message(e.message,true);}
    finally{busy=false;controls();}

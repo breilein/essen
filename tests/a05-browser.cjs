@@ -2,6 +2,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../js/import-core.js');
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
+const testPhoto='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMAAwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIoAaD3/2Q==';
 let rows=[],inboxRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{
@@ -35,11 +36,12 @@ async function stub(context,actor){
    if(u.pathname.includes(wrong))return reply(200,{values:[['A03']]});
    if(!u.pathname.includes(file))return reply(404,{});
    if(actor==='B'&&denyB)return reply(403,{});
-   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[])]});
+   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},{properties:{title:'App_Profil',sheetId:2}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[])]});
    if(req.method()==='POST'&&u.pathname.endsWith(':batchUpdate')){
      const [add,update]=req.postDataJSON().requests;assert.equal(add.addSheet.properties.title,I.TAB);
      assert.equal(inboxRows,null);inboxRows=[update.updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue)];assert.deepEqual(inboxRows[0],I.HEADER);return reply(200,{});
    }
+   if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes('App_Profil!'))return reply(200,{values:[['WOCHENMENUE-PRIVATFOTO-1'],[testPhoto]]});
    if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes(I.TAB+'!')){assert.equal(u.searchParams.get('valueRenderOption'),'FORMULA');return reply(200,{values:inboxRows});}
    if(req.method()==='GET')return reply(200,{values:rows});
    assert.ok(u.pathname.endsWith(':append'));assert.equal(u.searchParams.get('valueInputOption'),'RAW');assert.equal(u.searchParams.get('insertDataOption'),'INSERT_ROWS');
@@ -76,7 +78,7 @@ async function edit(page,field,value){
  try{
    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
    const url='http://127.0.0.1:'+server.address().port+'/essen/';
-   browser=await chromium.launch();
+   browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{});
    const a=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true}),b=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
    await stub(a,'A');await stub(b,'B');const p=await a.newPage(),q=await b.newPage(),errors=[];
    [p,q].forEach(page=>page.on('pageerror',err=>errors.push(err.message)));
@@ -88,6 +90,12 @@ async function edit(page,field,value){
    await q.locator('#syncFile').fill(file);await q.locator('#syncOpen').click();await waitText(q,'#syncError','403');
    await q.locator('#syncPicker').click();await join(q);await state(q,'recipe','Eigenes Gericht A');await sync(p);await state(p,'recipe','Eigenes Gericht B');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow');
+   for(const page of [p,q]){
+     await page.waitForFunction(src=>document.getElementById('headerPhoto').getAttribute('src')===src&&document.getElementById('headerPhoto').naturalWidth===12,testPhoto);
+     assert.equal(await page.evaluate(key=>localStorage.getItem(key).includes('data:image/jpeg'),key),false);
+     assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
+     assert.equal(await page.locator('.bottom-nav button').count(),2);
+   }
    // Both edit from the same base while offline; independent ratings must converge.
    await a.setOffline(true);await b.setOffline(true);
    const requestCount=requests;await edit(p,'recipeRatingA','9');await edit(q,'recipeRatingB','8');
@@ -104,7 +112,7 @@ async function edit(page,field,value){
    drop=true;await b.setOffline(false);await nav(q,'data');await waitText(q,'#syncError','antwortet nicht');await state(q,'pending',1);
    const rowCount=rows.length;await q.locator('#syncSignOut').click();await login(q);await state(q,'joined');assert.equal(rows.length,rowCount);
    // Token does not persist, while local favourite and both ratings remain available offline after restart.
-   await b.setOffline(true);await q.reload();await nav(q,'recipe');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');assert.equal(await q.locator('.favorite-button').getAttribute('aria-pressed'),'true');
+   await b.setOffline(true);await q.reload();await q.waitForFunction(src=>document.getElementById('headerPhoto').getAttribute('src')===src,testPhoto);await nav(q,'recipe');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');assert.equal(await q.locator('.favorite-button').getAttribute('aria-pressed'),'true');
    await state(q,'ratings');await b.setOffline(false);await waitText(q,'#syncStatus','Anmeldung erforderlich');
    await q.locator('#syncQuickConnect').click();await q.locator('#syncQuickConnect').waitFor({state:'hidden'});
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});await state(q,'joined');
@@ -132,11 +140,20 @@ async function edit(page,field,value){
    await b.setOffline(true);
    await nav(q,'recipe');await q.locator('#openRecipeImport').click();await q.locator('#clipboardImport summary').click();
    await q.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[proposal]}));await q.locator('#importPreview').click();await waitText(q,'#importStatus','1 neue Vorschläge');
+   for(const page of [p,q]){
+     const card=page.locator('.import-card').first();
+     await card.locator('summary').click();
+     await card.getByLabel('Menge',{exact:true}).fill('225');
+     await card.getByLabel('Zubereitung / Notizen').fill('- Korrigierter Testschritt');
+   }
    await q.locator('#importAccept').click();await state(q,'pending',1);await state(q,'recipe',proposal.name);
    await p.locator('#importAccept').click();await state(p,'recipe',proposal.name);await state(p,'joined');
    await b.setOffline(false);await sync(q);await sync(p);await state(q,'conflict',0);
    assert.equal(await q.evaluate(({key,name})=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.name===name).length,{key,name:proposal.name}),1);
-   await nav(q,'recipe');await q.locator('#openRecipeImport').click();await waitText(q,'#importStatus','1 bereits bearbeitet');
+   await nav(q,'recipe');await q.locator('#recipeSearch').fill('');await q.locator('#recipeUseFilter').selectOption('recent');
+   assert.match(await q.locator('.recipe-card').first().innerText(),/Import Browser Test/);
+   assert.equal(await q.evaluate(({key,name})=>JSON.parse(localStorage.getItem(key)).recipes.find(r=>r.name===name).ingredients[0].amount,{key,name:proposal.name}),225);
+   await q.locator('#openRecipeImport').click();await waitText(q,'#importStatus','1 bereits bearbeitet');
    await q.locator('.import-card input[type=checkbox]').first().check();await clickConfirm(q,'#importDismiss');await q.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)).imports[id]?.status==='dismissed',{key,id:other.importId});await state(q,'joined');await sync(p);
    await nav(p,'recipe');await p.locator('#openRecipeImport').click();await waitText(p,'#importStatus','2 bereits bearbeitet');
    assert.equal(await p.locator('.import-card').count(),0);

@@ -62,7 +62,7 @@ function inspect(records,state){
    return {...entry,processed:receipt?receipt.digest===entry.digest?receipt.status:'changed':null,duplicates:[...new Set([...existing,...other])],idCollision:state.recipes.some(r=>r.id==='import-'+p.importId)};
  });
 }
-function apply(state,entries,choice){
+async function apply(state,entries,choice){
  if(!['accepted','dismissed'].includes(choice)||!entries.length||entries.length>MAX_BATCH)throw Error('Bitte 1–'+MAX_BATCH+' Vorschläge auswählen.');
  const steps=[];let next=C.validate(state);
  for(const entry of entries){
@@ -70,16 +70,19 @@ function apply(state,entries,choice){
    const current=inspect([entry],next)[0];
    if(current.processed)throw Error('Dieser Vorschlag wurde bereits bearbeitet: '+p.name);
    const accept=choice==='accepted',base=Number(entry.basePortions);
+   let accepted;
    if(accept){
      if(current.idCollision)throw Error('Gerichts-ID bereits vorhanden: '+p.name);
      if((current.duplicates.length||entry.duplicates?.length)&&!entry.allowDuplicate)throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+p.name);
      if(!Number.isInteger(base)||base<1||base>24)throw Error('Bitte Basisportionen prüfen: '+p.name);
-     next.recipes.push(C.validateRecipe({...p,...{id:'import-'+p.importId,basePortions:base,favorite:false,ratingA:null,ratingB:null}}));
+     accepted=C.validateRecipe({...p,...entry.edited,id:'import-'+p.importId,basePortions:base,favorite:false,ratingA:null,ratingB:null});
+     if(!entry.allowDuplicate&&(next.recipes.some(r=>similar(r,accepted))||entries.some(other=>other!==entry&&similar({...other.proposal,...other.edited},accepted))))throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+accepted.name);
+     next.recipes.push(accepted);
    }
-   next.imports[p.importId]=C.validateReceipt(p.importId,{status:choice,digest:entry.digest,recipeId:accept?'import-'+p.importId:null,basePortions:accept?base:null});
+   next.imports[p.importId]=C.validateReceipt(p.importId,{status:choice,digest:entry.digest,recipeId:accept?'import-'+p.importId:null,basePortions:accept?base:null,...(accept?{acceptedAt:new Date().toISOString(),contentDigest:await digest(accepted)}:{})});
    next=C.validate(next);steps.push(next);next=C.clone(next);
  }
  return steps;
 }
-return {TAB,FORMAT,HEADER,MAX_ROWS,MAX_BATCH,normalize,parse,fromRows,inspect,apply,urlKey};
+return {TAB,FORMAT,HEADER,MAX_ROWS,MAX_BATCH,normalize,parse,fromRows,inspect,apply,urlKey,similar};
 });

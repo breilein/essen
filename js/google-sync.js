@@ -2,6 +2,7 @@
 'use strict';
 const S=root.MealSyncCore,I=root.MealImportCore;
 const SCOPE='https://www.googleapis.com/auth/drive.file',BASE='https://sheets.googleapis.com/v4/spreadsheets';
+const validPhoto=src=>typeof src==='string'&&src.length<=30000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(src);
 const RANGE=encodeURIComponent(S.TAB+'!A1:AO');
 function create(onChange){
  let token='',expires=0,timer,authBusy=false,gisLoading,pickerLoading;
@@ -91,6 +92,15 @@ function create(onChange){
    const result=await request(base+'/values/'+encodeURIComponent(I.TAB+'!A1:E'+(I.MAX_ROWS+2))+'?valueRenderOption=FORMULA');
    return {exists:true,rows:result.values||[]};
  }
+ async function photo(id){
+   const base=BASE+'/'+S.fileId(id);
+   const meta=await request(base+'?fields=sheets(properties(sheetId,title))');
+   if(!(meta.sheets||[]).some(s=>s.properties?.title==='App_Profil'))return null;
+   const result=await request(base+'/values/'+encodeURIComponent('App_Profil!A1:A2')+'?valueRenderOption=FORMULA');
+   const [marker,data]=result.values||[];
+   if(marker?.[0]!=='WOCHENMENUE-PRIVATFOTO-1'||!validPhoto(data?.[0]))return null;
+   return data[0];
+ }
  async function loadPicker(){
    if(root.google?.picker)return;
    if(!pickerLoading)pickerLoading=(async()=>{
@@ -110,7 +120,7 @@ function create(onChange){
      }).build().setVisible(true);
    });
  }
- return {connected,clear,preload,connect,newFile,read,append,pick,inbox};
+ return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo};
 }
-root.MealGoogleSync={create};
+root.MealGoogleSync={create,validPhoto};
 })(window);
