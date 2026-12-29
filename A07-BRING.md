@@ -1,5 +1,7 @@
 # A07 · Bring!-Übergabe und Einkauf ab heute
 
+**Nachtrag 29.12.2026:** v0.7.1 (PR #10) ist zusammengeführt; der Nutzer bestätigte die Funktion und gab A08 frei.
+
 App v0.7.1 · Datenmodell 6 · A07 v0.7.0 (PR #9) zusammengeführt und veröffentlicht. Nutzer-Praxistest: System-Teilen von Text an Bring! funktioniert nicht; der offizielle Import einer statischen Rezeptseite mit drei fiktiven Zutaten zeigte erfolgreich die Bring!-Importansicht. Die neue Drive-basierte Variante wurde vom Nutzer ausdrücklich freigegeben und muss separat live geprüft werden.
 
 ## Einkaufsliste und direkte Anpassungen

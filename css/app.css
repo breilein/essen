@@ -119,3 +119,22 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .bring-link{display:block;text-align:center;border-radius:12px;padding:12px;text-decoration:none;font-weight:700;min-height:44px;background:var(--green);color:white}.bring-link[hidden]{display:none!important}
 #shopBringRecovery button{display:block;margin-top:8px}#shopBringPending{overflow-wrap:anywhere}
+
+/* A08 separately browsable, locally cached public recipe references. */
+.idea-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-bottom:14px}
+.idea-tabs button{font-size:.87rem;background:transparent;color:var(--green-dark);padding:8px 4px;min-width:0}
+.idea-tabs button[aria-pressed=true]{background:var(--green);color:white}
+.idea-group{margin:18px 0}
+.idea-group h3{margin:0 0 9px;color:var(--green-dark)}
+.idea-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.idea-card{border:1px solid var(--line);border-radius:15px;background:var(--surface);min-width:0;padding:14px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:5px}
+.idea-card h4{margin:0;font-size:1rem;line-height:1.26}
+.idea-source,.idea-saved{font-size:.83rem;color:var(--muted)}
+.idea-saved{color:var(--green-dark);font-weight:650}
+.idea-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px;margin-top:auto}
+.idea-actions button,.idea-actions a{min-width:0;min-height:44px;font-size:.81rem;padding:8px 5px;text-align:center;line-height:1.2}
+.idea-actions a{grid-column:1/-1;display:grid;place-items:center;text-decoration:none;border-radius:12px;font-weight:650}
+.idea-actions a:focus-visible{outline:3px solid #bc7933;outline-offset:3px}
+#ideaLinkText{overflow-wrap:anywhere}
+#recipeIdeaHint{margin:10px 0}
+@media(min-width:650px){.idea-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

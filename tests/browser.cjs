@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.7.1'","VERSION='0.7.2-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.8.0'","VERSION='0.8.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -267,11 +267,48 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.7.2-test'))&&!keys.some(k=>k.endsWith(':0.7.1'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.8.1-test'))&&!keys.some(k=>k.endsWith(':0.8.0'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();
+    // A08: offline catalog, group/search filters, copyable source, editable draft, explicit save.
+    await second.setOffline(true);
+    await nav(p2,'recipe');await p2.locator('#ideaTab').click();
+    assert.equal(await p2.locator('.idea-card').count(),50);await fits(p2);
+    await p2.locator('#ideaGroup').selectOption('Cookit');
+    assert.equal(await p2.locator('.idea-card').count(),8);
+    await p2.locator('#ideaSource').selectOption('Cookit-Kitchen');
+    assert.equal(await p2.locator('.idea-card').count(),6);
+    await p2.locator('#ideaSearch').fill('Sesam');
+    const card=p2.locator('[data-idea=cookit-sesam-haehnchen]');
+    assert.equal(await p2.locator('.idea-card').count(),1);
+    const original=await card.locator('a').getAttribute('href');
+    assert.match(original,/https:\/\/www.cookit-kitchen.de\//);
+    await card.locator('[data-action=copy]').click();
+    assert.equal(await p2.locator('#ideaLinkText').inputValue(),original);
+    await p2.locator('[data-close=ideaLinkDialog]').click();
+    const previous=await p2.evaluate(key=>localStorage.getItem(key),storageKey);
+    await card.locator('[data-action=take]').click();
+    assert.equal(await p2.locator('#recipeName').inputValue(),'Sesam-Hähnchen mit Gemüse');
+    assert.equal(await p2.locator('#recipeUrl').inputValue(),original);
+    assert.equal(await p2.locator('#recipeTime').inputValue(),'');
+    assert.equal(await p2.locator('#ingredientRows .ingredient-row').count(),0);
+    await p2.locator('[data-close=recipeDialog]').click();
+    assert.equal(await p2.evaluate(key=>localStorage.getItem(key),storageKey),previous);
+    await card.locator('[data-action=take]').click();
+    await p2.locator('#recipeName').fill('Sesam-Hähnchen Test');
+    await p2.locator('#recipeForm button[type=submit]').click();
+    await p2.locator('#recipeDialog').waitFor({state:'hidden'});
+    await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');
+    assert.equal(await p2.locator('.recipe-card').count(),1);
+    await p2.locator('#ideaTab').click();
+    assert.match(await card.innerText(),/In Sammlung/);
+    await p2.locator('#ideaOnlyNew').check();assert.equal(await p2.locator('.idea-card').count(),0);
+    await p2.reload();await nav(p2,'recipe');await p2.locator('#ideaTab').click();
+    assert.equal(await p2.locator('.idea-card').count(),50);
+    assert.match(await card.innerText(),/In Sammlung/);await fits(p2);
+    assert.deepEqual(errors,[]);
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}

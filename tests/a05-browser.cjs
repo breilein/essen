@@ -250,6 +250,16 @@ async function edit(page,field,value){
    bringFailShare=true;await clickConfirm(p,'#shopBringPrepare');await waitText(p,'#shopBringMessage','Google Drive antwortet nicht');
    assert.equal(bringFile,null);assert.equal(bringDeleted,3);
    await p.locator('[data-close=shopBringDialog]').click();
+   // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
+   await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
+   assert.equal(await p.locator('.idea-card').count(),50);
+   await p.locator('[data-idea=paprika-haehnchen] [data-action=take]').click();
+   await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
+   await state(p,'pending',1);
+   await a.setOffline(false);await sync(p);await sync(q);
+   await nav(q,'recipe');await q.locator('#ideaTab').click();
+   assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/In Sammlung/);
+   assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.id==='idea-paprika-haehnchen').length,key),1);
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
