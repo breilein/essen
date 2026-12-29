@@ -29,7 +29,8 @@
   <main id="main">
     <aside id="updateBanner" class="system-banner" hidden aria-live="polite"><p id="updateText"></p><button id="applyUpdate" type="button" class="primary">Jetzt aktualisieren</button></aside>
     <aside id="storageBanner" class="system-banner warning" hidden role="alert"></aside>
-    <aside id="syncBanner" class="system-banner warning" hidden role="status"><p id="syncBannerText"></p><button id="syncDetails" class="secondary" type="button">Details</button></aside>
+    <aside id="syncBanner" class="system-banner warning" hidden role="status"><p id="syncBannerText"></p><button id="syncQuickConnect" class="primary" type="button" hidden>Mit Google verbinden</button><button id="syncDetails" class="secondary" type="button">Details</button></aside>
+    <aside id="inboxBanner" class="system-banner" hidden aria-live="polite"><p id="inboxBannerText"></p><button id="inboxOpen" class="primary" type="button">Vorschläge prüfen</button></aside>
     <section id="weekView" aria-labelledby="weekHeading">
       <div class="section-top"><div><p class="eyebrow">Mittagsplanung</p><h2 id="weekHeading">Wochenplan</h2></div><button id="today" class="secondary" type="button">Heute</button></div>
       <div class="week-nav"><button id="prev" class="arrow" type="button" aria-label="Vorherige Woche">‹</button><div class="week-title"><strong id="weekLabel"></strong><span id="weekDates"></span></div><button id="next" class="arrow" type="button" aria-label="Nächste Woche">›</button></div>
@@ -49,7 +50,8 @@
       <article class="panel" id="syncPanel">
         <h3>Gemeinsame Daten</h3>
         <p id="syncStatus" role="status">Die App speichert zunächst lokal.</p>
-        <div class="actions"><button id="syncConnect" class="primary" type="button">Mit Google verbinden</button><button id="syncNow" class="secondary" type="button" hidden>Jetzt abgleichen</button><button id="syncSignOut" class="secondary" type="button" hidden>Google trennen</button></div>
+        <div class="actions"><button id="syncConnect" class="primary" type="button">Mit Google verbinden</button><button id="syncChooseAccount" class="secondary" type="button" hidden>Konto auswählen</button><button id="syncNow" class="secondary" type="button" hidden>Jetzt abgleichen</button><button id="syncSignOut" class="secondary" type="button" hidden>Google trennen</button></div>
+        <p id="syncAccount" class="hint" hidden></p>
         <details id="syncSettings" class="sync-settings">
           <summary>Einrichtung &amp; Google-Zugang</summary>
           <label for="syncDevice">Dieses Gerät gehört zu</label><select id="syncDevice"><option value="A">Person 1 – erstes Gerät</option><option value="B">Person 2 – zweites Gerät</option></select>
@@ -57,11 +59,11 @@
           <p class="hint">Nur die Client-ID der bisherigen Webanwendung. Kein Client-Secret oder Passwort.</p>
           <label for="syncProject">Google-Projektnummer (Picker)</label><input id="syncProject" inputmode="numeric" autocomplete="off">
           <label for="syncKey">Eingeschränkter Browser-API-Key (Picker)</label><input id="syncKey" type="password" autocomplete="off" spellcheck="false">
-          <p class="hint">Diese Einstellungen bleiben nur auf diesem Gerät. Die Google-Anmeldung selbst wird nicht gespeichert.</p>
+          <p class="hint">Diese Einstellungen und das zuletzt bestätigte Google-Konto bleiben nur auf diesem Gerät. Zugangstoken und Passwörter werden nicht gespeichert.</p>
           <div id="syncChooseFile">
             <label for="syncFile">Link zur gemeinsamen Google-Tabelle</label><input id="syncFile" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/…">
             <div class="actions"><button id="syncOpen" class="secondary" type="button">Tabelle prüfen</button><button id="syncCreate" class="secondary" type="button">Neue gemeinsame Tabelle</button></div>
-            <p class="hint">Nur Person 1 erstellt einmal eine neue Tabelle; Person 2 wählt dieselbe freigegebene Datei.</p>
+            <p class="hint">Nur bei der allerersten Einrichtung eine neue Tabelle anlegen. Sobald ein bestehender Link eingetragen ist, diese Datei prüfen oder auswählen. Beide Geräte verwenden dauerhaft dieselbe Datei.</p>
           </div>
           <div class="actions"><button id="syncPicker" class="secondary" type="button">Google-Dateiauswahl öffnen</button></div>
           <p><a id="syncLink" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Google-Tabelle / Freigabe öffnen</a></p>
@@ -83,7 +85,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.5.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Einkaufsliste und Bring! folgen.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.5.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Einkaufsliste und Bring! folgen.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -147,8 +149,8 @@
   </dialog>
   <dialog id="recipeImportDialog" aria-labelledby="importTitle">
     <div class="dialog-heading"><h2 id="importTitle">Rezepte importieren</h2><button type="button" class="close" data-close="recipeImportDialog" aria-label="Schließen">×</button></div>
-    <p class="hint">Aus Links, Fotos oder PDF in ChatGPT Rezeptvorschläge erstellen lassen. Prüfe sie hier vor der Übernahme.</p>
-    <div class="actions"><button id="inboxRead" class="primary" type="button">Google-Rezepteingang abrufen</button><button id="inboxCreate" class="secondary" type="button" hidden>Rezepteingang einrichten</button><button id="importConnect" class="secondary" type="button">Google-Verbindung</button></div>
+    <p class="hint">Sende ChatGPT einen Rezeptlink, ein Foto oder PDF mit der Bitte, es in Euren Rezepteingang einzutragen. Neue Vorschläge werden nach der Google-Anmeldung automatisch angezeigt. Hier prüfst Du sie und übernimmst sie in Eure Sammlung.</p>
+    <div class="actions"><button id="inboxRead" class="primary" type="button">Google-Rezepteingang abrufen</button><button id="inboxCreate" class="secondary" type="button" hidden>Rezepteingang einrichten</button><button id="importConnect" class="secondary" type="button">Mit Google verbinden</button></div>
     <details id="clipboardImport"><summary>Alternativ Rezeptdaten einfügen (auch offline)</summary>
       <label for="importText">Rezeptpaket aus ChatGPT (JSON)</label><textarea id="importText" rows="4" spellcheck="false" maxlength="1000000" placeholder="JSON-Rezeptpaket hier einfügen"></textarea>
       <div class="actions"><button id="importPaste" class="secondary" type="button">Aus Zwischenablage einfügen</button><button id="importPreview" class="secondary" type="button">Vorschau</button></div>

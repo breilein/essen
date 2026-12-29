@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../js/import-core.js');
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
-let rows=[],inboxRows=null,drop=false,denyB=true,requests=0;
+let rows=[],inboxRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{
   try{const p=new URL(req.url,'http://localhost').pathname;if(!p.startsWith('/essen/'))throw Error();const name=decodeURIComponent(p.slice(7))||'index.html',f=path.resolve(root,name);if(!f.startsWith(root+path.sep))throw Error();
@@ -10,7 +10,14 @@ const server=http.createServer(async(req,res)=>{
   catch(e){res.writeHead(404).end();}
 });
 async function stub(context,actor){
- await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient:c=>({requestAccessToken:()=>c.callback({access_token:'fake-token-${actor}',scope:'https://www.googleapis.com/auth/drive.file',expires_in:3600})})}}};`}));
+ await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient:c=>({requestAccessToken:options=>{window.__lastAuth=options;window.__scope=c.scope;c.callback({access_token:'fake-token-${actor}',scope:'https://www.googleapis.com/auth/drive.file',expires_in:3600})}})}}};`}));
+ await context.route('https://www.googleapis.com/drive/v3/about**',async route=>{
+   const req=route.request(),headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,OPTIONS'};
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);
+   assert.equal(new URL(req.url()).searchParams.get('fields'),'user(emailAddress)');
+   return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({user:{emailAddress:wrongAccount&&actor==='B'?'other@example.invalid':actor.toLowerCase()+'@example.invalid'}})});
+ });
  await context.route('https://apis.google.com/js/api.js',route=>{
    denyB=false;
    return route.fulfill({contentType:'application/javascript',body:`window.gapi={load:(n,c)=>c.callback()};google.picker={Response:{ACTION:'action',DOCUMENTS:'docs'},Action:{PICKED:'picked',CANCEL:'cancel'},Document:{ID:'id'},ViewId:{SPREADSHEETS:'sheet'},DocsView:class{setMimeTypes(){return this}setIncludeFolders(){return this}},PickerBuilder:class{addView(){return this}setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}setTitle(){return this}setCallback(cb){this.cb=cb;return this}build(){return this}setVisible(){this.cb({action:'picked',docs:[{id:'${file}'}]})}}};`});
@@ -21,7 +28,7 @@ async function stub(context,actor){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
    assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);requests++;
    if(req.method()==='POST'&&u.pathname==='/v4/spreadsheets'){
-     assert.equal(actor,'A');assert.equal(rows.length,0);
+     assert.equal(actor,'A');assert.equal(rows.length,0);createCount++;
      const sheet=req.postDataJSON().sheets[0];assert.equal(sheet.properties.title,S.TAB);
      rows=[sheet.data[0].rowData[0].values.map(x=>x.userEnteredValue.stringValue)];assert.deepEqual(rows[0],S.HEADER);return reply(200,{spreadsheetId:file});
    }
@@ -73,7 +80,10 @@ async function edit(page,field,value){
    const a=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true}),b=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
    await stub(a,'A');await stub(b,'B');const p=await a.newPage(),q=await b.newPage(),errors=[];
    [p,q].forEach(page=>page.on('pageerror',err=>errors.push(err.message)));
-   await setup(p,url,'A');await clickConfirm(p,'#syncCreate');await join(p);
+   await setup(p,url,'A');assert.deepEqual(await p.evaluate(()=>window.__lastAuth),{prompt:'select_account'});
+   assert.equal(await p.evaluate(()=>window.__scope),'https://www.googleapis.com/auth/drive.file');
+   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wochenmenue-a05-config')).accountHint),'a@example.invalid');
+   await clickConfirm(p,'#syncCreate');await join(p);
    await setup(q,url,'B');await q.locator('#syncFile').fill(wrong);await q.locator('#syncOpen').click();await waitText(q,'#syncError','produktive');assert.equal(rows.length,2);
    await q.locator('#syncFile').fill(file);await q.locator('#syncOpen').click();await waitText(q,'#syncError','403');
    await q.locator('#syncPicker').click();await join(q);await state(q,'recipe','Eigenes Gericht A');await sync(p);await state(p,'recipe','Eigenes Gericht B');
@@ -95,8 +105,15 @@ async function edit(page,field,value){
    const rowCount=rows.length;await q.locator('#syncSignOut').click();await login(q);await state(q,'joined');assert.equal(rows.length,rowCount);
    // Token does not persist, while local favourite and both ratings remain available offline after restart.
    await b.setOffline(true);await q.reload();await nav(q,'recipe');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');assert.equal(await q.locator('.favorite-button').getAttribute('aria-pressed'),'true');
-   await state(q,'ratings');await b.setOffline(false);await nav(q,'data');await waitText(q,'#syncStatus','Anmeldung erforderlich');
-   await login(q);await state(q,'joined');
+   await state(q,'ratings');await b.setOffline(false);await waitText(q,'#syncStatus','Anmeldung erforderlich');
+   await q.locator('#syncQuickConnect').click();await q.locator('#syncQuickConnect').waitFor({state:'hidden'});
+   assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});await state(q,'joined');
+   // A selected account must match the remembered account before any shared data request.
+   await nav(q,'data');await q.locator('#syncSignOut').click();wrongAccount=true;
+   const beforeWrong=requests;await q.locator('#syncQuickConnect').click();await waitText(q,'#syncError','nicht bestätigt');
+   assert.equal(requests,beforeWrong);assert.ok(await q.locator('#syncChooseAccount').isVisible());
+   wrongAccount=false;await q.locator('#syncChooseAccount').click();await q.locator('#syncSignOut').waitFor({state:'visible'});
+   assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'select_account'});await state(q,'joined');
    // A05b: explicit inbox creation; Google and clipboard import the same ID while one device is offline.
    const proposal={importId:'fake-browser-import-1',name:'Import Browser Test',category:'Vegetarisch',minutes:20,source:'Nur Test',basePortions:2,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'- Testschritt'};
    const other={...proposal,importId:'fake-browser-import-2',name:'Verwerf-Test',warnings:['Prüfen']};
@@ -104,6 +121,11 @@ async function edit(page,field,value){
    await nav(p,'recipe');await p.locator('#openRecipeImport').click();
    await p.locator('#inboxCreate').waitFor({state:'visible'});await p.locator('#inboxCreate').click();await waitText(p,'#importStatus','0 neue Vorschläge');
    inboxRows.push(row(proposal),row(other));
+   // After a fresh sign-in the inbox is automatically noticed without accepting any proposal.
+   await nav(q,'data');await q.locator('#syncSignOut').click();await nav(q,'week');await q.locator('#syncQuickConnect').click();
+   await waitText(q,'#inboxBannerText','2 neue Rezeptvorschläge');assert.ok(await q.locator('#inboxBanner').isVisible());
+   assert.equal(await q.evaluate(({key,name})=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.name===name),{key,name:proposal.name}),false);
+   await q.locator('#inboxOpen').click();await waitText(q,'#importStatus','2 neue Vorschläge');await q.locator('[data-close="recipeImportDialog"]').click();
    await p.locator('#inboxRead').click();await waitText(p,'#importStatus','2 neue Vorschläge');
    assert.equal(await p.locator('.import-card').count(),2);
    assert.ok(await p.locator('#recipeImportDialog').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'recipe import mobile overflow');
@@ -120,8 +142,16 @@ async function edit(page,field,value){
    assert.equal(await p.locator('.import-card').count(),0);
    await p.locator('[data-close="recipeImportDialog"]').click();
    assert.deepEqual(inboxRows,[I.HEADER,row(proposal),row(other)]);
+   assert.equal(createCount,1,'no new spreadsheet on reconnect or import');
+   assert.ok(!(await p.locator('#inboxBanner').isVisible()),'handled proposals do not remain in notification');
+   // Direct reconnect in the recipe import dialog (no settings navigation).
+   await nav(q,'data');await q.locator('#syncSignOut').click();await nav(q,'recipe');await q.locator('#openRecipeImport').click();
+   await q.locator('#importConnect').click();await waitText(q,'#importStatus','2 bereits bearbeitet');
+   assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
+   await q.locator('[data-close="recipeImportDialog"]').click();
+   for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
    assert.deepEqual(errors,[]);await a.close();await b.close();
-   console.log('A05a/A05b browser: two devices, Picker, join, ratings, offline, conflict, ambiguous append, restart, inbox creation, offline clipboard, deduplication and dismissal passed.');
+   console.log('A05a/A05b browser: two devices, Picker, join, ratings, offline, conflict, ambiguous append, restart, inbox creation, offline clipboard, deduplication, dismissal, remembered account, mismatch, explicit chooser and automatic inbox notification passed.');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{console.error(err);process.exitCode=1;});

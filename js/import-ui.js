@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const I=root.MealImportCore,$=id=>document.getElementById(id);
-function create({getState,sync,save,showData,announce}){
+function create({getState,sync,save,showData,showRecipes,announce}){
  const dialog=$('recipeImportDialog');let busy=false,items=[],original=null,runId=0;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  const message=(text,error=false)=>{const n=$(error?'importError':'importStatus');n.textContent=text;if(error)n.hidden=!text;};
@@ -10,6 +10,7 @@ function create({getState,sync,save,showData,announce}){
    $('importAccept').disabled=busy||!selected.length||selected.length>I.MAX_BATCH||selected.some(x=>x.entry.idCollision||!x.base.value||!x.base.checkValidity()||x.duplicate&&!x.duplicate.checked);
    $('importDismiss').disabled=busy||!selected.length||selected.length>I.MAX_BATCH;
    dialog.querySelector('.close').disabled=busy;
+   $('importConnect').hidden=sync.inboxReady();
    for(const id of ['inboxRead','inboxCreate','importPreview','importPaste','importConnect'])$(id).disabled=busy;
    for(const x of items){x.checked.disabled=busy;x.base.disabled=busy;if(x.duplicate)x.duplicate.disabled=busy;}
  }
@@ -49,7 +50,7 @@ function create({getState,sync,save,showData,announce}){
  function inbox(createTab=false){return load(async()=>{
    const r=await sync.inbox(createTab);
    if(!r.exists){if(dialog.open){message('In der verbundenen Tabelle gibt es noch keinen Rezepteingang.');$('inboxCreate').hidden=false;}return null;}
-   return I.fromRows(r.rows);
+   return r.parsed||I.fromRows(r.rows);
  });}
  async function decide(choice){
    if(busy||!original)return;
@@ -64,10 +65,16 @@ function create({getState,sync,save,showData,announce}){
    }catch(e){message(e.message,true);}
    finally{busy=false;controls();}
  }
- $('openRecipeImport').addEventListener('click',()=>{reset();dialog.showModal();if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');});
+ function open(){showRecipes();reset();dialog.showModal();if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');}
+ $('openRecipeImport').addEventListener('click',open);$('inboxOpen').addEventListener('click',open);
  $('inboxRead').addEventListener('click',()=>inbox());
  $('inboxCreate').addEventListener('click',()=>inbox(true));
- $('importConnect').addEventListener('click',()=>{dialog.close();showData();});
+ $('importConnect').addEventListener('click',async()=>{
+   if(!sync.canConnect()){dialog.close();showData();return;}
+   busy=true;controls();message('Google-Anmeldung läuft …');
+   try{if(await sync.connect()){busy=false;await inbox();}else message('Google-Anmeldung fehlgeschlagen. Unter Daten & App kannst Du ein anderes Konto auswählen.',true);}
+   finally{busy=false;controls();}
+ });
  $('importPreview').addEventListener('click',()=>load(()=>I.parse($('importText').value.trim())));
  $('importPaste').addEventListener('click',async()=>{try{$('importText').value=await navigator.clipboard.readText();}catch(e){message('Bitte halte das Textfeld gedrückt und wähle Einfügen.',true);$('importText').focus();}});
  $('importAccept').addEventListener('click',()=>decide('accepted'));

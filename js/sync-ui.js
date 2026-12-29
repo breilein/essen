@@ -1,22 +1,26 @@
 (function(root){
 'use strict';
-const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,$=id=>document.getElementById(id);
+const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,I=root.MealImportCore,$=id=>document.getElementById(id);
 const PREF='wochenmenue-a05-config';
 function create({store,save,canApply,showData,announce}){
  let busy=false,preview=null,previewLocal=null,error='',timer,backoff=0,lastCheck=null,previewValid=false;
+ let inboxCache=null,lastInboxCheck=0;
+ const emailValid=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
  const api=root.MealGoogleSync.create(()=>render());
  function config(){
    try{
      const v=JSON.parse(localStorage.getItem(PREF)||'{}');
      // Reuse only the A03 client ID, never its test table or device state.
      const a03=JSON.parse(localStorage.getItem('wochenmenue-a03-test-config')||'{}');
-     return {clientId:typeof v.clientId==='string'?v.clientId:typeof a03.clientId==='string'?a03.clientId:'',project:typeof v.project==='string'?v.project:'',key:typeof v.key==='string'?v.key:'',file:typeof v.file==='string'?v.file:'',device:v.device==='B'?'B':'A'};
-   }catch(e){return {clientId:'',key:'',project:'',file:'',device:'A'};}
+     return {clientId:typeof v.clientId==='string'?v.clientId:typeof a03.clientId==='string'?a03.clientId:'',project:typeof v.project==='string'?v.project:'',key:typeof v.key==='string'?v.key:'',file:typeof v.file==='string'?v.file:'',device:v.device==='B'?'B':'A',accountHint:emailValid(v.accountHint)?v.accountHint:'',accountClient:typeof v.accountClient==='string'?v.accountClient:''};
+   }catch(e){return {clientId:'',key:'',project:'',file:'',device:'A',accountHint:'',accountClient:''};}
  }
  const prefs=config();
- $('syncClient').value=prefs.clientId;$('syncProject').value=prefs.project;$('syncKey').value=prefs.key;$('syncFile').value=prefs.file;$('syncDevice').value=store.sync?.device||prefs.device;
+ let rememberedAccount=prefs.accountHint,accountClient=prefs.accountClient;
+ const hint=()=>accountClient===$('syncClient').value.trim()?rememberedAccount:'';
+ $('syncClient').value=prefs.clientId;$('syncProject').value=prefs.project;$('syncKey').value=prefs.key;$('syncFile').value=store.sync?'https://docs.google.com/spreadsheets/d/'+store.sync.fileId+'/edit':prefs.file;$('syncDevice').value=store.sync?.device||prefs.device;
  function remember(){
-   localStorage.setItem(PREF,JSON.stringify({clientId:$('syncClient').value.trim(),project:$('syncProject').value.trim(),key:$('syncKey').value.trim(),file:$('syncFile').value.trim(),device:$('syncDevice').value}));
+   localStorage.setItem(PREF,JSON.stringify({clientId:$('syncClient').value.trim(),project:$('syncProject').value.trim(),key:$('syncKey').value.trim(),file:store.sync?'https://docs.google.com/spreadsheets/d/'+store.sync.fileId+'/edit':$('syncFile').value.trim(),device:$('syncDevice').value,accountHint:hint(),accountClient:hint()?accountClient:''}));
  }
  function link(id){$('syncLink').hidden=!id;if(id)$('syncLink').href='https://docs.google.com/spreadsheets/d/'+id+'/edit';else $('syncLink').removeAttribute('href');}
  function eventMeta(device){return {id:crypto.randomUUID(),device,time:new Date().toISOString()};}
@@ -70,6 +74,12 @@ function create({store,save,canApply,showData,announce}){
  function renderButtons(){
    const meta=store.sync,auth=api.connected(),stale=store.hasChanged(),blocked=busy||stale||!!store.problem;
    $('syncConnect').disabled=busy||auth||stale||!!store.problem||!navigator.onLine;
+   $('syncConnect').textContent=hint()?'Mit bisherigem Konto verbinden':'Mit Google verbinden';
+   $('syncQuickConnect').textContent=hint()?'Mit bisherigem Konto verbinden':'Mit Google verbinden';
+   $('syncQuickConnect').hidden=!meta||auth||!navigator.onLine;
+   $('syncQuickConnect').disabled=$('syncConnect').disabled;
+   $('syncChooseAccount').hidden=auth||!hint();$('syncChooseAccount').disabled=blocked||!navigator.onLine;
+   $('syncAccount').hidden=!hint();$('syncAccount').textContent=hint()?'Gemerkter Google-Account: '+hint():'';
    $('syncSignOut').hidden=!auth;$('syncSignOut').disabled=busy;
    $('syncNow').hidden=!meta;$('syncNow').disabled=blocked||!auth||!navigator.onLine||Date.now()<backoff;
    $('syncDevice').disabled=busy||!!meta||!!preview;
@@ -77,7 +87,7 @@ function create({store,save,canApply,showData,announce}){
    $('syncChooseFile').hidden=!!meta;
    $('syncFile').disabled=busy||!!preview;
    $('syncOpen').disabled=blocked||!auth||!!preview;
-   $('syncCreate').disabled=blocked||!auth||!!preview||$('syncDevice').value!=='A';
+   $('syncCreate').disabled=blocked||!auth||!!preview||$('syncDevice').value!=='A'||!!$('syncFile').value.trim();
    $('syncPicker').disabled=blocked||!auth||!!preview;
    $('syncDetach').hidden=!meta;$('syncDetach').disabled=blocked||!!meta?.pending.length||!!meta?.base.conflicts.length;
    $('syncJoinChoice').disabled=busy;$('syncBackedUp').disabled=busy;
@@ -101,7 +111,12 @@ function create({store,save,canApply,showData,announce}){
    $('syncStatus').textContent=message;
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
-   $('syncBannerText').textContent=n?n+' Synchronisationskonflikt(e). Bitte prüfen.':error?'Abgleich nicht möglich. Lokale Daten bleiben erhalten.':pending?pending+' Änderung(en) lokal gespeichert, noch nicht bestätigt.':'Für den Abgleich erneut mit Google verbinden.';
+   $('syncBannerText').textContent=n?n+' Synchronisationskonflikt(e). Bitte prüfen.':!auth&&!offline?'Für den Abgleich erneut mit Google verbinden.':error?'Abgleich nicht möglich. Lokale Daten bleiben erhalten.':pending?pending+' Änderung(en) lokal gespeichert, noch nicht bestätigt.':'Für den Abgleich erneut mit Google verbinden.';
+   const receipts=store.data.imports;
+   const available=meta&&auth&&!offline&&inboxCache?.fileId===meta.fileId?inboxCache.records.filter(x=>!Object.hasOwn(receipts,x.proposal.importId)).length:0;
+   $('inboxBanner').hidden=available===0;
+   $('inboxBannerText').textContent=available===1?'1 neuer Rezeptvorschlag im Eingang':available+' neue Rezeptvorschläge im Eingang';
+   $('openRecipeImport').textContent=available?'Rezepte importieren ('+available+')':'Rezepte importieren';
    const current=meta?.device||$('syncDevice').value;
    $('ratingLabelA').textContent='Person 1'+(current==='A'?' (Du)':'');
    $('ratingLabelB').textContent='Person 2'+(current==='B'?' (Du)':'');
@@ -135,9 +150,9 @@ function create({store,save,canApply,showData,announce}){
    renderButtons();
  }
  async function run(work,quiet=false){
-   if(busy)return;busy=true;render();
-   try{await work();error='';}
-   catch(e){error=e.message||'Gemeinsamer Abgleich fehlgeschlagen.';if(!quiet)announce(error,true);}
+   if(busy)return false;busy=true;render();
+   try{await work();error='';return true;}
+   catch(e){error=e.message||'Gemeinsamer Abgleich fehlgeschlagen.';if(!quiet)announce(error,true);return false;}
    finally{busy=false;render();}
  }
  function schedule(delay=1500){
@@ -159,7 +174,7 @@ function create({store,save,canApply,showData,announce}){
            return true;
          }
        });
-       if(done){lastCheck=new Date().toISOString();backoff=0;}
+       if(done){lastCheck=new Date().toISOString();backoff=0;await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
    schedule(store.sync?.pending.length?5000:60000);
@@ -172,17 +187,34 @@ function create({store,save,canApply,showData,announce}){
    if(meta){lastCheck=null;schedule(750);return;}
    preview=result;$('syncFile').value='https://docs.google.com/spreadsheets/d/'+selected+'/edit';remember();link(selected);$('syncBackedUp').checked=false;$('syncJoinChoice').value='merge-online';$('syncJoinDetails').open=true;renderPreview();
  }
- for(const field of ['syncClient','syncProject','syncKey','syncFile','syncDevice'])$(field).addEventListener('change',()=>{try{remember();}catch(e){error='Einstellungen konnten nicht gespeichert werden.';}render();});
+ for(const field of ['syncClient','syncProject','syncKey','syncFile','syncDevice'])$(field).addEventListener('change',()=>{try{remember();}catch(e){error='Einstellungen konnten nicht gespeichert werden.';}if(field==='syncClient')preloadLogin();render();});
  $('syncSettings').addEventListener('toggle',()=>{if($('syncSettings').open&&navigator.onLine&&$('syncClient').value.trim())api.preload().catch(()=>{});});
- $('syncConnect').addEventListener('click',()=>run(async()=>{
-   if(!$('syncClient').value.trim()){$('syncSettings').open=true;$('syncClient').focus();throw Error('Bitte einmal die bisherige OAuth-Client-ID eintragen.');}
-   remember();await api.connect($('syncClient').value.trim());backoff=0;
-   if(store.sync)schedule(100);else $('syncSettings').open=true;
- }));
- $('syncSignOut').addEventListener('click',()=>{api.clear();error='';render();});
+ function preloadLogin(){
+   if(navigator.onLine&&$('syncClient').value.trim()&&!api.connected())api.preload().catch(()=>{});
+ }
+ async function connect(choose=false){
+   return run(async()=>{
+     if(store.problem||store.hasChanged())throw Error('Bitte zuerst den lokalen Speicher prüfen.');
+     if(!$('syncClient').value.trim()){
+       showData();$('syncSettings').open=true;$('syncClient').focus();throw Error('Bitte einmal die bisherige OAuth-Client-ID eintragen.');
+     }
+     remember();
+     const client=$('syncClient').value.trim();
+     const email=await api.connect(client,{hint:hint(),choose});
+     rememberedAccount=email;accountClient=email?client:'';
+     // Storage trouble must not invalidate an otherwise successful sign-in.
+     try{remember();}catch(e){announce('Google verbunden; Konto konnte nicht dauerhaft gemerkt werden.',true);}
+     backoff=0;inboxCache=null;lastInboxCheck=0;
+     if(store.sync)schedule(100);else $('syncSettings').open=true;
+   });
+ }
+ $('syncConnect').addEventListener('click',()=>connect());
+ $('syncQuickConnect').addEventListener('click',()=>connect());
+ $('syncChooseAccount').addEventListener('click',()=>connect(true));
+ $('syncSignOut').addEventListener('click',()=>{api.clear();inboxCache=null;lastInboxCheck=0;error='';render();});
  $('syncNow').addEventListener('click',()=>syncNow());
  $('syncCreate').addEventListener('click',()=>run(async()=>{
-   if($('syncDevice').value!=='A'||store.sync)throw Error('Nur Person 1 legt eine neue gemeinsame Tabelle an.');
+   if($('syncDevice').value!=='A'||store.sync||$('syncFile').value.trim())throw Error('Nur Person 1 legt bei der ersten Einrichtung und ohne vorhandenen Tabellenlink eine neue gemeinsame Tabelle an.');
    if(!confirm('Eine neue private produktive Google-Tabelle erstellen? Nur einmal für Euren Haushalt.'))return;
    const id=await api.newFile();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+id+'/edit';link(id);remember();await inspect(id);
  }));
@@ -210,23 +242,42 @@ function create({store,save,canApply,showData,announce}){
  $('syncDetach').addEventListener('click',()=>run(async()=>{
    const m=store.sync;if(!m||m.pending.length||m.base.conflicts.length||!canApply())throw Error('Bitte zunächst alle Änderungen und Konflikte abgleichen.');
    if(!confirm('Nur lokal weiterarbeiten? Die gemeinsame Tabelle bleibt unverändert. Dieses Gerät wird nicht mehr automatisch synchronisiert. Vorher sichern.'))return;
-   await save(store.data,false,null,true);preview=null;lastCheck=null;api.clear();$('syncFile').value='';remember();link(null);renderPreview();
+   await save(store.data,false,null,true);preview=null;lastCheck=null;inboxCache=null;lastInboxCheck=0;api.clear();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+m.fileId+'/edit';remember();link(m.fileId);renderPreview();
  }));
  $('syncDetails').addEventListener('click',showData);
- root.addEventListener('online',()=>{render();schedule(1200);});
+ root.addEventListener('online',()=>{preloadLogin();render();schedule(1200);});
  root.addEventListener('offline',()=>{clearTimeout(timer);render();});
  root.addEventListener('focus',()=>{render();schedule(1500);});
  document.addEventListener('visibilitychange',()=>{render();if(!document.hidden)schedule(2000);});
  // Also refresh controls when the backoff expires, without requiring interaction.
  setInterval(()=>{if(!document.hidden){renderButtons();if(!busy&&store.sync&&api.connected()&&navigator.onLine&&Date.now()>=backoff&&(!lastCheck||Date.now()-Date.parse(lastCheck)>=60000))schedule(1000);}},15000);
  if(store.sync)link(store.sync.fileId);else if(prefs.file){try{link(S.fileId(prefs.file));}catch(e){}}
+ // Read only after a successful shared-data exchange; a read failure never marks the main sync failed.
+ async function checkInbox(){
+   const meta=store.sync;
+   if(!meta||!api.connected()||!navigator.onLine||!canApply()||Date.now()-lastInboxCheck<60000)return;
+   lastInboxCheck=Date.now();
+   try{
+     const result=await api.inbox(meta.fileId);
+     const parsed=result.exists?await I.fromRows(result.rows):{records:[],errors:[]};
+     if(store.sync?.fileId===meta.fileId&&api.connected()){
+       inboxCache={fileId:meta.fileId,records:parsed.records};
+     }
+   }catch(e){inboxCache=null;} // manual inbox still displays the exact error
+ }
  async function inbox(create=false){
    const meta=store.sync;
    if(!meta)throw Error('Bitte zuerst die gemeinsame Tabelle unter Daten & App verbinden. Alternativ kannst Du Rezeptdaten einfügen.');
-   if(!navigator.onLine||!api.connected())throw Error('Bitte online gehen und unter Daten & App mit Google verbinden. Der Einfüge-Import ist auch offline möglich.');
-   return api.inbox(meta.fileId,create);
+   if(!navigator.onLine||!api.connected())throw Error('Bitte online gehen und mit Google verbinden. Der Einfüge-Import ist auch offline möglich.');
+   const result=await api.inbox(meta.fileId,create);
+   if(result.exists){
+     const parsed=await I.fromRows(result.rows);inboxCache={fileId:meta.fileId,records:parsed.records};lastInboxCheck=Date.now();render();
+     return {...result,parsed};
+   }
+   inboxCache=null;render();return result;
  }
- return {render,schedule,eventMeta,inbox,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine};
+ preloadLogin();
+ return {render,schedule,eventMeta,inbox,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
 }
 root.MealSyncUI={create};
 })(window);

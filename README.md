@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.5.0
+# Unser Wochenmenü – v0.5.1
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -54,3 +54,7 @@ Nach A05b: Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. 
 ## A05b · Rezeptimport (v0.5.0)
 
 [Rezeptimport: Bedienung, Datenformat und Abnahme](A05B-REZEPTIMPORT.md). Vorschläge aus ChatGPT werden im privaten Blatt `Rezepteingang` oder per Einfügen eines Rezeptpakets bereitgestellt; erst nach Vorschau und Bestätigung in die Sammlung übernommen. Quittungen verhindern Wiederholungen. Schema 4 migriert Version 1–3; aktualisiere beide Geräte, bevor Du Rezepte importierst.
+
+### A05b-Korrektur · v0.5.1
+
+[Anmeldekomfort und automatische Rezeptvorschläge](A05B-REZEPTIMPORT.md#komfort-update-v051). Einmal wie gewohnt verbinden; sofern Google das Konto bestätigen kann, merkt sich die App dessen E-Mail ausschließlich lokal. Beim nächsten Start genügt der direkte Verbindungsbutton; Google kann weiterhin eine Bestätigung verlangen. Keine neue Tabelle anlegen, bestehende Datei und Freigabe bleiben unverändert. Nach dem Abgleich wird der Rezepteingang automatisch auf offene Vorschläge geprüft. Die Übernahme bleibt bewusst zu bestätigen.
