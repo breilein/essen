@@ -2,6 +2,8 @@
 
 App v0.6.0 · Datenmodell 5 · A05b v0.5.2 zusammengeführt, veröffentlicht und vom Nutzer freigegeben.
 
+**Aktualisierung v0.7.0:** A06 ist grundsätzlich praktisch abgenommen. Die Einkaufsliste berücksichtigt nun nur Kochtage ab dem heutigen lokalen Kalendertag; vergangene Wochen sind leer, ohne die Planung oder gespeicherten Markierungen zu löschen. Undatierte Zusatzartikel bleiben bis zum Ende ihrer Woche sichtbar. Quellen enthalten Tag und kurzen Rezeptnamen. Bring!-Übergabe siehe [A07](A07-BRING.md). Die nachfolgende Beschreibung dokumentiert den ursprünglichen Stand v0.6.0.
+
 ## Bedienung
 
 1. **Einkauf** in der unteren Navigation antippen. Die gewählte Kalenderwoche entspricht dem Wochenplan; mit den Pfeilen bzw. „Diese Woche“ wechseln. Es werden alle Kochtage der gewählten Woche (auch bereits vergangene) berechnet, nicht nur zukünftige Tage. Keine Historie tatsächlicher Einkäufe.

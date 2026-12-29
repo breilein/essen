@@ -167,7 +167,7 @@ async function edit(page,field,value){
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
    await q.locator('[data-close="recipeImportDialog"]').click();
    // A06: shared week calculation, independent offline pantry/extra changes, conflict resolution.
-   await nav(p,'week');await p.locator('.day').first().click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
+   await nav(p,'week');await p.locator('.day.is-today').click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
    await p.locator('#planForm button[type=submit]').click();await p.locator('#planDialog').waitFor({state:'hidden'});
    await state(p,'joined');await sync(q);
    for(const page of [p,q]){

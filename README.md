@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.6.0
+# Unser Wochenmenü – v0.7.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Nach A05b: Einkaufsliste / Bring!-Test, Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Nach A07: Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -67,4 +67,9 @@ Vor der Übernahme sind Rezeptname, Mengen/Einheiten, Zutaten, Basisportionen, Z
 
 ## A06 · Gemeinsame Wochen-Einkaufsliste (v0.6.0)
 
-[Bedienung, Mengenregeln, Migration und Abnahme](A06-EINKAUFSLISTE.md). Unter **Einkauf** die gemeinsame gewählte Woche öffnen. Nur Kochtage skalieren die Zutaten; Vorräte durch Entfernen des Hakens abwählen, Zusatzartikel ergänzen, bearbeiten oder löschen, Liste als Klartext kopieren. Unbekannte Mengen bleiben offen; fehlende Zutaten und ungeplante Tage werden angezeigt. Vorratsmarkierungen sind wochen- und mengenbezogen, bei veränderter Menge erneut prüfen. Die bestehende Google-Datei und Offline-Warteschlange bleiben erhalten. Schema 5 migriert Schema 1–4 ohne Neuerstellung der Tabelle. Beide Geräte vor Verwendung der Einkaufsfunktionen aktualisieren. Bring! wird noch nicht automatisch befüllt (A07).
+[Bedienung, Mengenregeln, Migration und Abnahme](A06-EINKAUFSLISTE.md). Unter **Einkauf** die gemeinsame gewählte Woche öffnen. Nur Kochtage skalieren die Zutaten; Vorräte durch Entfernen des Hakens abwählen, Zusatzartikel ergänzen, bearbeiten oder löschen, Liste als Klartext kopieren. Unbekannte Mengen bleiben offen; fehlende Zutaten und ungeplante Tage werden angezeigt. Vorratsmarkierungen sind wochen- und mengenbezogen, bei veränderter Menge erneut prüfen. Die bestehende Google-Datei und Offline-Warteschlange bleiben erhalten. Schema 5 migriert Schema 1–4 ohne Neuerstellung der Tabelle. Beide Geräte vor Verwendung der Einkaufsfunktionen aktualisieren. A06 v0.6.0 wurde praktisch abgenommen; ab A07 entfallen vergangene Kochtage aus der laufenden Einkaufsliste.
+
+
+## A07 · Bring!-Übergabe und Einkauf ab heute (v0.7.0)
+
+[Bedienung, offizielle Schnittstellen und Praxistest](A07-BRING.md). Zutaten zeigen die beitragenden Tage und gekürzten Rezeptnamen. Vergangene Kochtage zählen automatisch nicht mehr zur Einkaufsliste; Wochenplan und gespeicherte Vorratsmarkierungen bleiben erhalten. Zusatzartikel ohne Tagesbezug bleiben bis zum Ende ihrer Woche sichtbar. „An Bring!“ öffnet die Übergabe mit System-Teilen (falls unterstützt), Kopieren der gesamten Liste und einzelner Artikel in Mengen-vor-Name-Notation. Keine direkte Bring!-Listen-API behauptet, keine Zugangsdaten, keine andere Google-Datei, kein neuer Scope; Datenmodell bleibt 5. Der [isolierte Bring!-Importtest](a07-bring/) verwendet ausschließlich fiktive öffentliche Beispieldaten.
