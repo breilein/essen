@@ -28,6 +28,7 @@ jobs:
         run: |
           node --check js/core.js
           node --check js/shopping-core.js
+          node --check js/bring-core.js
           node --check js/shopping-ui.js
           node --check js/sync-core.js
           node --check js/sync-engine.js

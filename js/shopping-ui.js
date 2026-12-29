@@ -1,11 +1,11 @@
 (function(root){
 'use strict';
 const C=root.MealCore,Q=root.MealShoppingCore,$=id=>document.getElementById(id);
-function create({getState,getWeek,changeWeek,save,announce,id}){
+function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const dateFmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',year:'numeric'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
- let busy=false,editId=null,editWeek=null,lastToday=C.key(new Date());
+ let busy=false,editId=null,editWeek=null,lastToday=C.key(new Date()),ingredientEdit=null,bringBusy=false,bringReady=null,bringOpened=false;
  const currentList=()=>Q.calculate(getState(),getWeek());
  const error=message=>{$('shopExtraError').textContent=message;$('shopExtraError').hidden=!message;};
  function render(){
@@ -22,9 +22,12 @@ function create({getState,getWeek,changeWeek,save,announce,id}){
      warnings.append(el('p','','Für diese Kochtage fehlen Zutaten:'));
      const ul=el('ul');for(const m of list.missing)ul.append(el('li','',shortDate.format(C.date(m.day))+': '+m.name));warnings.append(ul);
    }
+   if(active.some(x=>x.quantityStale))warnings.append(el('p','','Berechnete Mengen haben sich geändert. Bitte angepasste Artikel mit Prüfhinweis kontrollieren.'));
    if(unknown)warnings.append(el('p','',unknown+' '+(unknown===1?'Zutat hat':'Zutaten haben')+' offene Mengen – bitte prüfen.'));
    warnings.hidden=warnings.childElementCount===0;
-   $('shopCopy').disabled=$('shopBring').disabled=busy||!active.length&&!list.extras.length;
+   $('shopCopy').disabled=busy||!active.length&&!list.extras.length;
+   let pending=false;try{pending=!!getSync()?.bring.pending();}catch(e){pending=true;}
+   $('bringPendingBanner').hidden=!pending;$('shopBring').disabled=busy||list.pastWeek&&!pending;
    $('shopExtraAdd').disabled=busy||list.pastWeek||list.extras.length>=100;
    for(const name of ['shopPrev','shopNext','shopToday'])$(name).disabled=busy;
    $('shopReset').hidden=list.pastWeek||!Object.keys(getState().shopping[list.week]?.excluded||{}).length;
@@ -33,11 +36,13 @@ function create({getState,getWeek,changeWeek,save,announce,id}){
    if(!list.items.length)items.append(el('p','empty-state',list.cooks?'Noch keine berechenbaren Zutaten. Ergänze sie in den Gerichten.':'Keine weiteren Kochtage in dieser Woche.'));
    // Active rows first; hidden-by-stock rows remain visible and can be restored.
    for(const item of [...active,...list.items.filter(x=>x.excluded)]){
-     const label=el('label','shop-row'+(item.excluded?' stocked':'')),check=el('input','shop-check');
+     const label=el('div','shop-row'+(item.excluded?' stocked':'')),check=el('input','shop-check');
      check.type='checkbox';check.checked=!item.excluded;check.disabled=busy;check.dataset.shopFocus=item.key;
      check.setAttribute('aria-label','Einkaufen: '+item.name+' · '+Q.quantity(item.amount,item.unit,item.unknown));
      const info=el('span','shop-info');
      info.append(el('strong','shop-name',item.name),el('span','shop-quantity',Q.quantity(item.amount,item.unit,item.unknown)));
+     if(item.override)info.append(el('span','shop-tag','Angepasst · Original: '+item.originalName));
+     if(item.quantityStale)info.append(el('span','shop-tag shop-review','Manuelle Menge prüfen – neu berechnet'));
      if(item.excluded)info.append(el('span','shop-tag','Vorrat reicht'));
      if(item.changed)info.append(el('span','shop-tag shop-review','Menge geändert – erneut prüfen'));
      const sources=el('span','shop-sources');
@@ -48,7 +53,10 @@ function create({getState,getWeek,changeWeek,save,announce,id}){
        sources.append(detail);
      }
      info.append(sources);
-     label.append(check,info);items.append(label);
+     const edit=el('button','shop-edit','✎');edit.type='button';edit.disabled=busy;edit.dataset.shopFocus='edit:'+item.key;edit.setAttribute('aria-label','Einkaufsartikel bearbeiten: '+item.name);
+     edit.addEventListener('click',()=>openIngredient(item.key));
+     info.addEventListener('click',()=>{if(!busy)check.click();});
+     label.append(check,info,edit);items.append(label);
      check.addEventListener('change',()=>mutate(()=>Q.setExcluded(getState(),list.week,item.key,!check.checked,item.signature)));
    }
    if(excluded)items.append(el('p','hint',excluded+' '+(excluded===1?'Zutat als Vorrat markiert':'Zutaten als Vorrat markiert')+'.'));
@@ -69,9 +77,36 @@ function create({getState,getWeek,changeWeek,save,announce,id}){
    busy=true;
    // Disable current controls without replacing the focused checkbox before saving.
    $('shoppingView').querySelectorAll('button,input').forEach(n=>{n.disabled=true;});
-   const modalControls=[...$('shopExtraDialog').querySelectorAll('button,input')];modalControls.forEach(n=>{n.disabled=true;});
-   try{await save(fn());return true;}catch(e){announce(e.message,true);return false;}finally{busy=false;modalControls.forEach(n=>{n.disabled=false;});render();}
+   const modalControls=[...document.querySelectorAll('#shopExtraDialog button,#shopExtraDialog input,#shopEditDialog button,#shopEditDialog input')];modalControls.forEach(n=>{n.disabled=true;});
+   try{await save(fn());return true;}catch(e){announce(e.message,true);return false;}finally{busy=false;modalControls.forEach(n=>{n.disabled=false;});editFields();render();}
  }
+ function editError(msg){$('shopEditError').textContent=msg;$('shopEditError').hidden=!msg;}
+ function editFields(){const auto=$('shopEditAuto').checked;$('shopEditAmount').disabled=auto||busy;$('shopEditUnit').disabled=auto||busy;}
+ function editAmount(v){return v===null?'':new Intl.NumberFormat('de-DE',{maximumFractionDigits:6,useGrouping:false}).format(v);}
+ function openIngredient(key){
+   const list=currentList(),item=list.items.find(x=>x.key===key);if(!item)return;
+   ingredientEdit={week:list.week,key,signature:item.signature,basis:item.basis};
+   $('shopEditOriginal').textContent='Aus dem Wochenplan: '+item.originalName+' · '+Q.quantity(item.originalAmount,item.originalUnit,item.originalUnknown);
+   $('shopEditName').value=item.name;
+   $('shopEditAuto').checked=!item.override||item.override.basis===null||item.quantityStale;
+   $('shopEditAmount').value=editAmount(item.amount);$('shopEditUnit').value=item.unit;
+   $('shopEditReset').hidden=!item.override;editFields();editError('');$('shopEditDialog').showModal();$('shopEditName').focus();
+ }
+ $('shopEditAuto').addEventListener('change',editFields);
+ $('shopEditForm').addEventListener('submit',async e=>{
+   e.preventDefault();if(!ingredientEdit||busy)return;editError('');
+   try{
+     const {week,key,signature,basis}=ingredientEdit,auto=$('shopEditAuto').checked;
+     const item=C.validateOverride({name:$('shopEditName').value,amount:auto?null:C.parseAmount($('shopEditAmount').value),unit:auto?'':$('shopEditUnit').value,basis:auto?null:basis});
+     if(await mutate(()=>Q.setOverride(getState(),week,key,signature,item))){$('shopEditDialog').close();announce('Einkaufsartikel angepasst.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen und prüfen.');
+   }catch(e){editError(e.message);}
+ });
+ $('shopEditReset').addEventListener('click',async()=>{
+   if(!ingredientEdit||busy)return;
+   const {week,key,signature}=ingredientEdit;
+   if(await mutate(()=>Q.setOverride(getState(),week,key,signature,null))){$('shopEditDialog').close();announce('Original wiederhergestellt.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen.');
+ });
+ $('shopEditDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  function openExtra(itemId){
    if(currentList().pastWeek)return;
    editWeek=getWeek();editId=itemId;
@@ -110,53 +145,77 @@ function create({getState,getWeek,changeWeek,save,announce,id}){
    catch(e){$('shopCopyText').value=value;$('shopCopyDialog').showModal();selectText();}
  });
  function bringMessage(message){$('shopBringMessage').textContent=message;}
- function canShare(text){
-   if(!text||typeof navigator.share!=='function')return false;
-   try{return typeof navigator.canShare!=='function'||navigator.canShare({text});}catch(e){return false;}
- }
+ const bridge=()=>getSync()?.bring;
  function renderBring(){
-   const list=currentList(),rows=Q.bringRows(list),text=rows.map(row=>row.text).join('\n'),kw=C.isoWeek(list.week),share=canShare(text);
-   $('shopBringText').value=text;
-   $('shopBringInfo').textContent=rows.length+' Artikel · KW '+kw.week+' · '+kw.year;
-   $('shopBringShare').hidden=!share;$('shopBringShare').disabled=!share;
-   $('shopBringCopy').disabled=!text;
-   $('shopBringHelp').textContent=share?'Wähle beim Teilen Bring!, falls es angeboten wird. Prüfe anschließend die Zielliste. Ein Textimport ist nicht garantiert.':'Eine direkte Teilen-Funktion ist hier nicht verfügbar. Kopiere die Liste oder einzelne Artikel und füge sie in Bring! ein.';
-   const box=$('shopBringRows');box.replaceChildren();
-   for(const row of rows){
-     const button=el('button','secondary bring-item','');
-     button.type='button';button.append(el('span','',row.text),el('span','bring-copy-label','Kopieren'));
-     button.setAttribute('aria-label','Kopieren: '+row.text);
-     button.addEventListener('click',()=>{
-       const updated=Q.bringRows(currentList()).find(x=>x.key===row.key&&x.text===row.text);
-       if(!updated){renderBring();bringMessage('Die Einkaufsliste hat sich geändert. Bitte erneut auswählen.');return;}
-       copyBring(updated.text,'Artikel kopiert. In die Bring!-Suchleiste einfügen.');
-     });
-     box.append(button);
-   }
+   const list=currentList(),lines=root.MealBringCore.ingredientLines(list),kw=C.isoWeek(list.week),api=bridge();
+   let pending=null,tested=false,broken=false;
+   try{pending=api?.pending();tested=!!api?.tested();}catch(e){bringMessage(e.message);broken=true;}
+   const connected=!!getSync()?.bringReady(),stale=list.items.some(x=>x.quantityStale);
+   $('shopBringText').value=lines.join('\n');
+   $('shopBringInfo').textContent=lines.length+' benötigte Artikel · KW '+kw.week+' · '+kw.year+(list.items.some(x=>!x.excluded&&x.unknown)||list.extras.some(x=>x.amount===null)?' · Offene Mengen bitte in Bring! prüfen.':'');
+   $('shopBringConnect').hidden=connected;$('shopBringConnect').disabled=bringBusy;
+   $('shopBringTest').hidden=tested||!!pending;$('shopBringTest').disabled=bringBusy||!connected||broken;
+   $('shopBringPrepare').hidden=!tested||!!pending;$('shopBringPrepare').disabled=bringBusy||!connected||!lines.length||stale||broken;
+   $('shopBringCleanup').hidden=!pending;$('shopBringCleanup').disabled=bringBusy||!connected;
+   $('shopBringPending').hidden=!pending;
+   $('shopBringRecovery').hidden=!pending;$('shopBringForgot').disabled=bringBusy||!connected;
+   const validReady=!!pending&&!!bringReady&&(bringReady.test||bringReady.snapshot===lines.join('\n'));
+   $('shopBringOpen').hidden=!validReady||bringBusy;$('shopBringOpen').href=validReady?bringReady.url:'#';
+   $('shopBringTestDone').hidden=!(pending?.test&&bringOpened&&validReady);$('shopBringTestDone').disabled=bringBusy||!connected;
+   if(pending)$('shopBringPending').textContent='Separate Datei: '+root.MealBringCore.filename(pending)+'. Nach der Übernahme bitte löschen. Bei geschlossener App/fehlender Anmeldung ist keine automatische Bereinigung garantiert.';
+   if(!pending&&stale&&!bringBusy)bringMessage('Bitte zuerst die angepassten Mengen mit Prüfhinweis kontrollieren.');
+   if(!pending&&!tested&&!bringBusy&&!broken&&!$('shopBringMessage').textContent)bringMessage('Zuerst den neuen Drive-Download mit fiktiven Artikeln in Bring! prüfen. Der bisherige Webseiten-Test allein reicht dafür nicht.');
+   if(pending&&bringReady&&!validReady)bringMessage('Die Einkaufsliste hat sich seit der Bereitstellung geändert. Bitte alte Datei löschen und neu bereitstellen.');
+   $('bringPendingBanner').hidden=!pending&&!broken;
  }
- async function copyBring(text,success){
-   if(!text)return;
-   $('shopBringText').value=text;
-   try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(text);bringMessage(success);}
-   catch(e){const input=$('shopBringText');if(!$('shopBringDialog').open)return;input.focus();input.select();input.setSelectionRange(0,input.value.length);bringMessage('Text ist zum manuellen Kopieren markiert.');}
+ async function runBring(fn){
+   if(bringBusy)return;bringBusy=true;renderBring();
+   try{await fn();}catch(e){bringMessage(e.message);}finally{bringBusy=false;renderBring();}
  }
- $('shopBring').addEventListener('click',()=>{
-   if(!Q.bringText(currentList()))return;
-   bringMessage('');$('shopBringItems').open=false;renderBring();$('shopBringDialog').showModal();
+ async function prepareBring(test){
+   const list=currentList(),lines=root.MealBringCore.ingredientLines(list);
+   if(!test&&!lines.length)return;
+   if(!confirm((test?'Drei fiktive Testartikel':'Die '+lines.length+' ausgewählten Einkaufsartikel')+' als separate Drive-Datei mit Linkfreigabe bereitstellen? Personen mit dem Link können die Datei bis zum Löschen abrufen. Eure gemeinsame Tabelle bleibt privat.'))return;
+   bringMessage('Übergabedatei wird vorbereitet …');bringReady=null;bringOpened=false;
+   await runBring(async()=>{
+     const result=await bridge().prepare(list,test);
+     bringReady={...result,snapshot:lines.join('\n')};
+     bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
+   });
+ }
+ $('shopBring').addEventListener('click',()=>{bringMessage('');renderBring();$('shopBringDialog').showModal();});
+ $('shopBringConnect').addEventListener('click',()=>runBring(async()=>{await getSync().connect();bringMessage(getSync().bringReady()?'Google verbunden.':'Bitte Google-Anmeldung prüfen.');}));
+ $('shopBringTest').addEventListener('click',()=>prepareBring(true));
+ $('shopBringPrepare').addEventListener('click',()=>prepareBring(false));
+ $('shopBringOpen').addEventListener('click',e=>{
+   if(bringBusy||!bringReady||!bridge().pending()){e.preventDefault();return;}
+   if(!bringReady.test&&bringReady.snapshot!==root.MealBringCore.ingredientLines(currentList()).join('\n')){e.preventDefault();renderBring();return;}
+   bringOpened=true;bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
+   // Do not immediately revoke the file: Bring!'s backend still needs to read it.
+   setTimeout(renderBring,0);
  });
- $('shopBringShare').addEventListener('click',async()=>{
-   const text=Q.bringText(currentList());
-   if(!canShare(text)){renderBring();bringMessage('Teilen ist nicht verfügbar. Verwende die Kopierfunktion.');return;}
-   // Invoke native sharing directly from the user gesture. No third-party request or app credentials.
-   try{await navigator.share({text});bringMessage('Teilen abgeschlossen. Ob Bring! die Artikel übernommen hat, bitte dort prüfen.');}
-   catch(e){if(e.name==='AbortError')bringMessage('Teilen abgebrochen.');else bringMessage('Teilen nicht möglich. Verwende die Kopierfunktion.');}
- });
- $('shopBringCopy').addEventListener('click',()=>copyBring(Q.bringText(currentList()),'Liste kopiert. In Bring! einfügen; bei Bedarf Artikel einzeln kopieren.'));
+ async function cleanupBring(markTest=false,automatic=false){
+   await runBring(async()=>{
+     if(markTest&&(!bringOpened||!bringReady?.test))throw Error('Bitte zuerst den fiktiven Import in Bring! prüfen.');
+     bringMessage('Übergabedatei wird gelöscht …');
+     const result=await bridge().cleanup(markTest);
+     bringReady=null;bringOpened=false;
+     bringMessage(result.tested?'Test bestätigt. Die Datei wurde bereinigt; die echten Einkaufsartikel können jetzt bereitgestellt werden.':automatic?'Alte Übergabedatei wurde bereinigt.':'Übergabedatei wurde bereinigt. Eine neue Übergabe ist möglich.');
+   });
+ }
+ $('shopBringTestDone').addEventListener('click',()=>{if(confirm('Sind alle drei Beispielartikel in der Bring!-Importansicht korrekt erschienen? Nur dann bestätigen.'))cleanupBring(true);});
+ $('shopBringCleanup').addEventListener('click',()=>cleanupBring());
+ $('shopBringForgot').addEventListener('click',()=>{if(confirm('Hast Du diese separate Datei in Google Drive überprüft, die Linkfreigabe entfernt und sie endgültig gelöscht?'))runBring(async()=>{await bridge().forgetAfterManual();bringReady=null;bringOpened=false;bringMessage('Manuelle Bereinigung bestätigt.');});});
+ $('shopBringDialog').addEventListener('cancel',e=>{if(bringBusy)e.preventDefault();});
+ function checkCleanup(){
+   if(bringBusy||!getSync()?.bringReady())return;
+   try{if(bridge()?.expired())cleanupBring(false,true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
+ }
  function refreshDate(){
-   if(lastToday!==C.key(new Date())){render();if($('shopBringDialog').open)bringMessage('Tageswechsel: Liste wurde aktualisiert.');}
+   if(lastToday!==C.key(new Date())){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Tageswechsel: Liste wurde aktualisiert.');}
  }
- root.addEventListener('focus',refreshDate);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDate();});
- setInterval(()=>{if(!document.hidden)refreshDate();},30000);
+ root.addEventListener('focus',()=>{refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();}});
+ setInterval(()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open&&!bringBusy)renderBring();}},30000);
  return {render};
 }
 root.MealShoppingUI={create};

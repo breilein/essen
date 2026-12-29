@@ -8,9 +8,9 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=C.clone;
 const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const eventId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
-const shoppingKey=k=>['x:','s:'].includes(k.slice(0,2));
+const shoppingKey=k=>['x:','s:','o:'].includes(k.slice(0,2));
 const keyValid=k=>typeof k==='string'&&(shoppingKey(k)
-  ?k[12]===':'&&C.validShoppingWeek(k.slice(2,12))&&(k[0]==='x'?C.validShoppingKey(k.slice(13)):C.validExtraId(k.slice(13)))
+  ?k[12]===':'&&C.validShoppingWeek(k.slice(2,12))&&(k[0]!=='s'?C.validShoppingKey(k.slice(13)):C.validExtraId(k.slice(13)))
   :/^[rfabpi]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='i'||C.validImportId(k.slice(2)))&&(k[0]!=='p'||/^\d{4}-\d{2}-\d{2}$/.test(k.slice(2))));
 const val=(m,k)=>m.get(k)??null;
 const rev=(p,k)=>Object.hasOwn(p.revisions,k)?p.revisions[k]:null;
@@ -26,6 +26,7 @@ function slots(data){
  for(const [d,p] of Object.entries(data.plan))m.set('p:'+d,p);
  for(const [w,items] of Object.entries(data.shopping||{})){
    for(const [k,v] of Object.entries(items.excluded))m.set('x:'+w+':'+k,v);
+   for(const [k,v] of Object.entries(items.overrides||{}))m.set('o:'+w+':'+k,v);
    for(const [id,v] of Object.entries(items.extras))m.set('s:'+w+':'+id,v);
  }
  return m;
@@ -36,8 +37,8 @@ function fromSlots(m){
  else if(shoppingKey(k)){
    const week=k.slice(2,12),item=k.slice(13);
    if(!keyValid(k))throw Error('Ungültiger Einkaufsbezug.');
-   const list=data.shopping[week]??={excluded:{},extras:{}};
-   list[k[0]==='x'?'excluded':'extras'][item]=v;
+   const list=data.shopping[week]??={excluded:{},extras:{},overrides:{}};
+   list[k[0]==='x'?'excluded':k[0]==='o'?'overrides':'extras'][item]=v;
  }else if(!m.get('r:'+id))throw Error('Das zugehörige Gericht fehlt.');}
  // Stable order makes comparison independent of which device joined first.
  data.recipes.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
@@ -61,6 +62,7 @@ function checkValue(k,v){
    if(!eq(v,canonical))throw Error('Ungültiges Rezept im Protokoll.');
  }else if(t==='i'){if(!eq(v,C.validateReceipt(id,v)))throw Error('Ungültige Importquittung im Protokoll.');}
  else if(t==='x'){C.validateExclusion(v);}
+ else if(t==='o'){if(!eq(v,C.validateOverride(v)))throw Error('Ungültige Zutatenanpassung im Protokoll.');}
  else if(t==='s'){if(!eq(v,C.validateExtra(v)))throw Error('Ungültiger Zusatzartikel im Protokoll.');}
  else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
  else if(t==='a'||t==='b'){if(!C.ratingValue(v))throw Error('Ungültige Bewertung.');}

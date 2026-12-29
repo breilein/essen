@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/core.js"></script>
   <script defer src="js/shopping-core.js"></script>
+  <script defer src="js/bring-core.js"></script>
   <script defer src="js/sync-core.js"></script>
   <script defer src="js/sync-engine.js"></script>
   <script defer src="js/import-core.js"></script>
@@ -52,6 +53,7 @@
       <div class="week-nav"><button id="shopPrev" class="arrow" type="button" aria-label="Vorherige Einkaufswoche">‹</button><div class="week-title"><strong id="shopWeekLabel"></strong><span id="shopWeekDates"></span></div><button id="shopNext" class="arrow" type="button" aria-label="Nächste Einkaufswoche">›</button></div>
       <div class="summary" id="shopSummary" aria-live="polite"></div>
       <div id="shopWarnings" class="shop-warnings" hidden role="status"></div>
+      <div id="bringPendingBanner" class="shop-warnings" hidden role="status">Eine Bring!-Übergabedatei wartet auf Bereinigung. Öffne „An Bring! übergeben“ und lösche sie.</div>
       <div class="shop-actions"><button id="shopBring" type="button" class="primary">An Bring! übergeben</button><button id="shopCopy" type="button" class="secondary">Liste kopieren</button><button id="shopExtraAdd" type="button" class="secondary">+ Zusatzartikel</button></div>
       <p class="hint">Haken entfernen, wenn der Vorrat reicht. Berechnet werden nur Kochtage ab heute in der gewählten Woche. Vergangene Tage und Aufwärmtage entfallen.</p>
       <div class="shop-section-heading"><h3>Zutaten aus dem Wochenplan</h3><button type="button" id="shopReset" class="text-button" hidden>Vorräte zurücksetzen</button></div>
@@ -100,7 +102,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.7.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Rezeptzuordnung und Bring!-Teilen bzw. Kopierübergabe.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.7.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -162,6 +164,18 @@
       <div class="dialog-actions"><button type="button" id="removeRecipe" class="danger" hidden>Gericht löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>
   </dialog>
+  <dialog id="shopEditDialog" aria-labelledby="shopEditTitle">
+    <form id="shopEditForm">
+      <div class="dialog-heading"><h2 id="shopEditTitle">Einkaufsartikel bearbeiten</h2><button type="button" class="close" data-close="shopEditDialog" aria-label="Schließen">×</button></div>
+      <p class="hint" id="shopEditOriginal"></p>
+      <label for="shopEditName">Artikelname</label><input id="shopEditName" maxlength="120" required>
+      <label class="check-line"><input id="shopEditAuto" type="checkbox" checked> Automatisch berechnete Menge verwenden</label>
+      <div class="field-grid" id="shopEditFields"><div><label for="shopEditAmount">Menge (optional)</label><input id="shopEditAmount" inputmode="decimal" maxlength="20"></div><div><label for="shopEditUnit">Einheit</label><input id="shopEditUnit" list="ingredientUnits" maxlength="40"></div></div>
+      <p class="hint">Nur diese Einkaufswoche wird angepasst. Das Originalrezept bleibt unverändert. Bei geänderten Kochmengen wird eine manuelle Menge erneut zur Prüfung angezeigt.</p>
+      <p id="shopEditError" class="error" hidden role="alert"></p>
+      <div class="dialog-actions"><button id="shopEditReset" type="button" class="secondary" hidden>Original wiederherstellen</button><button type="submit" class="primary">Speichern</button></div>
+    </form>
+  </dialog>
   <dialog id="shopExtraDialog" aria-labelledby="shopExtraTitle">
     <form id="shopExtraForm">
       <div class="dialog-heading"><h2 id="shopExtraTitle">Zusatzartikel</h2><button type="button" class="close" data-close="shopExtraDialog" aria-label="Schließen">×</button></div>
@@ -174,16 +188,19 @@
   <dialog id="shopBringDialog" aria-labelledby="shopBringTitle">
     <div class="dialog-heading"><h2 id="shopBringTitle">An Bring! übergeben</h2><button type="button" class="close" data-close="shopBringDialog" aria-label="Schließen">×</button></div>
     <p class="hint" id="shopBringInfo"></p>
-    <div class="bring-actions">
-      <button id="shopBringShare" type="button" class="primary">Mit App teilen …</button>
-      <button id="shopBringCopy" type="button" class="secondary">Gesamte Liste kopieren</button>
-    </div>
-    <p class="hint" id="shopBringHelp">Wähle beim Teilen Bring!, falls es angeboten wird. Prüfe danach, ob die Artikel tatsächlich in Deiner Bring!-Liste stehen. Bring! bietet keinen bestätigten Direktimport für beliebige Textlisten.</p>
+    <p class="hint">Nur benötigte Artikel und Mengen werden in eine separate, vorübergehend per Link abrufbare Google-Drive-Datei geschrieben. Eure Tabelle, Rezepte und Daten bleiben privat. Personen mit dem Link können diesen Export bis zum Löschen abrufen. Bring! kann importierte Inhalte behalten.</p>
     <p id="shopBringMessage" class="hint" role="status" aria-live="polite"></p>
-    <label for="shopBringText">Kopiertext für Bring!</label><textarea id="shopBringText" rows="6" readonly></textarea>
-    <details id="shopBringItems"><summary>Artikel einzeln kopieren</summary><p class="hint">Je Artikel kopieren und in die Bring!-Suchleiste einfügen. Mengen stehen vor dem Namen.</p><div id="shopBringRows" class="bring-list"></div></details>
-    <div class="actions"><a class="recipe-link" href="https://web.getbring.com/" target="_blank" rel="noopener noreferrer">Bring! Web öffnen</a></div>
-    <details class="bring-test"><summary>Offiziellen Rezeptimport testen</summary><p class="hint">Der offizielle Import benötigt eine öffentlich abrufbare Rezeptseite. Dieser Test verwendet ausschließlich neutrale Beispielzutaten, nicht Eure Daten.</p><a class="recipe-link" href="a07-bring/" target="_blank" rel="noopener noreferrer">Bring!-Test öffnen</a></details>
+    <div class="bring-actions">
+      <button id="shopBringConnect" type="button" class="secondary">Mit Google verbinden</button>
+      <button id="shopBringTest" type="button" class="secondary">Einmaligen Test mit 3 Beispielartikeln starten</button>
+      <button id="shopBringPrepare" type="button" class="primary" hidden>Einkaufsliste für Bring! bereitstellen</button>
+      <a id="shopBringOpen" class="primary bring-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Bring!-Rezeptimport öffnen</a>
+      <button id="shopBringTestDone" type="button" class="primary" hidden>Test erfolgreich – Datei löschen</button>
+      <button id="shopBringCleanup" type="button" class="secondary" hidden>Übergabedatei löschen / Import beenden</button>
+    </div>
+    <p id="shopBringPending" class="hint" hidden></p>
+    <details id="shopBringRecovery" hidden><summary>Datei manuell bereinigen</summary><p class="hint">Falls das Löschen über die App scheitert, suche die oben genannte Datei in Google Drive, entferne ihre Linkfreigabe und lösche sie endgültig. Bestätige erst danach.</p><a class="recipe-link" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer">Google Drive öffnen</a><button type="button" id="shopBringForgot" class="secondary">Datei manuell bereinigt</button></details>
+    <details><summary>Vorschau der benötigten Artikel</summary><label for="shopBringText">Artikel und Mengen</label><textarea id="shopBringText" rows="6" readonly></textarea></details>
   </dialog>
   <dialog id="shopCopyDialog" aria-labelledby="shopCopyTitle">
     <div class="dialog-heading"><h2 id="shopCopyTitle">Liste kopieren</h2><button type="button" class="close" data-close="shopCopyDialog" aria-label="Schließen">×</button></div>
