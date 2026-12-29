@@ -1,6 +1,29 @@
 # A08 – Rezeptinspiration
 
-App v0.8.0 · Datenmodell 6 unverändert · A07 vom Nutzer praktisch bestätigt.
+App v0.8.1 · Datenmodell 6 unverändert · A07 und A08 v0.8.0 vom Nutzer praktisch bestätigt.
+
+## Erweiterung v0.8.1
+
+**30 zusätzliche, eigenständig formulierte GPT-Rezeptvorschläge** für vier Portionen, mit strukturierten Zutaten, Mengen und kurzen Zubereitungsschritten. Die Zeitangaben von ca. 15–30 Minuten sind Schätzungen, keine gemessenen Kochzeiten; die Vorschläge sind nicht praktisch in der Küche getestet. Alle Mengen und Notizen bleiben vor der Übernahme editierbar. Der Filter „Nur Rezepte mit Zutaten (30)“ zeigt ausschließlich diese Vorschläge. Sie sind vollständig offline verfügbar und nach Speichern sofort in der Einkaufsliste verwendbar. Die 50 vorhandenen Quellenverweise und ihre stabilen IDs bleiben unverändert.
+
+| Gruppe | Verweise | Vollständige Vorschläge | Gesamt |
+|---|---:|---:|---:|
+| Fleisch & Geflügel | 8 | 6 | 14 |
+| Fisch & Meeresfrüchte | 7 | 4 | 11 |
+| Nudeln & Gnocchi | 7 | 6 | 13 |
+| Kartoffeln & Reis | 8 | 5 | 13 |
+| Vegetarisch & vegan | 7 | 5 | 12 |
+| Suppen & Eintöpfe | 5 | 4 | 9 |
+| Cookit | 8 | 0 | 8 |
+| Gesamt | 50 | 30 | 80 |
+
+**Bedienung:** Bei vollständigen Vorschlägen „Rezept übernehmen“ und nach Prüfung speichern. Bei Webseiten-Rezepten ist „Link für Import“ die bevorzugte Aktion, „Nur merken (ohne Zutaten)“ dient ausschließlich als Link-Lesezeichen. Bestehende Merker werden durch einen späteren Vollimport nicht automatisch überschrieben oder ergänzt. Bereits vorhandene Zutaten/Notizen bleiben unangetastet.
+
+Bei der Abnahme v0.8.1 auf beiden Geräten: Filter mit 30 vollständigen Vorschlägen prüfen, ein Gericht übernehmen, Zutaten kontrollieren, in zukünftigen Kochtag einplanen, Einkaufsliste und gemeinsamen Abgleich prüfen.
+
+---
+
+Nachfolgend ursprüngliche Dokumentation v0.8.0.
 
 ## Auswahl
 

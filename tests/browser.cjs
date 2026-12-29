@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.8.0'","VERSION='0.8.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.8.1'","VERSION='0.8.2-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -267,7 +267,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.8.1-test'))&&!keys.some(k=>k.endsWith(':0.8.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.8.2-test'))&&!keys.some(k=>k.endsWith(':0.8.1'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -275,7 +275,7 @@ async function importFile(page,name,content,accept=true){
     // A08: offline catalog, group/search filters, copyable source, editable draft, explicit save.
     await second.setOffline(true);
     await nav(p2,'recipe');await p2.locator('#ideaTab').click();
-    assert.equal(await p2.locator('.idea-card').count(),50);await fits(p2);
+    assert.equal(await p2.locator('.idea-card').count(),80);await fits(p2);
     await p2.locator('#ideaGroup').selectOption('Cookit');
     assert.equal(await p2.locator('.idea-card').count(),8);
     await p2.locator('#ideaSource').selectOption('Cookit-Kitchen');
@@ -306,8 +306,31 @@ async function importFile(page,name,content,accept=true){
     assert.match(await card.innerText(),/In Sammlung/);
     await p2.locator('#ideaOnlyNew').check();assert.equal(await p2.locator('.idea-card').count(),0);
     await p2.reload();await nav(p2,'recipe');await p2.locator('#ideaTab').click();
-    assert.equal(await p2.locator('.idea-card').count(),50);
+    assert.equal(await p2.locator('.idea-card').count(),80);
     assert.match(await card.innerText(),/In Sammlung/);await fits(p2);
+    // A08 extension: original recipes can be used without the GPT link workflow.
+    await p2.locator('#ideaComplete').check();
+    assert.equal(await p2.locator('.idea-card').count(),30);
+    await p2.locator('#ideaSearch').fill('Schinken-Erbsen-Nudeln');
+    const complete=p2.locator('[data-idea=quick-schinken-erbsen-nudeln]');
+    assert.equal(await complete.locator('a').count(),0);
+    assert.equal(await complete.locator('[data-action=copy]').count(),0);
+    assert.match(await complete.innerText(),/ca. 20 Min/);
+    await complete.locator('[data-action=take]').click();
+    assert.equal(await p2.locator('#recipeBase').inputValue(),'4');
+    assert.equal(await p2.locator('#recipeTime').inputValue(),'20');
+    assert.equal(await p2.locator('#recipeUrl').inputValue(),'');
+    assert.match(await p2.locator('#recipeNotes').inputValue(),/Nudeln kochen/);
+    assert.ok(await p2.locator('#ingredientRows .ingredient-row').count()>5);
+    await p2.locator('#recipeForm button[type=submit]').click();
+    await p2.locator('#recipeDialog').waitFor({state:'hidden'});
+    await nav(p2,'week');await p2.locator('.day').nth(4).click();
+    await p2.locator('#mealType').selectOption('cook');
+    await p2.locator('#planRecipe').selectOption('idea-quick-schinken-erbsen-nudeln');
+    await p2.locator('#portions').fill('4');
+    if(await p2.locator('#nextWarm').isEnabled())await p2.locator('#nextWarm').uncheck();
+    await p2.locator('#planForm button[type=submit]').click();await p2.locator('#planDialog').waitFor({state:'hidden'});
+    await nav(p2,'shopping');await waitText(p2,'#shopItems','Kochschinken');await fits(p2);
     assert.deepEqual(errors,[]);
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');

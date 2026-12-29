@@ -45,7 +45,7 @@
       <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Gericht</button></div>
       <div class="idea-tabs" role="group" aria-label="Gerichte-Ansicht">
         <button id="ownTab" type="button" aria-controls="recipeOwnPanel" aria-pressed="true">Meine Gerichte</button>
-        <button id="ideaTab" type="button" aria-controls="recipeIdeasPanel" aria-pressed="false">Inspiration (50)</button>
+        <button id="ideaTab" type="button" aria-controls="recipeIdeasPanel" aria-pressed="false">Inspiration (80)</button>
       </div>
       <div id="recipeOwnPanel">
       <button id="openRecipeImport" class="secondary import-open" type="button">Rezepte importieren</button>
@@ -55,13 +55,14 @@
       <div id="recipes" class="recipe-list"></div>
       </div>
       <div id="recipeIdeasPanel" hidden>
-        <p class="hint">Ausgewählte Rezeptideen für warme Mahlzeiten. Öffne das Original oder merke Dir einen Verweis. Für Zutaten und Mengen: Link kopieren und den bestehenden GPT-Rezeptimport nutzen.</p>
+        <p class="hint">Schnelle vollständige Rezeptvorschläge kannst Du direkt übernehmen. Bei Webseiten-Rezepten nutze „Link für Import“, wenn Du Zutaten und Mengen möchtest. „Nur merken“ speichert lediglich den Verweis.</p>
         <label class="sr-only" for="ideaSearch">Rezeptideen suchen</label>
         <input id="ideaSearch" type="search" placeholder="Rezeptidee suchen …">
         <div class="filter-row">
           <div><label for="ideaGroup">Gerichtegruppe</label><select id="ideaGroup"><option value="">Alle Gruppen</option></select></div>
           <div><label for="ideaSource">Quelle</label><select id="ideaSource"><option value="">Alle Quellen</option></select></div>
         </div>
+        <label class="check"><input id="ideaComplete" type="checkbox"><span id="ideaCompleteLabel">Nur Rezepte mit Zutaten (30)</span></label>
         <label class="check"><input id="ideaOnlyNew" type="checkbox"><span>Nur noch nicht gespeicherte Ideen</span></label>
         <p class="hint" id="ideaCount" aria-live="polite"></p>
         <div id="ideas"></div>
@@ -122,7 +123,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.8.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 50 kuratierte Rezeptideen mit Quellenlinks.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.8.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen: 50 Quellenverweise und 30 vollständige schnelle Rezeptvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>

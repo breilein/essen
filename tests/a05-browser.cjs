@@ -252,7 +252,7 @@ async function edit(page,field,value){
    await p.locator('[data-close=shopBringDialog]').click();
    // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
-   assert.equal(await p.locator('.idea-card').count(),50);
+   assert.equal(await p.locator('.idea-card').count(),80);
    await p.locator('[data-idea=paprika-haehnchen] [data-action=take]').click();
    await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
@@ -260,6 +260,13 @@ async function edit(page,field,value){
    await nav(q,'recipe');await q.locator('#ideaTab').click();
    assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/In Sammlung/);
    assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.id==='idea-paprika-haehnchen').length,key),1);
+   await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
+   await p.locator('#ideaComplete').check();
+   await p.locator('[data-idea=quick-schinken-erbsen-nudeln] [data-action=take]').click();
+   await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
+   await state(p,'pending',1);
+   await a.setOffline(false);await sync(p);await sync(q);
+   assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.id==='idea-quick-schinken-erbsen-nudeln'&&r.ingredients.some(x=>x.name==='Kochschinken'&&x.amount===200)&&r.basePortions===4),key));
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
