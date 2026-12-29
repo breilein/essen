@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.5.2'","VERSION='0.5.3-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.6.0'","VERSION='0.6.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -54,7 +54,7 @@ async function importFile(page,name,content,accept=true){
     assert.equal(await page.locator('.day').count(),7);assert.equal(await page.locator('#weekLabel').innerText(),'KW 53 · 2026');await fits(page);
 
     assert.equal(await page.locator('.day.empty:not(.past)').count(),7);
-    assert.equal(await page.locator('.bottom-nav button').count(),2);
+    assert.equal(await page.locator('.bottom-nav button').count(),3);
     assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
     // Weekly planning: Sunday and Monday after year change.
     await page.locator('.day').last().click();
@@ -118,6 +118,34 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#planForm button[type=submit]').click();
     await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Aufwärmen/);
+    // A06: calculate, exclude stock, edit extras, copy, and invalidate stock after a portion change.
+    await nav(page,'shopping');await fits(page);
+    assert.match(await page.locator('#shopWeekLabel').innerText(),/KW 53/);
+    const potatoes=page.getByRole('checkbox',{name:/Einkaufen: Kartoffeln/});
+    assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/800 g/);
+    assert.match(await page.locator('#shopWarnings').innerText(),/fehlen Zutaten/);
+    await potatoes.uncheck();assert.equal(await potatoes.isChecked(),false);
+    await page.locator('#shopExtraAdd').click();await page.locator('#shopExtraName').fill('Baguette Test');
+    await page.locator('#shopExtraAmount').fill('2');await page.locator('#shopExtraUnit').fill('Stück');
+    await page.locator('#shopExtraForm button[type=submit]').click();await page.locator('#shopExtraDialog').waitFor({state:'hidden'});
+    await page.locator('.shop-extra-row').click();await page.locator('#shopExtraAmount').fill('3');
+    await page.locator('#shopExtraForm button[type=submit]').click();await page.locator('#shopExtraDialog').waitFor({state:'hidden'});
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}}));
+    await page.locator('#shopCopy').click();await waitText(page,'#notice','Einkaufsliste kopiert');
+    const copied=await page.evaluate(()=>window.__copied);assert.match(copied,/Baguette Test – 3 Stück/);assert.match(copied,/Pfeffer – Menge offen/);assert.doesNotMatch(copied,/Kartoffeln/);
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied');}}}));
+    await page.locator('#shopCopy').click();await page.locator('#shopCopyDialog').waitFor({state:'visible'});
+    assert.equal(await page.locator('#shopCopyText').inputValue(),copied);
+    await page.locator('[data-close=shopCopyDialog]').click();
+    await page.locator('#shopNext').click();assert.match(await page.locator('#shopWeekLabel').innerText(),/KW 1/);
+    assert.equal(await page.locator('.shop-extra-row').count(),0);
+    await page.locator('#shopPrev').click();assert.equal(await page.locator('.shop-extra-row').count(),1);
+    await nav(page,'week');await page.locator('.day').first().click();await page.locator('#portions').fill('6');
+    await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    await nav(page,'shopping');assert.ok(await potatoes.isChecked());
+    assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/Menge geändert/);
+    assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/1,2 kg/);
+    await nav(page,'week');
     await page.locator('.day').first().click();await page.locator('#planRecipe').selectOption('demo-2');
     await page.locator('#planForm button[type=submit]').click();
     await page.locator('#planDialog').waitFor({state:'hidden'});
@@ -145,7 +173,7 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,4);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,5);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
     assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
@@ -167,7 +195,7 @@ async function importFile(page,name,content,accept=true){
     await nav(p2,'recipe');await p2.locator('#recipeSearch').fill('Kartoffelgratin');await p2.locator('.recipe-card').click();
     assert.equal(await p2.locator('#recipeNotes').inputValue(),'Eigene Notiz');assert.ok(await p2.locator('#recipeDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'320px dialog overflow');
     await p2.locator('[data-close=recipeDialog]').click();
-    await nav(p2,'week');assert.match(await p2.locator('.day').first().innerText(),/Spaghetti Bolognese/);await fits(p2);
+    await nav(p2,'shopping');assert.match(await p2.locator('#shopExtras').innerText(),/3 Stück/);await fits(p2);await nav(p2,'week');assert.match(await p2.locator('.day').first().innerText(),/Spaghetti Bolognese/);await fits(p2);
 
     // Whole app can be closed and relaunched offline; edit is saved locally.
     await context.setOffline(true);await page.close();
@@ -183,6 +211,10 @@ async function importFile(page,name,content,accept=true){
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeBase').inputValue(),'2');await offline.locator('#recipeNotes').fill('Offline bearbeitet');
     await offline.locator('#recipeForm button[type=submit]').click();await offline.locator('#recipeDialog').waitFor({state:'hidden'});
+    await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Baguette Test/);
+    await offline.locator('#shopExtraAdd').click();await offline.locator('#shopExtraName').fill('Kaffee Offline');
+    await offline.locator('#shopExtraForm button[type=submit]').click();await offline.locator('#shopExtraDialog').waitFor({state:'hidden'});
+    await offline.reload();await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await context.setOffline(false);
 
     // Explicit Service Worker update preserves existing data.
@@ -192,8 +224,9 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.5.3-test'))&&!keys.some(k=>k.endsWith(':0.5.2'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.6.1-test'))&&!keys.some(k=>k.endsWith(':0.6.0'));}));
     assert.deepEqual(errors,[]);
+    await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();
     await second.close();await context.close();

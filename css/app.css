@@ -79,3 +79,24 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .day-badge{display:inline-block;font-size:.74rem;line-height:1.3;font-weight:650;letter-spacing:0;border-radius:6px;padding:2px 6px;margin-top:5px;background:#dce1dc;color:#394b40}
 @media(max-width:350px){.status-button{max-width:44px;font-size:1.25rem}.brand h1{font-size:1rem}}
 .import-card .import-edit{padding:10px;min-width:0}.import-card .import-edit label{margin:8px 0 4px}.import-card .import-edit input,.import-card .import-edit select,.import-card .import-edit textarea{min-width:0;max-width:100%}.import-card .import-edit .ingredient-row{margin-top:8px}.import-card .import-edit .field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.import-card .import-edit .ingredient-row input{width:100%}
+
+/* Weekly shopping: compact checklist with large touch targets. */
+.bottom-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shop-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.shop-actions button{padding:9px 8px;min-height:46px;font-size:.88rem}
+.shop-warnings{background:#fff5e6;border:1px solid #e6d3ad;border-radius:12px;padding:12px;font-size:.83rem;color:#76501c;overflow-wrap:anywhere}
+.shop-warnings p{color:inherit;margin:0 0 4px}.shop-warnings p:last-child{margin:0}.shop-warnings ul{margin:3px 0 7px;padding-left:22px}
+.shop-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 8px}
+.shop-section-heading h3,.shop-extra-heading{font-size:1rem}
+.shop-section-heading button{flex-shrink:0;max-width:45%;text-align:right;font-size:.76rem;line-height:1.2}
+.shop-list{display:grid;gap:8px}
+.shop-row,.shop-extra-row{background:#fff;border:1px solid var(--line);border-radius:13px;min-height:58px;display:flex;align-items:center;gap:12px;padding:10px 12px;margin:0;color:var(--ink);font-weight:500;cursor:pointer;text-align:left;width:100%;overflow-wrap:anywhere}
+.shop-row .shop-check{width:24px;height:24px;min-width:24px;accent-color:var(--green);margin:0}
+.shop-info{display:block;flex:1;min-width:0}.shop-name{display:block;font-weight:700;font-size:.96rem;line-height:1.25}
+.shop-quantity{display:block;color:var(--green-dark);font-size:.86rem;font-weight:650;margin-top:3px}
+.shop-sources{display:block;font-size:.72rem;color:var(--muted);font-weight:400;margin-top:4px;line-height:1.25}
+.shop-row.stocked{background:#eef1ed;color:#5a625b;border-color:#d6dbd5}.stocked .shop-quantity{color:#5a625b}
+.shop-tag{display:inline-block;font-size:.73rem;border-radius:5px;padding:2px 6px;background:#dce7dc;color:#345a40;margin-top:4px}.shop-review{background:#fff0d6;color:#82581b}
+.shop-extra-heading{margin:22px 0 8px}
+.shop-list .empty-state{padding:16px 12px;font-size:.86rem}
+#shopCopyDialog textarea{margin-bottom:10px}

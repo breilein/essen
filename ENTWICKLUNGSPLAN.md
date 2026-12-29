@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 gemeinsam zur Abnahme in PR #7 vorbereitet (A05b noch nicht abschließend abgenommen). A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
+Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 in PR #7 zusammengeführt, Pages veröffentlicht und A05b durch den Nutzer freigegeben; A06 v0.6.0 zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
@@ -28,6 +28,7 @@ A03: [Machbarkeitsprüfung und Live-Ergebnis](A03-SYNCHRONISATION.md).
 A04: [Rezeptdatenmodell und Abnahme](A04-REZEPTDATEN.md).
 A05a: [Produktive Einrichtung und Abnahme](A05A-SYNCHRONISATION.md).
 A05b: [Rezeptimport und Abnahme](A05B-REZEPTIMPORT.md).
+A06: [Einkaufsliste und Abnahme](A06-EINKAUFSLISTE.md).
 
 ## Entscheidungspunkte
 
@@ -35,6 +36,7 @@ A05b: [Rezeptimport und Abnahme](A05B-REZEPTIMPORT.md).
 - A03: Google Drive / Sheets gewählt; Google Picker für die einmalige Dateiautorisierung des zweiten Kontos. Geräteübergreifendes Lesen/Schreiben bestätigt. Live-Konflikt-/Offline- und Komforttests folgen erneut in A05. Manueller JSON-Austausch bleibt Rückfalllösung. Keine kostenpflichtige Datenbank ohne ausdrückliche Zustimmung.
 - A04: wenige Pflichtfelder für schnelle Erfassung; strukturierte Zutaten nur dort zwingend, wo die Einkaufsliste automatisch berechnet werden soll.
 - A05a: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Gemeinsamer Favorit und zwei unabhängige Bewertungen vorgezogen, Vorkochen/Einfrieren entfernt. A05b: keine direkte Bearbeitung des Ereignisprotokolls durch ChatGPT; separater validierter Rezepteingang, Bestätigung und Kopierfallback. Komfortkorrektur: gemerktes Google-Konto (nur lokale E-Mail, kein Token), direktes Verbinden und automatische Anzeige offener Vorschläge, dauerhaft dieselbe Datei.
+- A06: Liste automatisch aus allen Kochtagen der gewählten Woche; gemeinsame Vorratsmarkierung je Zutaten-/Einheitenkombination mit Menge, Zusatzartikel separat; bestehende Google-Datei. Klartext-Kopierexport, keine direkte Bring!-Integration.
 - A07: offiziell unterstützte Bring!-Übergabe bevorzugen; kein Versprechen direkter Wochenlisten-Synchronisierung vor Praxistest.
 - A08: Quellenlinks und eigene ergänzende Angaben; Quellenprüfung und keine unberechtigte Veröffentlichung fremder geschützter Inhalte.
 - A10: Funktion ohne kostenpflichtigen KI-Dienst aus regelbasierter Logik, externe KI nur optional und nach Entscheidung.

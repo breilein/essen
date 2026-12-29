@@ -94,7 +94,7 @@ async function edit(page,field,value){
      await page.waitForFunction(src=>document.getElementById('headerPhoto').getAttribute('src')===src&&document.getElementById('headerPhoto').naturalWidth===12,testPhoto);
      assert.equal(await page.evaluate(key=>localStorage.getItem(key).includes('data:image/jpeg'),key),false);
      assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
-     assert.equal(await page.locator('.bottom-nav button').count(),2);
+     assert.equal(await page.locator('.bottom-nav button').count(),3);
    }
    // Both edit from the same base while offline; independent ratings must converge.
    await a.setOffline(true);await b.setOffline(true);
@@ -166,9 +166,35 @@ async function edit(page,field,value){
    await q.locator('#importConnect').click();await waitText(q,'#importStatus','2 bereits bearbeitet');
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
    await q.locator('[data-close="recipeImportDialog"]').click();
+   // A06: shared week calculation, independent offline pantry/extra changes, conflict resolution.
+   await nav(p,'week');await p.locator('.day').first().click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
+   await p.locator('#planForm button[type=submit]').click();await p.locator('#planDialog').waitFor({state:'hidden'});
+   await state(p,'joined');await sync(q);
+   for(const page of [p,q]){
+     await nav(page,'shopping');await waitText(page,'#shopItems','450 g');
+     assert.equal(await page.locator('.shop-row').count(),1);assert.ok(await page.locator('.shop-check').isChecked());
+   }
+   await a.setOffline(true);await b.setOffline(true);
+   await p.locator('.shop-check').uncheck();
+   await q.locator('#shopExtraAdd').click();await q.locator('#shopExtraName').fill('Testbrot');await q.locator('#shopExtraAmount').fill('2');await q.locator('#shopExtraUnit').fill('Stück');
+   await q.locator('#shopExtraForm button[type=submit]').click();await q.locator('#shopExtraDialog').waitFor({state:'hidden'});
+   await state(p,'pending',1);await state(q,'pending',1);
+   await a.setOffline(false);await b.setOffline(false);await Promise.all([sync(p),sync(q)]);await Promise.all([sync(p),sync(q)]);
+   for(const page of [p,q]){
+     await nav(page,'shopping');await waitText(page,'#shopExtras','Testbrot');assert.equal(await page.locator('.shop-check').isChecked(),false);
+   }
+   await a.setOffline(true);await b.setOffline(true);
+   for(const [page,value] of [[p,'3'],[q,'4']]){
+     await page.locator('.shop-extra-row').click();await page.locator('#shopExtraAmount').fill(value);await page.locator('#shopExtraForm button[type=submit]').click();await page.locator('#shopExtraDialog').waitFor({state:'hidden'});
+   }
+   await a.setOffline(false);await b.setOffline(false);await Promise.all([sync(p),sync(q)]);await Promise.all([sync(p),sync(q)]);
+   await state(p,'conflict',1);await state(q,'conflict',1);await nav(q,'data');await waitText(q,'#syncConflictList','Zusatzartikel');await waitText(q,'#syncConflictList','Testbrot');
+   await clickConfirm(q,'#syncConflictList button.primary');await state(q,'conflict',0);await state(q,'joined');await sync(p);await state(p,'conflict',0);
+   await nav(p,'shopping');await nav(q,'shopping');assert.equal(await p.locator('#shopExtras').innerText(),await q.locator('#shopExtras').innerText());
+   assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
    assert.deepEqual(errors,[]);await a.close();await b.close();
-   console.log('A05a/A05b browser: two devices, Picker, join, ratings, offline, conflict, ambiguous append, restart, inbox creation, offline clipboard, deduplication, dismissal, remembered account, mismatch, explicit chooser and automatic inbox notification passed.');
+   console.log('A05a/A05b browser: two devices, Picker, join, ratings, offline, conflict, ambiguous append, restart, inbox creation, offline clipboard, deduplication, dismissal, remembered account, mismatch, explicit chooser and automatic inbox notification, shared shopping and pantry conflict checks passed.');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(err=>{console.error(err);process.exitCode=1;});
