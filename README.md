@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.7.1
+# Unser Wochenmenü – v0.8.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Nach A07: Inspiration, Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Nach A08: Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -72,4 +72,9 @@ Vor der Übernahme sind Rezeptname, Mengen/Einheiten, Zutaten, Basisportionen, Z
 
 ## A07 · Bring!-Übergabe und Einkauf ab heute (v0.7.0 / v0.7.1)
 
-[Bedienung, offizielle Schnittstellen und Praxistest](A07-BRING.md). Zutaten zeigen die beitragenden Tage und gekürzten Rezeptnamen. Vergangene Kochtage zählen automatisch nicht mehr zur Einkaufsliste; Wochenplan und gespeicherte Vorratsmarkierungen bleiben erhalten. Zusatzartikel ohne Tagesbezug bleiben bis zum Ende ihrer Woche sichtbar. v0.7.0 wurde veröffentlicht; der Nutzer bestätigte den offiziellen statischen Rezeptimport, nicht jedoch System-Teilen von Text. v0.7.1 entfernt die nicht funktionierende Teilen-Option, ermöglicht direkte Anpassung von Einkaufsartikeln und testet den offiziellen Rezeptimport über eine separate, ausdrücklich per Link freigegebene temporäre Drive-HTML-Datei (kein neuer Scope, keine neue Tabelle, keine weitere Infrastruktur). Die gemeinsame Tabelle bleibt privat. Einmaliger fiktiver Test pro Gerät vor echten Übergaben; Löschen nach Import und Bereinigung bei späterer Verbindung. Keine garantierte automatische Löschung bei geschlossener App; Bring! kann importierte Inhalte behalten. Datenmodell 6 migriert Schema 1–5. Beide Geräte vor Einkaufsänderungen aktualisieren; JSON-Sicherung empfohlen.
+[Bedienung, offizielle Schnittstellen und Praxistest](A07-BRING.md). Zutaten zeigen die beitragenden Tage und gekürzten Rezeptnamen. Vergangene Kochtage zählen automatisch nicht mehr zur Einkaufsliste; Wochenplan und gespeicherte Vorratsmarkierungen bleiben erhalten. Zusatzartikel ohne Tagesbezug bleiben bis zum Ende ihrer Woche sichtbar. v0.7.0 wurde veröffentlicht; der Nutzer bestätigte den offiziellen statischen Rezeptimport, nicht jedoch System-Teilen von Text. v0.7.1 entfernt die nicht funktionierende Teilen-Option, ermöglicht direkte Anpassung von Einkaufsartikeln und ermöglicht den vom Nutzer praktisch bestätigten offiziellen Rezeptimport über eine separate, ausdrücklich per Link freigegebene temporäre Drive-HTML-Datei (kein neuer Scope, keine neue Tabelle, keine weitere Infrastruktur). Die gemeinsame Tabelle bleibt privat. Einmaliger fiktiver Test pro Gerät vor echten Übergaben; Löschen nach Import und Bereinigung bei späterer Verbindung. Keine garantierte automatische Löschung bei geschlossener App; Bring! kann importierte Inhalte behalten. Datenmodell 6 migriert Schema 1–5. Beide Geräte vor Einkaufsänderungen aktualisieren; JSON-Sicherung empfohlen.
+
+
+## A08 · Rezeptinspiration (v0.8.0)
+
+[Auswahl, Quellen und Abnahme](A08-INSPIRATION.md). Unter **Gerichte → Inspiration** stehen 50 recherchierte, öffentlich zugängliche Rezeptverweise in sieben Gruppen zur Auswahl. Suche und Gruppen-/Quellenfilter funktionieren auch offline. Original öffnen, Link für den bestehenden GPT-Import kopieren oder als bearbeitbaren Verweis merken. Nur ausdrücklich gespeicherte Gerichte gelangen in die persönliche Sammlung und die bereits verbundene Google-Tabelle. Keine fremden Rezepttexte, Mengen oder Fotos im Repo; keine neue Tabelle oder Berechtigung und keine Schemamigration.

@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 in PR #7 zusammengeführt, Pages veröffentlicht und A05b durch den Nutzer freigegeben; A06 v0.6.0 (PR #8) zusammengeführt, veröffentlicht und grundsätzlich abgenommen; A07 v0.7.0 (PR #9) veröffentlicht; Nutzer bestätigte offiziellen Rezept-URL-Import am Smartphone, System-Teilen von Text funktioniert nicht. v0.7.1 mit Zutaten-Direktbearbeitung und freigegebener temporärer Drive-Übergabedatei zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
+Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 in PR #7 zusammengeführt, Pages veröffentlicht und A05b durch den Nutzer freigegeben; A06 v0.6.0 (PR #8) zusammengeführt, veröffentlicht und grundsätzlich abgenommen; A07 v0.7.0 (PR #9) veröffentlicht; Nutzer bestätigte offiziellen Rezept-URL-Import am Smartphone, System-Teilen von Text funktioniert nicht. v0.7.1 mit Zutaten-Direktbearbeitung und temporärer Drive-Übergabedatei (PR #10) zusammengeführt und vom Nutzer praktisch bestätigt; A08 v0.8.0 zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
@@ -30,6 +30,7 @@ A05a: [Produktive Einrichtung und Abnahme](A05A-SYNCHRONISATION.md).
 A05b: [Rezeptimport und Abnahme](A05B-REZEPTIMPORT.md).
 A06: [Einkaufsliste und Abnahme](A06-EINKAUFSLISTE.md).
 A07: [Bring!-Übergabe und Abnahme](A07-BRING.md).
+A08: [Inspiration, Quellen und Abnahme](A08-INSPIRATION.md).
 
 ## Entscheidungspunkte
 
@@ -38,8 +39,8 @@ A07: [Bring!-Übergabe und Abnahme](A07-BRING.md).
 - A04: wenige Pflichtfelder für schnelle Erfassung; strukturierte Zutaten nur dort zwingend, wo die Einkaufsliste automatisch berechnet werden soll.
 - A05a: Bei paralleler Bearbeitung dürfen Änderungen nicht stillschweigend verloren gehen. Gemeinsamer Favorit und zwei unabhängige Bewertungen vorgezogen, Vorkochen/Einfrieren entfernt. A05b: keine direkte Bearbeitung des Ereignisprotokolls durch ChatGPT; separater validierter Rezepteingang, Bestätigung und Kopierfallback. Komfortkorrektur: gemerktes Google-Konto (nur lokale E-Mail, kein Token), direktes Verbinden und automatische Anzeige offener Vorschläge, dauerhaft dieselbe Datei.
 - A06: Liste automatisch aus Kochtagen der gewählten Woche (ab v0.7.0 nur heute und später); gemeinsame Vorratsmarkierung je Zutaten-/Einheitenkombination mit Menge, Zusatzartikel separat; bestehende Google-Datei. Klartext-Kopierexport, keine direkte Bring!-Integration.
-- A07: Bring! dokumentiert keine öffentliche Einkaufslisten-API. Nutzer bestätigte statischen URL-Import am Smartphone; Text-Teilen verworfen. v0.7.1 nutzt nach ausdrücklicher Nutzerentscheidung temporäre separate Google-Drive-HTML-Dateien mit Linkfreigabe ausschließlich für aktuelle Artikel und Mengen. Fiktiver Drive-Importtest vor tatsächlichen Übergaben; Freigabe und Löschung bewusst bestätigen, Bereinigung bei laufender App/erneuter Anmeldung; keine Veröffentlichung der gemeinsamen Tabelle, keine Zugangsdaten, keine inoffizielle Schnittstelle. Live-Drive-Import noch zu erproben. Wochenbezogene Einkaufsartikelanpassungen werden separat synchronisiert; Rezeptdaten bleiben unverändert.
-- A08: Quellenlinks und eigene ergänzende Angaben; Quellenprüfung und keine unberechtigte Veröffentlichung fremder geschützter Inhalte.
+- A07: Bring! dokumentiert keine öffentliche Einkaufslisten-API. Nutzer bestätigte statischen URL-Import am Smartphone; Text-Teilen verworfen. v0.7.1 nutzt nach ausdrücklicher Nutzerentscheidung temporäre separate Google-Drive-HTML-Dateien mit Linkfreigabe ausschließlich für aktuelle Artikel und Mengen. Fiktiver Drive-Importtest vor tatsächlichen Übergaben; Freigabe und Löschung bewusst bestätigen, Bereinigung bei laufender App/erneuter Anmeldung; keine Veröffentlichung der gemeinsamen Tabelle, keine Zugangsdaten, keine inoffizielle Schnittstelle. Live-Drive-Import vom Nutzer bestätigt. Wochenbezogene Einkaufsartikelanpassungen werden separat synchronisiert; Rezeptdaten bleiben unverändert.
+- A08: 50 öffentlich zugängliche Titel/Links in sieben Gruppen, durchsuchbar und filterbar, vom eigenen Bestand getrennt. Nur bestätigte Verweise werden mit bestehenden Rezeptfunktionen gespeichert und synchronisiert. Keine fremden Rezepttexte/-fotos, keine zusätzliche Infrastruktur, Schema 6 unverändert.
 - A10: Funktion ohne kostenpflichtigen KI-Dienst aus regelbasierter Logik, externe KI nur optional und nach Entscheidung.
 
 ## Abnahme je Meilenstein
