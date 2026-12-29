@@ -257,6 +257,7 @@ async function edit(page,field,value){
    await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
    await a.setOffline(false);await sync(p);await sync(q);
+   await state(q,'recipe','Paprika-Sahne-Hähnchen');
    await nav(q,'recipe');await q.locator('#ideaTab').click();
    assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/In Sammlung/);
    assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.id==='idea-paprika-haehnchen').length,key),1);
@@ -266,6 +267,8 @@ async function edit(page,field,value){
    await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
    await a.setOffline(false);await sync(p);await sync(q);
+   // An empty local outbox does not prove that the remote pull has completed.
+   await state(q,'recipe','Schinken-Erbsen-Nudeln');
    assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.id==='idea-quick-schinken-erbsen-nudeln'&&r.ingredients.some(x=>x.name==='Kochschinken'&&x.amount===200)&&r.basePortions===4),key));
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
