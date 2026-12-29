@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.8.1'","VERSION='0.8.2-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.8.2'","VERSION='0.8.3-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -267,7 +267,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.8.2-test'))&&!keys.some(k=>k.endsWith(':0.8.1'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.8.3-test'))&&!keys.some(k=>k.endsWith(':0.8.2'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -309,7 +309,9 @@ async function importFile(page,name,content,accept=true){
     assert.equal(await p2.locator('.idea-card').count(),80);
     assert.match(await card.innerText(),/In Sammlung/);await fits(p2);
     // A08 extension: original recipes can be used without the GPT link workflow.
-    await p2.locator('#ideaComplete').check();
+    await p2.locator('#ideaWeb').click();assert.equal(await p2.locator('.idea-card').count(),50);
+    await p2.locator('#ideaAll').click();assert.equal(await p2.locator('.idea-card').count(),80);
+    await p2.locator('#ideaComplete').click();
     assert.equal(await p2.locator('.idea-card').count(),30);
     await p2.locator('#ideaSearch').fill('Schinken-Erbsen-Nudeln');
     const complete=p2.locator('[data-idea=quick-schinken-erbsen-nudeln]');
@@ -331,6 +333,37 @@ async function importFile(page,name,content,accept=true){
     if(await p2.locator('#nextWarm').isEnabled())await p2.locator('#nextWarm').uncheck();
     await p2.locator('#planForm button[type=submit]').click();await p2.locator('#planDialog').waitFor({state:'hidden'});
     await nav(p2,'shopping');await waitText(p2,'#shopItems','Kochschinken');await fits(p2);
+    // v0.8.2: suggestions, local group/alpha/manual ordering, mouse and long-touch movement.
+    {
+    for(const [query,name] of [['Camenbert','Camembert'],['Bier','Bier']]){
+      await p2.locator('#shopExtraAddBottom').click();await p2.locator('#shopExtraName').fill(query);
+      await p2.locator('[data-food="'+name+'"]').click();assert.equal(await p2.locator('#shopExtraName').inputValue(),name);
+      await p2.locator('#shopExtraForm button[type=submit]').click();await p2.locator('#shopExtraDialog').waitFor({state:'hidden'});
+    }
+    await p2.locator('#shopSort').selectOption('group');assert.match(await p2.locator('#shopExtras').innerText(),/Milchprodukte.*Kühlregal/);
+    const extras=()=>p2.locator('#shopExtras .shop-name').allTextContents();
+    await p2.locator('#shopSort').selectOption('alpha');const alphabetical=await extras();assert.deepEqual(alphabetical,[...alphabetical].sort((a,b)=>a.localeCompare(b,'de')));
+    await p2.locator('#shopSort').selectOption('manual');
+    const before=await extras(),source=p2.locator('#shopExtras .shop-extra-shell').nth(0),target=p2.locator('#shopExtras .shop-extra-shell').nth(1);
+    async function positions(){
+      await source.evaluate(el=>el.scrollIntoView({block:'center'}));
+      const a=await source.locator('.shop-grip').boundingBox(),b=await target.boundingBox();
+      return {x:a.x+a.width/2,y:a.y+a.height/2,tx:b.x+b.width/2,ty:b.y+b.height*.8};
+    }
+    let pos=await positions();await p2.mouse.move(pos.x,pos.y);await p2.mouse.down();await p2.mouse.move(pos.tx,pos.ty,{steps:10});await p2.mouse.up();
+    assert.deepEqual(await extras(),[before[1],before[0],...before.slice(2)]);
+    pos=await positions();const cdp=await second.newCDPSession(p2);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pos.x,y:pos.y}]});
+    await p2.waitForTimeout(380);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pos.tx,y:pos.ty}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.deepEqual(await extras(),before);await cdp.detach();
+    await p2.locator('#shopExtras .shop-grip').first().press('ArrowDown');assert.deepEqual(await extras(),[before[1],before[0],...before.slice(2)]);
+    const manual=await extras();await p2.reload();await nav(p2,'shopping');assert.equal(await p2.locator('#shopSort').inputValue(),'manual');assert.deepEqual(await extras(),manual);
+    await p2.locator('#shopBringBottom').click();await p2.locator('#shopBringDialog').waitFor({state:'visible'});await p2.locator('[data-close=shopBringDialog]').click();
+    await nav(p2,'recipe');await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten fehlen/);
+    await p2.locator('#recipeSearch').fill('Schinken-Erbsen-Nudeln');assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten vorhanden/);
+    }
     assert.deepEqual(errors,[]);
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');

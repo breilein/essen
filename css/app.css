@@ -140,3 +140,21 @@ button:disabled{opacity:.55;cursor:not-allowed}
 @media(min-width:650px){.idea-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .idea-actions .idea-full-action{grid-column:1/-1}
+
+/* A08.2: local shopping presentation and quick food selection. */
+.shop-sort-row{display:flex;align-items:center;gap:10px;margin:12px 0}
+.shop-sort-row label{margin:0;flex-shrink:0}.shop-sort-row select{min-width:0;flex:1}
+.shop-group-title{font-size:.92rem;color:var(--green-dark);margin:10px 0 0;padding:4px 2px}
+.shop-food-icon{flex:0 0 auto;font-size:1.35rem;line-height:1;text-align:center}
+.shop-row,.shop-extra-row{gap:7px;padding:8px}
+.shop-extra-shell{display:flex;align-items:center;gap:4px;min-width:0}
+.shop-extra-shell>.shop-extra-row{flex:1;min-width:0}
+.shop-grip{flex:0 0 36px;min-width:36px;width:36px;padding:4px;background:var(--soft);color:var(--green-dark);font-size:1.18rem;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;border:1px solid var(--line);align-self:center}
+.shop-grip:active{cursor:grabbing}.shop-dragging{opacity:.55}.shop-drop-before{box-shadow:0 -3px 0 var(--green)}.shop-drop-after{box-shadow:0 3px 0 var(--green)}
+.shop-bottom-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.shop-bottom-actions #shopBringBottom{grid-column:auto}
+.food-suggestions{display:grid;max-height:180px;overflow:auto;gap:2px;margin:7px 0;border:1px solid var(--line);border-radius:11px;padding:4px}
+.food-suggestions button{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;color:var(--ink);font-weight:550;min-height:44px;padding:7px 10px}.food-suggestions button:hover{background:var(--soft)}
+.recipe-ingredient-status{display:inline-block;font-size:.8rem;margin-top:3px;color:var(--green-dark);font-weight:600;line-height:1.3}
+.recipe-ingredient-status.missing{color:#8e4222}
+.idea-types{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0 3px}.idea-types button{white-space:normal;line-height:1.2}
+@media(max-width:350px){.shop-row .shop-check{min-width:20px;width:20px;height:20px}.shop-edit{min-width:36px;flex-basis:36px}.shop-grip{min-width:32px;flex-basis:32px;width:32px}.shop-row{gap:5px}.shop-food-icon{font-size:1.19rem}.idea-types button{font-size:.77rem}}

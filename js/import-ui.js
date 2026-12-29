@@ -11,8 +11,11 @@ function create({getState,sync,save,showData,showRecipes,announce}){
      const possible=[...new Set([...x.entry.duplicates,...(original?.recipes||[]).filter(r=>I.similar(r,candidate)).map(r=>r.name),...items.filter(y=>y!==x&&I.similar(y.identity(),candidate)).map(y=>y.identity().name)])];
      const signature=JSON.stringify(possible);
      if(signature!==x.duplicateSignature){x.duplicate.checked=false;x.duplicateSignature=signature;}
-     x.duplicateLabel.hidden=!possible.length;x.duplicateMsg.hidden=!possible.length;
-     x.duplicateMsg.textContent='Mögliches Duplikat: '+possible.join(', ');
+     const options=I.enrichable(original||{recipes:[],imports:{}},candidate),os=JSON.stringify(options.map(r=>[r.id,r.name]));
+     if(os!==x.enrichSignature){const previous=x.enrich.value;x.enrich.replaceChildren(el('option','Als neues Gericht / keine Ergänzung'));x.enrich.firstChild.value='';for(const r of options){const o=el('option',r.name+' vervollständigen');o.value=r.id;x.enrich.append(o);}x.enrich.value=options.some(r=>r.id===previous)?previous:'';x.enrichSignature=os;}
+     x.enrichLabel.hidden=!options.length;
+     x.duplicateLabel.hidden=!possible.length||!!x.enrich.value;x.duplicateMsg.hidden=!possible.length;
+     x.duplicateMsg.textContent=x.enrich.value?'Der vorhandene Verweis wird ergänzt. Name, Bewertungen, Favorit und Planung bleiben erhalten.':'Mögliches Duplikat: '+possible.join(', ');
    }
    const selected=items.filter(x=>x.checked.checked);
    $('importAccept').disabled=busy||!selected.length||selected.length>I.MAX_BATCH||selected.some(x=>x.entry.idCollision||!x.base.value||!x.base.checkValidity()||!x.duplicateLabel.hidden&&!x.duplicate.checked);
@@ -20,7 +23,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    dialog.querySelector('.close').disabled=busy;
    $('importConnect').hidden=sync.inboxReady();
    for(const id of ['inboxRead','inboxCreate','importPreview','importPaste','importConnect'])$(id).disabled=busy;
-   for(const x of items){x.checked.disabled=busy;x.base.disabled=busy;x.duplicate.disabled=busy;x.details.querySelectorAll('input,select,textarea,button').forEach(n=>n.disabled=busy);}
+   for(const x of items){x.checked.disabled=busy;x.base.disabled=busy;x.duplicate.disabled=busy;x.enrich.disabled=busy;x.details.querySelectorAll('input,select,textarea,button').forEach(n=>n.disabled=busy);}
  }
  function reset(){items=[];original=null;$('importList').replaceChildren();message('');message('',true);$('inboxCreate').hidden=true;controls();}
  function render(result){
@@ -38,6 +41,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
      if(p.basePortions===null)card.append(el('p','Unbekannte Basisportionen: Bitte anhand der Vorlage ergänzen.','import-warning'));
      for(const w of p.warnings)card.append(el('p',w,'import-warning'));
      const duplicateMsg=el('p','','import-warning'),duplicateLabel=el('label',undefined,'check'),duplicate=el('input');duplicate.type='checkbox';duplicateLabel.append(duplicate,el('span','Trotzdem als neues Gericht übernehmen'));card.append(duplicateMsg,duplicateLabel);
+     const enrichLabel=el('label','Vorhandenen Verweis ergänzen'),enrich=el('select');enrichLabel.append(enrich);card.append(enrichLabel);
      if(entry.idCollision)card.append(el('p','Gerichts-ID bereits belegt. Übernahme gesperrt; eine neue Import-ID ist erforderlich.','import-warning'));
      const details=el('details',undefined,'import-edit');details.open=!!p.warnings.length;details.append(el('summary','Rezept bearbeiten · '+p.ingredients.length+' Zutaten'));
      if(p.warnings.length)details.append(el('p','Prüfhinweise dienen nur zur Kontrolle und werden nicht als Rezept gespeichert.','hint'));
@@ -67,7 +71,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
      const identity=()=>({name:name.value,sourceUrl:url.value});
      const read=()=>{for(const n of details.querySelectorAll('input,select,textarea'))if(!n.checkValidity())throw Error('Bitte die Eingaben für '+name.value+' prüfen: '+n.validationMessage);
        return {...identity(),category:category.value,minutes:minutes.value?Number(minutes.value):null,activeMinutes:active.value?Number(active.value):null,ingredients:ingredients.map(x=>({name:x.n.value,amount:C.parseAmount(x.amount.value),unit:x.unit.value})),notes:notes.value,tags:tags.value.split(/[,;]/).map(t=>t.trim()).filter(Boolean),source:source.value,sourcePage:page.value};};
-     items.push({entry,checked,base,duplicate,duplicateMsg,duplicateLabel,details,identity,read});card.addEventListener('input',controls);$('importList').append(card);
+     items.push({entry,checked,base,duplicate,duplicateMsg,duplicateLabel,enrich,enrichLabel,details,identity,read});card.addEventListener('input',controls);enrich.addEventListener('change',controls);$('importList').append(card);
    }
    controls();
  }
@@ -89,7 +93,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    if(!selected.length)return;
    if(choice==='dismissed'&&!confirm(selected.length+' Vorschläge dauerhaft verwerfen? Die Quittung gilt auch auf dem anderen Gerät.'))return;
    try{
-     const drafts=selected.map(x=>({...x.entry,basePortions:x.base.value,allowDuplicate:x.duplicate.checked,edited:choice==='accepted'?x.read():undefined}));
+     const drafts=selected.map(x=>({...x.entry,basePortions:x.base.value,allowDuplicate:x.duplicate.checked,enrichId:x.enrich.value||null,edited:choice==='accepted'?x.read():undefined}));
      busy=true;controls();message('',true);
      if(original!==getState())throw Error('Der Datenstand hat sich geändert. Bitte Vorschau neu laden.');
      const steps=await I.apply(original,drafts,choice);

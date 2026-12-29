@@ -1,14 +1,98 @@
 (function(root){
 'use strict';
-const C=root.MealCore,Q=root.MealShoppingCore,$=id=>document.getElementById(id);
+const C=root.MealCore,Q=root.MealShoppingCore,F=root.MealFood,$=id=>document.getElementById(id);
 function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const dateFmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',year:'numeric'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  let busy=false,editId=null,editWeek=null,lastToday=C.key(new Date()),ingredientEdit=null,bringBusy=false,bringReady=null,bringOpened=false;
- const currentList=()=>Q.calculate(getState(),getWeek());
+ const PREF='wochenmenue-shopping-layout-v1';
+ let layout={mode:'group',weeks:{}},drag=null,moveChoice=null,suppressGripClick=false;
+ try{const saved=JSON.parse(localStorage.getItem(PREF)||'null');if(saved&&['group','alpha','manual'].includes(saved.mode)&&saved.weeks&&typeof saved.weeks==='object'&&!Array.isArray(saved.weeks))layout={mode:saved.mode,weeks:Object.fromEntries(Object.entries(saved.weeks).filter(([w,v])=>/^\d{4}-\d{2}-\d{2}$/.test(w)&&v&&typeof v==='object'&&!Array.isArray(v)).slice(-20).map(([w,v])=>[w,{items:Array.isArray(v.items)?v.items.filter(k=>typeof k==='string').slice(0,2000):[],extras:Array.isArray(v.extras)?v.extras.filter(k=>typeof k==='string').slice(0,100):[]}]))};}catch(e){}
+ $('shopSort').value=layout.mode;
+ const order=(week,kind)=>Array.isArray(layout.weeks[week]?.[kind])?layout.weeks[week][kind].filter(k=>typeof k==='string'):[];
+ function rememberLayout(){
+   const weeks=Object.keys(layout.weeks).sort();for(const w of weeks.slice(0,Math.max(0,weeks.length-20)))delete layout.weeks[w];
+   try{localStorage.setItem(PREF,JSON.stringify(layout));}catch(e){announce('Reihenfolge konnte nur für diese Sitzung gemerkt werden.',true);}
+ }
+ function currentList(){
+   const list=Q.calculate(getState(),getWeek());
+   return {...list,items:F.sort(list.items,layout.mode,x=>x.key,order(list.week,'items')),extras:F.sort(list.extras,layout.mode,x=>x.id,order(list.week,'extras'))};
+ }
+ function foodIcon(name){const icon=el('span','shop-food-icon',F.classify(name).emoji);icon.setAttribute('aria-hidden','true');return icon;}
+ function groupHeading(parent,name,prior){
+   const g=F.classify(name).group;
+   if(g!==prior){const group=F.groups.find(x=>x.id===g);if(group)parent.append(el('h4','shop-group-title',group.emoji+' '+group.name));}
+   return g;
+ }
+ function rows(kind){return [...$('shoppingView').querySelectorAll('[data-order-kind]')].filter(n=>n.dataset.orderKind===kind);}
+ function moveWithin(kind,from,to,after=false){
+   if(layout.mode!=='manual'||busy)return;
+   const displayed=rows(kind),keys=displayed.map(n=>n.dataset.orderKey);
+   if(!keys.includes(from)||!keys.includes(to)||from===to)return;
+   const reordered=F.move(keys,from,to,after),list=currentList(),bucket=kind==='extras'?'extras':'items';
+   const all=bucket==='extras'?list.extras.map(x=>x.id):list.items.map(x=>x.key);
+   const set=new Set(keys);let i=0;
+   const week=layout.weeks[list.week]??={};week[bucket]=all.map(k=>set.has(k)?reordered[i++]:k);
+   rememberLayout();render();rows(kind).find(n=>n.dataset.orderKey===from)?.querySelector('.shop-grip')?.focus({preventScroll:true});
+ }
+ function shift(kind,key,delta){
+   const keys=rows(kind).map(n=>n.dataset.orderKey),i=keys.indexOf(key),to=keys[i+delta];if(i>=0&&to)moveWithin(kind,key,to,delta>0);
+ }
+ function clearDrag(){
+   if(!drag)return;
+   clearTimeout(drag.timer);cancelAnimationFrame(drag.raf);drag.row.classList.remove('shop-dragging');drag.target?.classList.remove('shop-drop-before','shop-drop-after');drag=null;
+ }
+ function pointTarget(d){
+   const target=document.elementFromPoint(d.x,d.y)?.closest('[data-order-kind]');
+   d.target?.classList.remove('shop-drop-before','shop-drop-after');
+   d.target=target?.dataset.orderKind===d.kind&&target!==d.row?target:null;
+   if(d.target){const b=d.target.getBoundingClientRect();d.after=d.y>b.top+b.height/2;d.target.classList.add(d.after?'shop-drop-after':'shop-drop-before');}
+ }
+ function dragFrame(){
+   if(!drag?.active)return;
+   const y=drag.y,edge=85;
+   if(y<edge)window.scrollBy(0,-Math.min(18,edge-y));
+   else if(y>window.innerHeight-110)window.scrollBy(0,Math.min(18,y-(window.innerHeight-110)));
+   pointTarget(drag);drag.raf=requestAnimationFrame(dragFrame);
+ }
+ function startDrag(){
+   if(!drag||drag.active)return;drag.active=true;drag.row.classList.add('shop-dragging');drag.raf=requestAnimationFrame(dragFrame);
+ }
+ function grip(row,kind,key,name){
+   row.dataset.orderKind=kind;row.dataset.orderKey=key;
+   const b=el('button','shop-grip','☰');b.type='button';b.disabled=busy;b.setAttribute('aria-label',name+' verschieben');b.title='Ziehen oder antippen für Auf/Ab';
+   b.addEventListener('contextmenu',e=>e.preventDefault());
+   b.addEventListener('pointerdown',e=>{
+     if(busy||e.button!==0||!e.isPrimary)return;
+     clearDrag();suppressGripClick=false;
+     drag={row,kind,key,id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,touch:e.pointerType!=='mouse',active:false,target:null};
+     try{b.setPointerCapture(e.pointerId);}catch(err){}
+     if(drag.touch)drag.timer=setTimeout(startDrag,320);
+   });
+   b.addEventListener('pointermove',e=>{
+     if(drag?.id!==e.pointerId)return;drag.x=e.clientX;drag.y=e.clientY;
+     if(!drag.active&&Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>7){
+       if(drag.touch){suppressGripClick=true;clearDrag();return;}startDrag();
+     }
+     if(drag?.active){e.preventDefault();pointTarget(drag);}
+   });
+   b.addEventListener('pointerup',e=>{
+     if(drag?.id!==e.pointerId)return;
+     const d=drag;if(d.active){suppressGripClick=true;pointTarget(d);}const target=d.target?.dataset.orderKey;clearDrag();if(d.active&&target)moveWithin(kind,key,target,d.after);
+   });
+   for(const event of ['pointercancel','lostpointercapture'])b.addEventListener(event,()=>{if(drag?.row===row)clearDrag();});
+   b.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();shift(kind,key,e.key==='ArrowUp'?-1:1);}});
+   b.addEventListener('click',e=>{if(suppressGripClick&&e.detail!==0){suppressGripClick=false;return;}suppressGripClick=false;moveChoice={kind,key};$('shopMoveName').textContent=name;const keys=rows(kind).map(n=>n.dataset.orderKey),i=keys.indexOf(key);$('shopMoveUp').disabled=i<=0;$('shopMoveDown').disabled=i<0||i>=keys.length-1;$('shopMoveDialog').showModal();});
+   return b;
+ }
+ for(const [button,delta] of [['shopMoveUp',-1],['shopMoveDown',1]])$(button).addEventListener('click',()=>{const choice=moveChoice;$('shopMoveDialog').close();if(choice)shift(choice.kind,choice.key,delta);});
+ $('shopSort').addEventListener('change',()=>{layout.mode=$('shopSort').value;rememberLayout();render();});
+
  const error=message=>{$('shopExtraError').textContent=message;$('shopExtraError').hidden=!message;};
  function render(){
+   if(drag?.active)suppressGripClick=true;clearDrag();
+   $('shopManualHint').hidden=layout.mode!=='manual';
    lastToday=C.key(new Date());
    const list=currentList(),active=list.items.filter(x=>!x.excluded),excluded=list.items.length-active.length,unknown=active.filter(x=>x.unknown).length;
    const week=C.isoWeek(list.week),focus=document.activeElement?.dataset.shopFocus;
@@ -29,13 +113,17 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    let pending=false;try{pending=!!getSync()?.bring.pending();}catch(e){pending=true;}
    $('bringPendingBanner').hidden=!pending;$('shopBring').disabled=busy||list.pastWeek&&!pending;
    $('shopExtraAdd').disabled=busy||list.pastWeek||list.extras.length>=100;
+   $('shopExtraAddBottom').disabled=$('shopExtraAdd').disabled;$('shopBringBottom').disabled=$('shopBring').disabled;$('shopSort').disabled=busy;
    for(const name of ['shopPrev','shopNext','shopToday'])$(name).disabled=busy;
    $('shopReset').hidden=list.pastWeek||!Object.keys(getState().shopping[list.week]?.excluded||{}).length;
    $('shopReset').disabled=busy;
    const items=$('shopItems');items.replaceChildren();
    if(!list.items.length)items.append(el('p','empty-state',list.cooks?'Noch keine berechenbaren Zutaten. Ergänze sie in den Gerichten.':'Keine weiteren Kochtage in dieser Woche.'));
    // Active rows first; hidden-by-stock rows remain visible and can be restored.
+   let priorGroup=null,stockHeader=false;
    for(const item of [...active,...list.items.filter(x=>x.excluded)]){
+     if(item.excluded&&!stockHeader){items.append(el('h4','shop-group-title','Vorräte'));stockHeader=true;}
+     if(!item.excluded&&layout.mode==='group')priorGroup=groupHeading(items,item.name,priorGroup);
      const label=el('div','shop-row'+(item.excluded?' stocked':'')),check=el('input','shop-check');
      check.type='checkbox';check.checked=!item.excluded;check.disabled=busy;check.dataset.shopFocus=item.key;
      check.setAttribute('aria-label','Einkaufen: '+item.name+' · '+Q.quantity(item.amount,item.unit,item.unknown));
@@ -56,17 +144,20 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      const edit=el('button','shop-edit','✎');edit.type='button';edit.disabled=busy;edit.dataset.shopFocus='edit:'+item.key;edit.setAttribute('aria-label','Einkaufsartikel bearbeiten: '+item.name);
      edit.addEventListener('click',()=>openIngredient(item.key));
      info.addEventListener('click',()=>{if(!busy)check.click();});
-     label.append(check,info,edit);items.append(label);
+     label.append(check,foodIcon(item.name),info,edit);if(layout.mode==='manual')label.append(grip(label,item.excluded?'stock':'active',item.key,item.name));items.append(label);
      check.addEventListener('change',()=>mutate(()=>Q.setExcluded(getState(),list.week,item.key,!check.checked,item.signature)));
    }
    if(excluded)items.append(el('p','hint',excluded+' '+(excluded===1?'Zutat als Vorrat markiert':'Zutaten als Vorrat markiert')+'.'));
    const extras=$('shopExtras');extras.replaceChildren();
    if(!list.extras.length)extras.append(el('p','empty-state',list.pastWeek?'Woche abgeschlossen.':'Noch keine Zusatzartikel.'));
+   priorGroup=null;
    for(const item of list.extras){
+     if(layout.mode==='group')priorGroup=groupHeading(extras,item.name,priorGroup);
      const btn=el('button','shop-extra-row');btn.type='button';btn.disabled=busy;btn.dataset.shopFocus='extra:'+item.id;btn.setAttribute('aria-label','Zusatzartikel bearbeiten: '+item.name);
      const info=el('span','shop-info');info.append(el('strong','shop-name',item.name));
      if(item.amount!==null||item.unit)info.append(el('span','shop-quantity',Q.quantity(item.amount,item.unit)));
-     btn.append(info,el('span','row-action','›'));btn.addEventListener('click',()=>openExtra(item.id));extras.append(btn);
+     btn.append(foodIcon(item.name),info,el('span','row-action','›'));btn.addEventListener('click',()=>openExtra(item.id));
+     if(layout.mode==='manual'){const shell=el('div','shop-extra-shell');shell.append(btn,grip(shell,'extras',item.id,item.name));extras.append(shell);}else extras.append(btn);
    }
    if($('shopBringDialog').open)renderBring();
    if($('shopCopyDialog').open)$('shopCopyText').value=Q.exportText(list);
@@ -114,9 +205,16 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    if(itemId&&!existing){announce('Der Zusatzartikel ist nicht mehr vorhanden.',true);return;}
    $('shopExtraTitle').textContent=existing?'Zusatzartikel bearbeiten':'Zusatzartikel hinzufügen';
    $('shopExtraName').value=existing?.name||'';$('shopExtraAmount').value=existing?.amount??'';$('shopExtraUnit').value=existing?.unit||'';
-   $('shopExtraDelete').hidden=!existing;error('');$('shopExtraDialog').showModal();$('shopExtraName').focus();
+   $('shopExtraDelete').hidden=!existing;error('');$('shopExtraDialog').showModal();renderFood();$('shopExtraName').focus();
  }
- $('shopExtraAdd').addEventListener('click',()=>openExtra(null));
+ function renderFood(){
+   const matches=F.search($('shopExtraName').value),container=$('shopFoodSuggestions');container.replaceChildren();container.hidden=!matches.length;
+   $('shopFoodCount').textContent=matches.length?matches.length+' Vorschläge · freie Eingabe möglich':'Kein passender Vorschlag – freie Eingabe möglich.';
+   for(const item of matches){const button=el('button','',item.emoji+' '+item.name);button.type='button';button.dataset.food=item.name;button.addEventListener('click',()=>{$('shopExtraName').value=item.name;container.hidden=true;$('shopFoodCount').textContent='Artikel ausgewählt. Menge optional.';$('shopExtraAmount').focus();});container.append(button);}
+   container.scrollTop=0;
+ }
+ $('shopExtraName').addEventListener('input',renderFood);
+ for(const id of ['shopExtraAdd','shopExtraAddBottom'])$(id).addEventListener('click',()=>openExtra(null));
  $('shopExtraForm').addEventListener('submit',async e=>{
    e.preventDefault();if(busy)return;error('');
    if(C.add(editWeek,6)<C.key(new Date())){error('Diese Einkaufswoche ist inzwischen vergangen.');return;}
@@ -183,7 +281,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
    });
  }
- $('shopBring').addEventListener('click',()=>{bringMessage('');renderBring();$('shopBringDialog').showModal();});
+ for(const id of ['shopBring','shopBringBottom'])$(id).addEventListener('click',()=>{bringMessage('');renderBring();$('shopBringDialog').showModal();});
  $('shopBringConnect').addEventListener('click',()=>runBring(async()=>{await getSync().connect();bringMessage(getSync().bringReady()?'Google verbunden.':'Bitte Google-Anmeldung prüfen.');}));
  $('shopBringTest').addEventListener('click',()=>prepareBring(true));
  $('shopBringPrepare').addEventListener('click',()=>prepareBring(false));

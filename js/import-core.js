@@ -51,9 +51,21 @@ async function fromRows(rows){
 const nameKey=s=>s.normalize('NFKC').toLocaleLowerCase('de-DE').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 function urlKey(s){
  if(!s)return '';
- try{const u=new URL(s);u.hash='';for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid'].includes(k))u.searchParams.delete(k);u.searchParams.sort();return u.href.replace(/\/$/,'');}catch(e){return '';}
+ try{const u=new URL(s);if(!C.safeUrl(s))return '';const host=u.hostname.toLowerCase().replace(/^www\./,'');const chef=host==='chefkoch.de'&&u.pathname.match(/^\/rezepte\/(\d+)(?:\/|$)/);if(chef)return host+'/rezepte/'+chef[1];for(const k of [...u.searchParams.keys()])if(/^utm_/i.test(k)||['fbclid','gclid','cmpscreen'].includes(k))u.searchParams.delete(k);u.searchParams.sort();return host+(u.port?':'+u.port:'')+u.pathname.replace(/\/+$/,'')+u.search;}catch(e){return '';}
 }
 function similar(a,b){return nameKey(a.name)===nameKey(b.name)||!!urlKey(a.sourceUrl)&&urlKey(a.sourceUrl)===urlKey(b.sourceUrl);}
+function enrichable(state,candidate){
+ const key=urlKey(candidate.sourceUrl);if(!key)return [];
+ return state.recipes.filter(r=>r.id.startsWith('idea-')&&!r.ingredients.length&&urlKey(r.sourceUrl)===key&&!Object.values(state.imports).some(x=>x.recipeId===r.id));
+}
+function completeReference(old,draft){
+ // Keep the existing personal name, known information and evaluations. Imported quantities
+ // use their confirmed basis. Existing personal notes are retained, not silently replaced.
+ const notes=[draft.notes,old.notes&&old.notes!==draft.notes?'Bisherige eigene Notizen:\n'+old.notes:''].filter(Boolean).join('\n\n');
+ return C.validateRecipe({...draft,name:old.name,category:old.category,source:old.source||draft.source,sourcePage:old.sourcePage||draft.sourcePage,sourceUrl:old.sourceUrl,
+   minutes:old.minutes!==null||old.activeMinutes!==null?old.minutes:draft.minutes,activeMinutes:old.minutes!==null||old.activeMinutes!==null?old.activeMinutes:draft.activeMinutes,
+   notes,tags:[...new Set([...old.tags,...draft.tags])],favorite:old.favorite,ratingA:old.ratingA,ratingB:old.ratingB});
+}
 function inspect(records,state){
  return records.map(entry=>{
    const p=entry.proposal,receipt=Object.hasOwn(state.imports,p.importId)?state.imports[p.importId]:null;
@@ -73,16 +85,26 @@ async function apply(state,entries,choice){
    let accepted;
    if(accept){
      if(current.idCollision)throw Error('Gerichts-ID bereits vorhanden: '+p.name);
-     if((current.duplicates.length||entry.duplicates?.length)&&!entry.allowDuplicate)throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+p.name);
+     if(!entry.enrichId&&(current.duplicates.length||entry.duplicates?.length)&&!entry.allowDuplicate)throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+p.name);
      if(!Number.isInteger(base)||base<1||base>24)throw Error('Bitte Basisportionen prüfen: '+p.name);
      accepted=C.validateRecipe({...p,...entry.edited,id:'import-'+p.importId,basePortions:base,favorite:false,ratingA:null,ratingB:null});
-     if(!entry.allowDuplicate&&(next.recipes.some(r=>similar(r,accepted))||entries.some(other=>other!==entry&&similar({...other.proposal,...other.edited},accepted))))throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+accepted.name);
-     next.recipes.push(accepted);
+     if(entry.enrichId){
+       const old=enrichable(next,accepted).find(r=>r.id===entry.enrichId);
+       if(!old||!accepted.ingredients.length)throw Error('Diesen Verweis kannst Du nicht mehr automatisch vervollständigen. Prüfe Quelle, Zutaten und aktuellen Stand.');
+       accepted=completeReference(old,accepted);
+       // The canonical import receipt requires import-<id>. Relink every planned use in
+       // the same validated transaction; do not retain a second placeholder recipe.
+       next.recipes=next.recipes.map(r=>r.id===old.id?accepted:r);
+       for(const entry of Object.values(next.plan))if(entry.recipeId===old.id)entry.recipeId=accepted.id;
+     }else{
+       if(!entry.allowDuplicate&&(next.recipes.some(r=>similar(r,accepted))||entries.some(other=>other!==entry&&similar({...other.proposal,...other.edited},accepted))))throw Error('Bitte mögliches Duplikat bewusst bestätigen: '+accepted.name);
+       next.recipes.push(accepted);
+     }
    }
    next.imports[p.importId]=C.validateReceipt(p.importId,{status:choice,digest:entry.digest,recipeId:accept?'import-'+p.importId:null,basePortions:accept?base:null,...(accept?{acceptedAt:new Date().toISOString(),contentDigest:await digest(accepted)}:{})});
    next=C.validate(next);steps.push(next);next=C.clone(next);
  }
  return steps;
 }
-return {TAB,FORMAT,HEADER,MAX_ROWS,MAX_BATCH,normalize,parse,fromRows,inspect,apply,urlKey,similar};
+return {TAB,FORMAT,HEADER,MAX_ROWS,MAX_BATCH,normalize,parse,fromRows,inspect,apply,urlKey,similar,enrichable};
 });

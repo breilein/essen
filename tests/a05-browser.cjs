@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),http
 const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../js/import-core.js');
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
 const testPhoto='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMAAwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIoAaD3/2Q==';
+let profileNames=null;
 let rows=[],inboxRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
 let bringFile=null,bringCount=0,bringDeleted=0,bringLastHtml='',bringFailShare=false;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
@@ -54,7 +55,7 @@ async function stub(context,actor){
    return route.fulfill({contentType:'application/javascript',body:`window.gapi={load:(n,c)=>c.callback()};google.picker={Response:{ACTION:'action',DOCUMENTS:'docs'},Action:{PICKED:'picked',CANCEL:'cancel'},Document:{ID:'id'},ViewId:{SPREADSHEETS:'sheet'},DocsView:class{setMimeTypes(){return this}setIncludeFolders(){return this}},PickerBuilder:class{addView(){return this}setAppId(){return this}setDeveloperKey(){return this}setOAuthToken(){return this}setOrigin(){return this}setTitle(){return this}setCallback(cb){this.cb=cb;return this}build(){return this}setVisible(){this.cb({action:'picked',docs:[{id:'${file}'}]})}}};`});
  });
  await context.route('https://sheets.googleapis.com/**',async route=>{
-   const req=route.request(),u=new URL(req.url()),cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+   const req=route.request(),u=new URL(req.url()),cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS'};
    const reply=(status,json)=>route.fulfill({status,headers:cors,contentType:'application/json',body:JSON.stringify(json)});
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
    assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);requests++;
@@ -70,6 +71,11 @@ async function stub(context,actor){
    if(req.method()==='POST'&&u.pathname.endsWith(':batchUpdate')){
      const [add,update]=req.postDataJSON().requests;assert.equal(add.addSheet.properties.title,I.TAB);
      assert.equal(inboxRows,null);inboxRows=[update.updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue)];assert.deepEqual(inboxRows[0],I.HEADER);return reply(200,{});
+   }
+   if(decodeURIComponent(u.pathname).includes('App_Profil!A3:C3')){
+     if(req.method()==='GET')return reply(200,{values:profileNames?[profileNames]:[]});
+     assert.equal(req.method(),'PUT');assert.equal(u.searchParams.get('valueInputOption'),'RAW');
+     profileNames=req.postDataJSON().values[0];assert.equal(profileNames[0],'WOCHENMENUE-NAMEN-1');return reply(200,{});
    }
    if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes('App_Profil!'))return reply(200,{values:[['WOCHENMENUE-PRIVATFOTO-1'],[testPhoto]]});
    if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes(I.TAB+'!')){assert.equal(u.searchParams.get('valueRenderOption'),'FORMULA');return reply(200,{values:inboxRows});}
@@ -262,7 +268,7 @@ async function edit(page,field,value){
    assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/In Sammlung/);
    assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.id==='idea-paprika-haehnchen').length,key),1);
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
-   await p.locator('#ideaComplete').check();
+   await p.locator('#ideaComplete').click();
    await p.locator('[data-idea=quick-schinken-erbsen-nudeln] [data-action=take]').click();
    await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
@@ -270,6 +276,12 @@ async function edit(page,field,value){
    // An empty local outbox does not prove that the remote pull has completed.
    await state(q,'recipe','Schinken-Erbsen-Nudeln');
    assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.id==='idea-quick-schinken-erbsen-nudeln'&&r.ingredients.some(x=>x.name==='Kochschinken'&&x.amount===200)&&r.basePortions===4),key));
+   await nav(p,'data');await p.locator('#profileSettings summary').click();await p.locator('#profileNameA').fill('Alex Test');await p.locator('#profileNameB').fill('Robin Test');
+   await clickConfirm(p,'#profileSaveNames');await waitText(p,'#profileNamesStatus','gemeinsam gespeichert');
+   assert.deepEqual(profileNames,['WOCHENMENUE-NAMEN-1','Alex Test','Robin Test']);
+   await nav(q,'data');await q.locator('#profileSettings summary').click();await q.locator('#profileReadNames').click();await waitText(q,'#profileNamesStatus','Private Namen geladen');
+   assert.equal(await q.locator('#profileNameA').inputValue(),'Alex Test');assert.match(await q.locator('#ratingLabelB').textContent(),/Robin Test/);
+   await b.setOffline(true);await q.reload();await nav(q,'data');assert.match(await q.locator('#syncStatus').textContent(),/Robin Test/);
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));

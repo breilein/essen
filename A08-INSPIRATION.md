@@ -1,6 +1,6 @@
 # A08 – Rezeptinspiration
 
-App v0.8.1 · Datenmodell 6 unverändert · A07 und A08 v0.8.0 vom Nutzer praktisch bestätigt.
+App v0.8.2 · Datenmodell 6 unverändert · A07 und A08 v0.8.0 vom Nutzer praktisch bestätigt.
 
 ## Erweiterung v0.8.1
 
@@ -61,3 +61,14 @@ Der öffentliche Katalog wird zusammen mit der PWA lokal gecacht. Keine automati
 - Offline Inspiration öffnen, suchen und ggf. einen Verweis lokal speichern; nach Wiederverbindung abgleichen.
 - Bestehenden Wochenplan, Einkaufsliste und Bring!-Übergabe weiterhin wie gewohnt nutzen.
 - Auswahl und Bedienung rückmelden. A09 erst nach Freigabe.
+
+
+## Komfort v0.8.2
+
+- **Einkauf:** oben und unten dieselben Aktionen Zusatzartikel/Bring!. Die eingebauten 121 Lebensmittel/Getränke sind alphabetisch sortiert und durchsuchbar (auch Schreibvarianten wie Camenbert); freie Eingaben bleiben möglich. Hygieneartikel bleiben bewusst außerhalb des Katalogs.
+- **Sortierung:** standardmäßig Warengruppen, alternativ alphabetisch oder manuell. Icons folgen dem tatsächlichen Einkaufsnamen einschließlich Ersetzungen. Unbekannte Namen erhalten ein neutrales Korbsymbol. Manuelle Reihenfolge am Griff mit Maus oder kurzem Halten auf Touch (ca. 320 ms); antippen öffnet Auf/Ab, Pfeiltasten funktionieren ebenfalls. Vorräte bleiben getrennt. Reihenfolge ist lokal pro Gerät/Woche (bis 20 Wochen), nicht synchronisiert; Bring! kann selbst anders sortieren.
+- **Persönliche Namen:** Mit verbundener privater Tabelle unter Daten & App → Persönliche Namen beide Vornamen eingeben, Speichern bestätigen. Auf dem zweiten Gerät Abgleich oder „Namen abrufen“. Namen lokal für Offline-Nutzung zwischengespeichert, nicht in der App, im GitHub-Repo, JSON-Export oder Bring!-Datei. Vorhandenes privates Profilblatt App_Profil, A1:A2 (Foto) unberührt; Namensmarker in A3:C3. Unbekannte Belegung nicht überschreiben. Bei zeitgleicher Profilbearbeitung gibt es keine atomare Sheets-Vergleich-und-Schreib-Operation; daher Namen nur auf einem Gerät einrichten/ändern.
+- **Zutatenstatus:** „Zutaten vorhanden“ heißt mindestens eine Zutat, nicht zwingend vollständige Mengen. „Zutaten fehlen“ bei einem leeren Rezept. Inspiration: Alle (80), Mit Zutaten (30), Webseiten (50). Webseiten können ohne Mengen gemerkt und geplant werden, zählen jedoch erst mit Zutaten zur Einkaufsberechnung. Vollrezepte lassen sich direkt übernehmen.
+- **Verweis vervollständigen:** später einen passenden Import (gleicher kanonischer Webseiten-Link) öffnen. Bei einem leeren vorgemerkten Inspirationsverweis im Vorschlag gezielt „Vorhandenen Verweis ergänzen“ auswählen, Rezept/Basisportionen prüfen, Vorschlag auswählen und bestätigen. Persönlicher Name, Kategorie, Favorit, Bewertungen, eigene Notizen, bekannte Zeiten und geplante Tage bleiben erhalten. Die interne ID wird für die kanonische Importquittung in einer validierten Transaktion ersetzt und alle geplanten Verknüpfungen werden aktualisiert. Nicht automatisch bei gefüllten Rezepten oder unpassenden Links.
+
+**Geräteabnahme:** Vor dem Versionswechsel JSON-Sicherung erstellen, Service-Worker-Update auf beiden Geräten annehmen. Auf 320 px und Android beide Buttons, Zusatzartikelsuche, Mengen, Icons, Warengruppen, Maus-/Touch-Reihenfolge (auch Neuladen), Vorräte und Bring!-Übergabe prüfen. Kontrollieren, dass Namen im bestehenden privaten Sheet gespeichert und auf dem zweiten Handy auch offline angezeigt werden. Alle Inspirationsfilter testen, Linkmerker mit geplanter Verwendung und Favorit per Import einmal ausdrücklich ergänzen, anschließend prüfen, dass kein Duplikat entsteht und beide Geräte den gleichen Stand haben.
