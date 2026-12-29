@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.5.0'","VERSION='0.5.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.5.2'","VERSION='0.5.3-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -53,6 +53,9 @@ async function importFile(page,name,content,accept=true){
     await waitText(page,'#offlineInfo','Offline-Cache bereit');
     assert.equal(await page.locator('.day').count(),7);assert.equal(await page.locator('#weekLabel').innerText(),'KW 53 · 2026');await fits(page);
 
+    assert.equal(await page.locator('.day.empty:not(.past)').count(),7);
+    assert.equal(await page.locator('.bottom-nav button').count(),2);
+    assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
     // Weekly planning: Sunday and Monday after year change.
     await page.locator('.day').last().click();
     assert.equal(await page.locator('#portions').inputValue(),'4');
@@ -65,6 +68,16 @@ async function importFile(page,name,content,accept=true){
     assert.match(await page.locator('.day').first().innerText(),/Aufwärmen/);
     await page.locator('#prev').click();
 
+    await page.locator('.day').nth(4).click();await page.locator('#mealType').selectOption('baguette');
+    assert.ok(!(await page.locator('#cookField').isVisible()));
+    await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    assert.match(await page.locator('.day').nth(4).innerText(),/Baguette/);
+    await page.clock.setFixedTime(new Date('2027-01-02T12:00:00+01:00'));
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.locator('.day.past').count(),5);
+    assert.match(await page.locator('.day').nth(4).innerText(),/Erledigt/);
+    assert.match(await page.locator('.day').first().innerText(),/Vergangen · offen/);
+    await fixed(page);await page.locator('.day').nth(4).click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     // Add a new recipe directly from the plan and update its paired leftovers.
     await page.locator('.day').first().click();await page.locator('#addFromPlan').click();
     await page.locator('#recipeName').fill('Kartoffelgratin Test');
@@ -179,7 +192,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.5.1-test'))&&!keys.some(k=>k.endsWith(':0.5.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.5.3-test'))&&!keys.some(k=>k.endsWith(':0.5.2'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();

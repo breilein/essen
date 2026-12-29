@@ -3,7 +3,7 @@
 const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS=40,CHUNK=20000,MAX_EVENTS=12000;
 const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
 const empty=()=>({version:C.version,recipes:[],plan:{},imports:{}});
-const blank=()=>({data:empty(),revisions:{},conflicts:[]});
+const blank=()=>({data:empty(),revisions:{},conflicts:[],importTimes:{}});
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=C.clone;
 const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -51,7 +51,7 @@ function checkValue(k,v){
  else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
  else if(t==='a'||t==='b'){if(!C.ratingValue(v))throw Error('Ungültige Bewertung.');}
  else{
-   if(!obj(v)||!['cook','warm','out','free'].includes(v.type)||!(v.recipeId===null||typeof v.recipeId==='string'&&v.recipeId.length<=150)||!(v.sourceDate===null||typeof v.sourceDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.sourceDate))||typeof v.text!=='string'||v.text.length>160||typeof v.note!=='string'||v.note.length>500||!(v.portions===null||Number.isInteger(v.portions)&&v.portions>=1&&v.portions<=24)||Object.keys(v).sort().join(',')!=='note,portions,recipeId,sourceDate,text,type')throw Error('Ungültiger Planungseintrag im Protokoll.');
+   if(!obj(v)||!['cook','warm','out','free','baguette'].includes(v.type)||!(v.recipeId===null||typeof v.recipeId==='string'&&v.recipeId.length<=150)||!(v.sourceDate===null||typeof v.sourceDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.sourceDate))||typeof v.text!=='string'||v.text.length>160||typeof v.note!=='string'||v.note.length>500||!(v.portions===null||Number.isInteger(v.portions)&&v.portions>=1&&v.portions<=24)||Object.keys(v).sort().join(',')!=='note,portions,recipeId,sourceDate,text,type')throw Error('Ungültiger Planungseintrag im Protokoll.');
  }
 }
 function validateEvent(e){
@@ -93,7 +93,9 @@ function apply(p,e){
  const receipts=e.changes.filter(ch=>ch.key.startsWith('i:'));
  if(!e.resolves&&receipts.length===1){
    const q=receipts[0],r=q.after,others=e.changes.filter(ch=>ch!==q);
-   if(q.before===null&&r&&eq(val(m,q.key),r)&&(
+   const prior=val(m,q.key);
+   const same=eq(prior,r)||!!(prior?.contentDigest&&r?.contentDigest&&eq({...prior,acceptedAt:null},{...r,acceptedAt:null}));
+   if(q.before===null&&r&&same&&(
      r.status==='dismissed'&&others.length===0||
      r.status==='accepted'&&others.length===4&&others.every(ch=>ch.key.slice(2)===r.recipeId&&['r','f','a','b'].includes(ch.key[0])&&ch.before===null)&&others.some(ch=>ch.key==='r:'+r.recipeId&&ch.after?.basePortions===r.basePortions)
    ))return p;
@@ -103,7 +105,13 @@ function apply(p,e){
  let data;
  try{data=fromSlots(m);}catch(err){return reject('Die Änderung passt nicht zum aktuellen Rezept- und Wochenplan: '+err.message);}
  const revisions={...p.revisions};for(const ch of e.changes)if(!eq(ch.before,ch.after)||!e.resolves)revisions[ch.key]=e.id;
- return {data,revisions,conflicts:e.resolves?p.conflicts.filter(x=>x.event.id!==e.resolves):p.conflicts};
+ const importTimes={...p.importTimes};
+ for(const ch of receipts){
+   const id=ch.key.slice(2);
+   if(ch.after?.status==='accepted'){if(!importTimes[id]||!eq(ch.before,ch.after))importTimes[id]=ch.after.acceptedAt||e.time;}
+   else delete importTimes[id];
+ }
+ return {data,revisions,importTimes,conflicts:e.resolves?p.conflicts.filter(x=>x.event.id!==e.resolves):p.conflicts};
 }
 function row(e){
  const s=JSON.stringify(validateEvent(e)),r=[e.id];
@@ -138,7 +146,9 @@ function validateMeta(m){
  for(const [k,v] of Object.entries(m.base.revisions))if(!keyValid(k)||!eventId(v))throw Error('Ungültige lokale Revision.');
  const conflicts=m.base.conflicts.map(x=>{if(!obj(x)||typeof x.reason!=='string')throw Error('Ungültiger Konflikt.');return {event:validateEvent(x.event),reason:x.reason};});
  const pending=m.pending.map(validateEvent);if(new Set(pending.map(e=>e.id)).size!==pending.length)throw Error('Doppelte lokale Vormerkung.');
- const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts},pending,count:m.count,digest:m.digest,lastSync:m.lastSync};
+ const importTimes=m.base.importTimes??{};
+ if(!obj(importTimes)||Object.entries(importTimes).some(([id,t])=>data.imports[id]?.status!=='accepted'||typeof t!=='string'||!Number.isFinite(Date.parse(t))))throw Error('Ungültige lokale Importzeit.');
+ const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts,importTimes:clone(importTimes)},pending,count:m.count,digest:m.digest,lastSync:m.lastSync};
  project(clean);return clean;
 }
 function mergeInitial(local,online,choice){
