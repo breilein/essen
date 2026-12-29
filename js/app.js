@@ -74,32 +74,39 @@ function showRecipeTab(ideas){
 }
 function renderIdeas(){
  if($('recipeIdeasPanel').hidden)return;
- const list=I.filter({query:$('ideaSearch').value,group:$('ideaGroup').value,source:$('ideaSource').value,onlyNew:$('ideaOnlyNew').checked},state.recipes);
+ const list=I.filter({query:$('ideaSearch').value,group:$('ideaGroup').value,source:$('ideaSource').value,onlyNew:$('ideaOnlyNew').checked,onlyComplete:$('ideaComplete').checked},state.recipes);
  $('ideaCount').textContent=list.length+' von '+I.catalog.length+' Rezeptideen';
  $('ideas').replaceChildren();
  if(!list.length){$('ideas').append(node('p','empty-state','Keine passenden Rezeptideen gefunden.'));return}
  for(const group of I.groups){
-   const entries=list.filter(idea=>idea.group===group);if(!entries.length)continue;
+   const entries=list.filter(idea=>idea.group===group).sort((a,b)=>Number(b.complete)-Number(a.complete));if(!entries.length)continue;
    const section=node('section','idea-group'),heading=node('h3','',group),cards=node('div','idea-grid');section.append(heading,cards);
    for(const idea of entries){
      const existing=I.findExisting(idea,state.recipes),card=node('article','idea-card'),title=node('h4','',idea.name);
-     card.dataset.idea=idea.id;card.append(title,node('p','idea-source',idea.source));
-     if(existing)card.append(node('p','idea-saved','✓ In Sammlung'));
-     const open=node('a','secondary idea-original','Originalrezept');open.href=idea.url;open.target='_blank';open.rel='noopener noreferrer';
-     const actions=node('div','idea-actions'),add=node('button','primary',existing?'Öffnen':'Als Verweis merken'),copy=node('button','secondary','Link kopieren');
-     add.type=copy.type='button';add.dataset.action='take';copy.dataset.action='copy';
+     card.dataset.idea=idea.id;card.append(title,node('p','idea-source',idea.complete?'Mit Zutaten · ca. '+idea.minutes+' Min. · 4 Portionen':idea.source+' · nur Verweis'));
+     if(existing)card.append(node('p','idea-saved','✓ In Sammlung'+(existing.ingredients.length?' · mit Zutaten':' · ohne Zutaten')));
+     const actions=node('div','idea-actions'),add=node('button',existing||idea.complete?'primary':'secondary',existing?'Öffnen':idea.complete?'Rezept übernehmen':'Nur merken (ohne Zutaten)');
+     add.type='button';add.dataset.action='take';
      add.addEventListener('click',()=>{const found=I.findExisting(idea,state.recipes);openRecipe(found?.id||null,false,found?null:idea)});
-     copy.addEventListener('click',()=>{$('ideaLinkText').value=idea.url;$('ideaLinkStatus').textContent='';$('ideaLinkDialog').showModal();});
-     actions.append(open,add,copy);card.append(actions);cards.append(card);
+     if(idea.complete){
+       add.classList.add('idea-full-action');actions.append(add);
+     }else{
+       const open=node('a','secondary idea-original','Originalrezept');open.href=idea.url;open.target='_blank';open.rel='noopener noreferrer';
+       const copy=node('button',existing?'secondary':'primary','Link für Import');copy.type='button';copy.dataset.action='copy';
+       copy.addEventListener('click',()=>{$('ideaLinkText').value=idea.url;$('ideaLinkStatus').textContent='';$('ideaLinkDialog').showModal();});
+       actions.append(open,copy,add);
+     }
+     card.append(actions);cards.append(card);
    }
    $('ideas').append(section);
  }
 }
 $('ownTab').addEventListener('click',()=>showRecipeTab(false));$('ideaTab').addEventListener('click',()=>showRecipeTab(true));
 $('ideaSearch').addEventListener('input',renderIdeas);
-for(const field of ['ideaGroup','ideaSource','ideaOnlyNew'])$(field).addEventListener('change',renderIdeas);
+for(const field of ['ideaGroup','ideaSource','ideaOnlyNew','ideaComplete'])$(field).addEventListener('change',renderIdeas);
 for(const [field,values] of [['ideaGroup',I.groups],['ideaSource',I.sources]])for(const value of values){const o=node('option','',value);o.value=value;$(field).append(o)}
 $('ideaTab').textContent='Inspiration ('+I.catalog.length+')';
+$('ideaCompleteLabel').textContent='Nur Rezepte mit Zutaten ('+I.catalog.filter(x=>x.complete).length+')';
 $('ideaImport').addEventListener('click',()=>$('openRecipeImport').click());
 $('ideaCopyLink').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText($('ideaLinkText').value);$('ideaLinkStatus').textContent='Link kopiert.';}
@@ -170,8 +177,9 @@ function updateRecipeLink(){
 }
 function openRecipe(id,fromPlan,idea=null){
  selectedRecipe=id;returnToPlan=fromPlan;selectedIdea=idea;const r=recipe(id),d=r||(idea?I.seed(idea):C.recipeDefaults());
- $('recipeTitle').textContent=r?'Gericht bearbeiten':idea?'Rezeptverweis merken':'Neues Gericht';$('recipeName').value=d.name||'';
+ $('recipeTitle').textContent=r?'Gericht bearbeiten':idea?(idea.complete?'Rezept übernehmen':'Rezeptverweis merken'):'Neues Gericht';$('recipeName').value=d.name||'';
  $('recipeIdeaHint').hidden=!idea;
+ if(idea)$('recipeIdeaHint').textContent=idea.complete?'Eigener GPT-Rezeptvorschlag für vier Portionen. Zeit ist geschätzt, nicht in der Küche getestet. Prüfe Zutaten und Mengen und passe sie bei Bedarf an.':'Nur ein Verweis ohne Zutaten oder Zeiten. Für automatische Einkaufsmengen nutze stattdessen den Import über den Link oder ergänze Zutaten.';
  $('recipeCategory').value=d.category||'Sonstiges';$('recipeTime').value=d.minutes??'';$('recipeActiveTime').value=d.activeMinutes??'';
  $('recipeBase').value=d.basePortions;$('recipeSource').value=d.source||'';$('recipePage').value=d.sourcePage;$('recipeUrl').value=d.sourceUrl;
  $('recipeNotes').value=d.notes;$('recipeTags').value=d.tags.join(', ');$('recipeFavorite').checked=d.favorite;$('recipeRatingA').value=d.ratingA??'';$('recipeRatingB').value=d.ratingB??'';updateRating();
