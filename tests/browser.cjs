@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.7.0'","VERSION='0.7.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.7.1'","VERSION='0.7.2-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -145,29 +145,32 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'shopping');assert.ok(await potatoes.isChecked());
     assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/Menge geändert/);
     assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/1,2 kg/);
-    // A07: day and recipe attribution visible, direct user-gesture Web Share, and safe copy fallback.
+    // A07 correction: rename the computed ingredient without touching the original recipe.
+    await page.getByRole('button',{name:'Einkaufsartikel bearbeiten: Kartoffeln'}).click();
+    assert.ok(await page.locator('#shopEditAuto').isChecked());
+    await page.locator('#shopEditName').fill('Kartoffeln Test-Ersatz');
+    await page.locator('#shopEditForm button[type=submit]').click();await page.locator('#shopEditDialog').waitFor({state:'hidden'});
+    assert.match(await page.locator('#shopItems').innerText(),/Kartoffeln Test-Ersatz/);
+    const editedData=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+    assert.ok(editedData.recipes.some(r=>r.ingredients.some(x=>x.name==='Kartoffeln')));
+    await page.getByRole('button',{name:'Einkaufsartikel bearbeiten: Kartoffeln Test-Ersatz'}).click();
+    await page.locator('#shopEditAuto').uncheck();await page.locator('#shopEditAmount').fill('2');
+    await page.locator('#shopEditUnit').fill('kg');await page.locator('#shopEditForm button[type=submit]').click();
+    await page.locator('#shopEditDialog').waitFor({state:'hidden'});
+    assert.match(await page.locator('.shop-row').filter({hasText:'Kartoffeln Test-Ersatz'}).innerText(),/2 kg/);
+    await page.getByRole('button',{name:'Einkaufsartikel bearbeiten: Kartoffeln Test-Ersatz'}).click();
+    await page.locator('#shopEditReset').click();await page.locator('#shopEditDialog').waitFor({state:'hidden'});
+    assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/1,2 kg/);
+    // A07: day/source attribution, no unsupported native sharing, offline preview.
     const source=page.locator('.shop-row').filter({has:potatoes}).locator('.shop-source');
     assert.match(await source.innerText(),/Mo/);assert.match(await source.innerText(),/Kartoffelgratin Test/);
-    await page.evaluate(()=>{
-      Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.__shared=data;}});
-      Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
-      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}});
-    });
     await page.locator('#shopBring').click();await page.locator('#shopBringDialog').waitFor({state:'visible'});
     assert.ok(await page.locator('#shopBringDialog').evaluate(n=>n.scrollWidth<=n.clientWidth));
+    assert.equal(await page.locator('#shopBringShare').count(),0);
+    assert.ok(await page.locator('#shopBringTest').isDisabled());
+    assert.ok(await page.locator('#shopBringConnect').isVisible());
     const prepared=await page.locator('#shopBringText').inputValue();
     assert.match(prepared,/1,2 kg Kartoffeln/);assert.match(prepared,/3 Stück Baguette Test/);
-    await page.locator('#shopBringShare').click();await waitText(page,'#shopBringMessage','Teilen abgeschlossen');
-    assert.deepEqual(await page.evaluate(()=>window.__shared),{text:prepared});
-    await page.locator('#shopBringCopy').click();await waitText(page,'#shopBringMessage','Liste kopiert');
-    assert.equal(await page.evaluate(()=>window.__copied),prepared);
-    await page.locator('#shopBringItems summary').click();await page.getByRole('button',{name:'Kopieren: 1,2 kg Kartoffeln'}).click();
-    assert.equal(await page.evaluate(()=>window.__copied),'1,2 kg Kartoffeln');
-    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied');}}}));
-    await page.locator('#shopBringCopy').click();await waitText(page,'#shopBringMessage','manuellen Kopieren');
-    assert.equal(await page.locator('#shopBringText').inputValue(),prepared);
-    await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async()=>{throw new DOMException('cancel','AbortError');}}));
-    await page.locator('#shopBringShare').click();await waitText(page,'#shopBringMessage','abgebrochen');
     // Keep the dialog open across midnight. No Monday ingredients remain; undated extras remain through Sunday.
     const beforeDayChange=await page.evaluate(key=>localStorage.getItem(key),storageKey);
     await page.clock.setFixedTime(new Date('2026-12-29T00:01:00+01:00'));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -210,7 +213,7 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,5);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,6);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
     assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
@@ -264,7 +267,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.7.1-test'))&&!keys.some(k=>k.endsWith(':0.7.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.7.2-test'))&&!keys.some(k=>k.endsWith(':0.7.1'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();

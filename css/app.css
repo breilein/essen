@@ -109,9 +109,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .shop-source-name{font-weight:550;min-width:0;overflow-wrap:anywhere;color:var(--ink)}
 .bring-actions{display:grid;gap:8px;margin:12px 0}
 .bring-actions button{width:100%;min-height:44px}
-.bring-list{display:grid;gap:6px;margin-top:8px}
-.bring-item{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;font-size:.85rem;padding:9px 10px;overflow-wrap:anywhere}
-.bring-copy-label{font-size:.75rem;flex-shrink:0;color:var(--green)}
 #shopBringMessage{min-height:1.2em;overflow-wrap:anywhere;color:var(--green-dark)}
 #shopBringDialog details{margin-top:12px}
 #shopBringDialog summary{cursor:pointer;font-weight:680;min-height:38px;color:var(--green-dark)}
+
+.shop-edit{flex:0 0 42px;min-width:42px;min-height:44px;background:var(--soft,#edf3ed);color:var(--green);border:1px solid var(--line);border-radius:11px;font-size:1.35rem;padding:4px;cursor:pointer}
+.shop-row .shop-info{cursor:pointer}.shop-row{gap:9px}.shop-edit:disabled{opacity:.5}
+#shopEditDialog .check-line{display:flex;align-items:center;gap:8px;margin:12px 0;font-weight:600}#shopEditAuto{width:20px;height:20px;flex-shrink:0;accent-color:var(--green)}
+
+.bring-link{display:block;text-align:center;border-radius:12px;padding:12px;text-decoration:none;font-weight:700;min-height:44px;background:var(--green);color:white}.bring-link[hidden]{display:none!important}
+#shopBringRecovery button{display:block;margin-top:8px}#shopBringPending{overflow-wrap:anywhere}

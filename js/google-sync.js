@@ -1,13 +1,13 @@
 (function(root){
 'use strict';
-const S=root.MealSyncCore,I=root.MealImportCore;
+const S=root.MealSyncCore,I=root.MealImportCore,B=root.MealBringCore;
 const SCOPE='https://www.googleapis.com/auth/drive.file',BASE='https://sheets.googleapis.com/v4/spreadsheets';
 const validPhoto=src=>typeof src==='string'&&src.length<=30000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(src);
 const RANGE=encodeURIComponent(S.TAB+'!A1:AO');
 function create(onChange){
- let token='',expires=0,timer,authBusy=false,gisLoading,pickerLoading;
+ let token='',verifiedAccount='',expires=0,timer,authBusy=false,gisLoading,pickerLoading;
  const connected=()=>!!token&&Date.now()<expires-15000;
- function clear(){token='';expires=0;clearTimeout(timer);onChange();}
+ function clear(){token='';verifiedAccount='';expires=0;clearTimeout(timer);onChange();}
  function loadScript(src){
    return new Promise((resolve,reject)=>{
      const script=document.createElement('script');const timeout=setTimeout(()=>{script.remove();reject(Error('Google-Dienst reagiert nicht. Bitte später erneut versuchen.'));},15000);
@@ -53,7 +53,7 @@ function create(onChange){
              fail('Das bisherige Google-Konto konnte nicht bestätigt werden. Bitte unter Daten & App „Konto auswählen“ nutzen.');return;
            }
            if(until<=Date.now()+15000){fail();return;}
-           token=r.access_token;expires=until;clearTimeout(timer);timer=setTimeout(clear,Math.max(0,expires-Date.now()-15000));done=true;clearTimeout(deadline);onChange();resolve(email);
+           token=r.access_token;verifiedAccount=email;expires=until;clearTimeout(timer);timer=setTimeout(clear,Math.max(0,expires-Date.now()-15000));done=true;clearTimeout(deadline);onChange();resolve(email);
          },error_callback:()=>fail()});}catch(e){fail();return;}
        try{auth.requestAccessToken(expected?{prompt:'',login_hint:expected}:{prompt:'select_account'});}catch(e){fail();}
      });
@@ -101,6 +101,51 @@ function create(onChange){
    if(marker?.[0]!=='WOCHENMENUE-PRIVATFOTO-1'||!validPhoto(data?.[0]))return null;
    return data[0];
  }
+ // The separate import document is the only file this path can create, share or delete.
+ const DRIVE='https://www.googleapis.com/drive/v3/files';
+ async function drive(url,method='GET',body,contentType='application/json',allow404=false){
+   if(!connected()){clear();throw Error('Bitte erneut mit Google verbinden.');}
+   let response;try{
+     response=await fetch(url,{method,headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':contentType})},...(body===undefined?{}:{body}),cache:'no-store',signal:AbortSignal.timeout(20000)});
+   }catch(e){throw Error('Google Drive antwortet nicht. Bitte die Übergabedatei bereinigen.');}
+   if(response.status===401){clear();throw Error('Google-Anmeldung abgelaufen. Bitte erneut verbinden.');}
+   if(response.status===404&&allow404)return null;
+   if(!response.ok)throw Error('Google Drive meldet HTTP '+response.status+'. Bitte prüfen und erneut versuchen.');
+   return response.status===204?{}:response.json();
+ }
+ function checkRecord(r){
+   if(!B.validId(r.id)||!B.validMarker(r.marker)||!verifiedAccount||r.account.toLowerCase()!==verifiedAccount.toLowerCase())throw Error('Ungültiger Übergabedateibezug oder falsches Google-Konto.');
+ }
+ async function bringReserve(){
+   const data=await drive(DRIVE+'/generateIds?count=1&space=drive&type=files');
+   if(!B.validId(data.ids?.[0]))throw Error('Google hat keine Übergabedatei-ID geliefert.');return data.ids[0];
+ }
+ async function bringUpload(r,html){
+   checkRecord(r);
+   const boundary='wm-'+r.marker,metadata={id:r.id,name:B.filename(r),mimeType:'text/html',appProperties:{wochenmenueBring:r.marker}};
+   const body='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n'+html+'\r\n--'+boundary+'--\r\n';
+   const created=await drive('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,appProperties','POST',body,'multipart/related; boundary='+boundary);
+   if(created.id!==r.id||created.appProperties?.wochenmenueBring!==r.marker)throw Error('Google hat die separate Datei nicht bestätigt.');
+ }
+ async function bringMetadata(r){
+   checkRecord(r);const data=await drive(DRIVE+'/'+encodeURIComponent(r.id)+'?fields=id,name,mimeType,ownedByMe,appProperties,trashed,webContentLink','GET',undefined,undefined,true);
+   if(data===null)return null;
+   if(data.id!==r.id||data.name!==B.filename(r)||data.mimeType!=='text/html'||data.ownedByMe!==true||data.appProperties?.wochenmenueBring!==r.marker)throw Error('Sicherheitsprüfung der Übergabedatei fehlgeschlagen. Keine andere Datei wird verändert.');
+   return data;
+ }
+ async function bringShare(r){
+   const data=await bringMetadata(r);if(!data||data.trashed)throw Error('Die geprüfte Übergabedatei fehlt.');
+   // Never share the common Sheet or an arbitrary file. Only the newly marked HTML file.
+   checkRecord(r);const permission=await drive(DRIVE+'/'+encodeURIComponent(r.id)+'/permissions?fields=id,type,role,allowFileDiscovery','POST',JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false}));
+   if(permission.type!=='anyone'||permission.role!=='reader'||permission.allowFileDiscovery!==false)throw Error('Die eingeschränkte Linkfreigabe wurde nicht bestätigt.');
+   const shared=await bringMetadata(r);if(!shared?.webContentLink)throw Error('Google hat keinen Downloadlink geliefert.');
+   return shared.webContentLink;
+ }
+ async function bringRemove(r){
+   const data=await bringMetadata(r);if(!data)return 'not-found';
+   // DELETE permanently, not moving it to trash. It is an app-created disposable file, never the Sheet.
+   checkRecord(r);await drive(DRIVE+'/'+encodeURIComponent(r.id),'DELETE');return 'deleted';
+ }
  async function loadPicker(){
    if(root.google?.picker)return;
    if(!pickerLoading)pickerLoading=(async()=>{
@@ -120,7 +165,7 @@ function create(onChange){
      }).build().setVisible(true);
    });
  }
- return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo};
+ return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo,currentAccount:()=>verifiedAccount,bringReserve,bringUpload,bringShare,bringRemove};
 }
 root.MealGoogleSync={create,validPhoto};
 })(window);

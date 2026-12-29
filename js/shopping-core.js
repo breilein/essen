@@ -18,7 +18,7 @@ function unitInfo(raw){
 const format=new Intl.NumberFormat('de-DE',{maximumFractionDigits:6,useGrouping:false});
 const num=n=>n===null?'':n<0.000001?'< 0,000001':format.format(n);
 const rounded=n=>Number(n.toPrecision(15));
-const emptyWeek=()=>({excluded:{},extras:{}});
+const emptyWeek=()=>({excluded:{},extras:{},overrides:{}});
 function quantity(amount,unit,unknown=0){
  if(amount===null)return 'Menge offen'+(unit?' · '+unit:'');
  return [num(amount),unit].filter(Boolean).join(' ')+(unknown?' + Menge offen':'');
@@ -45,10 +45,16 @@ function calculate(state,week,today=C.key(new Date())){
    }
  }
  const items=[...groups.values()].map(row=>{
-   const total=row.total===null?null:rounded(row.total),signature=JSON.stringify([total,row.unknown]);
+   const total=row.total===null?null:rounded(row.total),basis=JSON.stringify([total,row.unknown]);
    const large=row.unit==='g'&&total>=1000?'kg':row.unit==='ml'&&total>=1000?'l':null;
    const amount=large?rounded(total/1000):total,unit=large||row.unit;
-   return {...row,total,amount,unit,signature,excluded:saved.excluded[row.key]===signature,
+   const override=saved.overrides?.[row.key]||null,quantityStale=!!override&&override.basis!==null&&override.basis!==basis;
+   const manual=!!override&&override.basis!==null&&!quantityStale;
+   const signature=override?JSON.stringify([total,row.unknown,override]):basis;
+   return {...row,total,originalName:row.name,originalAmount:amount,originalUnit:unit,originalUnknown:row.unknown,
+     name:override?.name||row.name,amount:manual?override.amount:amount,unit:manual?override.unit:unit,
+     unknown:manual?(override.amount===null?1:0):row.unknown,basis,override,quantityStale,signature,
+     excluded:saved.excluded[row.key]===signature&&!quantityStale,
      changed:Object.hasOwn(saved.excluded,row.key)&&saved.excluded[row.key]!==signature};
  }).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.unit.localeCompare(b.unit,'de')||a.key.localeCompare(b.key));
  const extras=Object.entries(pastWeek?{}:saved.extras).map(([id,v])=>({id,...v})).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id));
@@ -56,10 +62,19 @@ function calculate(state,week,today=C.key(new Date())){
 }
 function setExcluded(state,week,key,exclude,expected,today=C.key(new Date())){
  const item=calculate(state,week,today).items.find(x=>x.key===key);
- if(!item||item.signature!==expected)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
+ if(!item||item.signature!==expected||item.quantityStale)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
  const next=C.clone(state),w=next.shopping[week]??=emptyWeek();
  if(exclude)w.excluded[key]=item.signature;else delete w.excluded[key];
  return C.validate(next);
+}
+function setOverride(state,week,key,expected,value,today=C.key(new Date())){
+ const item=calculate(state,week,today).items.find(x=>x.key===key);
+ if(!item||item.signature!==expected)throw Error('Die Zutat wurde inzwischen geändert. Bitte erneut öffnen.');
+ const next=C.clone(state),w=next.shopping[week]??=emptyWeek();
+ if(value===null)delete w.overrides[key];
+ else w.overrides[key]=C.validateOverride({...value,basis:value.basis===null?null:item.basis});
+ // The pantry checkbox refers to the previous article/amount, not its replacement.
+ delete w.excluded[key];return C.validate(next);
 }
 function clearExcluded(state,week){
  if(!C.validShoppingWeek(week))throw Error('Ungültige Einkaufswoche.');
@@ -94,5 +109,5 @@ function exportText(list){
    const prefix=chars.slice(0,max-1).join(''),last=prefix.lastIndexOf(' ');
    return (last>=Math.floor(max*0.6)?prefix.slice(0,last):prefix).trimEnd()+'…';
  }
- return {calculate,setExcluded,clearExcluded,saveExtra,quantity,exportText,unitInfo,bringRows,bringText,shortRecipeName};
+ return {calculate,setExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,bringRows,bringText,shortRecipeName};
 });

@@ -4,6 +4,7 @@ const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../j
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
 const testPhoto='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMAAwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIoAaD3/2Q==';
 let rows=[],inboxRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
+let bringFile=null,bringCount=0,bringDeleted=0,bringLastHtml='',bringFailShare=false;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{
   try{const p=new URL(req.url,'http://localhost').pathname;if(!p.startsWith('/essen/'))throw Error();const name=decodeURIComponent(p.slice(7))||'index.html',f=path.resolve(root,name);if(!f.startsWith(root+path.sep))throw Error();
@@ -18,6 +19,35 @@ async function stub(context,actor){
    assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);
    assert.equal(new URL(req.url()).searchParams.get('fields'),'user(emailAddress)');
    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({user:{emailAddress:wrongAccount&&actor==='B'?'other@example.invalid':actor.toLowerCase()+'@example.invalid'}})});
+ });
+ // The official Drive requests are simulated; no real file or Google account is touched.
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,DELETE,OPTIONS'};
+ const reply=(route,status,json)=>route.fulfill({status,headers:cors,...(status===204?{}:{contentType:'application/json',body:JSON.stringify(json)})});
+ await context.route('https://www.googleapis.com/upload/drive/v3/files**',async route=>{
+   const req=route.request();if(req.method()==='OPTIONS')return reply(route,204);
+   assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);assert.equal(req.method(),'POST');
+   const body=req.postData(),meta=JSON.parse(body.split('\r\n\r\n')[1].split('\r\n--')[0]);
+   assert.equal(meta.mimeType,'text/html');assert.notEqual(meta.id,file);assert.ok(meta.appProperties.wochenmenueBring);
+   assert.equal(bringFile,null);bringCount++;bringFile={...meta,ownedByMe:true,trashed:false,actor,shared:false};
+   bringLastHtml=body.slice(body.indexOf('<!doctype html>'),body.indexOf('</html>')+7);
+   assert.doesNotMatch(bringLastHtml,/fake-token-|Eigenes Gericht|Spaghetti Bolognese|e@example|Wochenmenue_Protokoll/);
+   return reply(route,200,{id:meta.id,appProperties:meta.appProperties});
+ });
+ await context.route('https://www.googleapis.com/drive/v3/files**',async route=>{
+   const req=route.request(),u=new URL(req.url());if(req.method()==='OPTIONS')return reply(route,204);
+   assert.equal(req.headers().authorization,'Bearer fake-token-'+actor);
+   if(u.pathname.endsWith('/generateIds'))return reply(route,200,{ids:['bring-test-file-'+(bringCount+1)]});
+   assert.ok(bringFile&&u.pathname.includes(bringFile.id)&&bringFile.actor===actor);
+   if(req.method()==='GET')return reply(route,200,{...bringFile,webContentLink:'https://drive.google.com/uc?export=download&id='+bringFile.id});
+   if(req.method()==='DELETE'){assert.notEqual(bringFile.id,file);bringFile=null;bringDeleted++;return reply(route,204);}
+   assert.ok(u.pathname.endsWith('/permissions'));assert.deepEqual(req.postDataJSON(),{type:'anyone',role:'reader',allowFileDiscovery:false});bringFile.shared=true;
+   if(bringFailShare){bringFailShare=false;return route.abort('failed');}
+   return reply(route,200,{id:'anyone',type:'anyone',role:'reader',allowFileDiscovery:false});
+ });
+ await context.route('https://api.getbring.com/rest/bringrecipes/deeplink**',async route=>{
+   const u=new URL(route.request().url()),url=new URL(u.searchParams.get('url'));
+   assert.equal(url.searchParams.get('id'),bringFile.id);assert.ok(bringFile.shared);assert.equal(u.searchParams.get('baseQuantity'),'1');
+   return route.fulfill({status:200,contentType:'text/html',body:'<p>Simulierter Bring!-Import</p>'});
  });
  await context.route('https://apis.google.com/js/api.js',route=>{
    denyB=false;
@@ -191,6 +221,35 @@ async function edit(page,field,value){
    await state(p,'conflict',1);await state(q,'conflict',1);await nav(q,'data');await waitText(q,'#syncConflictList','Zusatzartikel');await waitText(q,'#syncConflictList','Testbrot');
    await clickConfirm(q,'#syncConflictList button.primary');await state(q,'conflict',0);await state(q,'joined');await sync(p);await state(p,'conflict',0);
    await nav(p,'shopping');await nav(q,'shopping');assert.equal(await p.locator('#shopExtras').innerText(),await q.locator('#shopExtras').innerText());
+   // Two devices see the same ingredient adjustment; original recipe remains unchanged.
+   await a.setOffline(true);
+   const original=await p.locator('.shop-name').first().innerText();
+   await p.getByRole('button',{name:'Einkaufsartikel bearbeiten: '+original}).click();
+   await p.locator('#shopEditName').fill('Ersatzartikel Test');
+   await p.locator('#shopEditForm button[type=submit]').click();await p.locator('#shopEditDialog').waitFor({state:'hidden'});
+   await state(p,'pending',1);
+   await a.setOffline(false);await sync(p);await sync(q);await nav(q,'shopping');
+   await waitText(q,'#shopItems','Ersatzartikel Test');
+   assert.ok(await q.locator('.shop-check').isChecked());assert.match(await q.locator('#shopItems').innerText(),/450 g/);
+   assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.ingredients.some(i=>i.name!== 'Ersatzartikel Test')),key));
+   // Drive-based Bring! import: explicit dummy test before the real list, targeted deletion.
+   await nav(p,'shopping');await p.locator('#shopBring').click();
+   await clickConfirm(p,'#shopBringTest');await p.locator('#shopBringOpen').waitFor({state:'visible'});
+   assert.ok(bringFile.shared);assert.match(bringLastHtml,/2 Äpfel/);assert.doesNotMatch(bringLastHtml,/Ersatzartikel Test/);
+   const target=await p.locator('#shopBringOpen').getAttribute('href');assert.ok(target.startsWith('https://api.getbring.com/'));
+   const popupPromise=p.waitForEvent('popup');await p.locator('#shopBringOpen').click();const popup=await popupPromise;await popup.waitForLoadState();await popup.close();
+   await clickConfirm(p,'#shopBringTestDone');await p.locator('#shopBringPrepare').waitFor({state:'visible'});
+   assert.equal(bringFile,null);assert.equal(bringDeleted,1);
+   // Cancellation before transfer must not create another file.
+   p.once('dialog',d=>d.dismiss());await p.locator('#shopBringPrepare').click();assert.equal(bringCount,1);
+   await clickConfirm(p,'#shopBringPrepare');await p.locator('#shopBringOpen').waitFor({state:'visible'});
+   assert.ok(bringFile.shared);assert.match(bringLastHtml,/450 g Ersatzartikel Test/);assert.match(bringLastHtml,/Testbrot/);
+   assert.doesNotMatch(bringLastHtml,/2026-|private|wochenmenue-a05-config/);
+   await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});assert.equal(bringFile,null);
+   // Sharing acknowledgement lost: the new file is removed rather than silently left public.
+   bringFailShare=true;await clickConfirm(p,'#shopBringPrepare');await waitText(p,'#shopBringMessage','Google Drive antwortet nicht');
+   assert.equal(bringFile,null);assert.equal(bringDeleted,3);
+   await p.locator('[data-close=shopBringDialog]').click();
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));

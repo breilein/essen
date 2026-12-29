@@ -26,6 +26,7 @@ function create({store,save,canApply,showData,announce}){
 
  const emailValid=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
  const api=root.MealGoogleSync.create(()=>render());
+ const bring=root.MealBringCore.create({storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},api,protectedId:()=>store.sync?.fileId,uuid:()=>crypto.randomUUID(),lock:fn=>navigator.locks?navigator.locks.request('wochenmenue-bring-file',fn):fn()});
  function config(){
    try{
      const v=JSON.parse(localStorage.getItem(PREF)||'{}');
@@ -48,7 +49,7 @@ function create({store,save,canApply,showData,announce}){
    const id=k.slice(2);
    if(k[0]==='p')return 'Plan '+id;
    if(k[0]==='i')return 'Rezeptimport '+id;
-   if(k[0]==='x'){const [name,unit]=JSON.parse(k.slice(13));return 'Vorrat '+k.slice(2,12)+' · '+name+(unit?' ('+unit.replace(/^custom:/,'')+')':'');}
+   if(k[0]==='x'||k[0]==='o'){const [name,unit]=JSON.parse(k.slice(13));return (k[0]==='o'?'Zutatenanpassung ':'Vorrat ')+k.slice(2,12)+' · '+name+(unit?' ('+unit.replace(/^custom:/,'')+')':'');}
    if(k[0]==='s')return 'Zusatzartikel · Woche ab '+k.slice(2,12);
    const name=local.recipes.find(r=>r.id===id)?.name||online.recipes.find(r=>r.id===id)?.name||id;
    return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung Person 1',b:' – Bewertung Person 2'}[k[0]]||'');
@@ -56,6 +57,7 @@ function create({store,save,canApply,showData,announce}){
  function describe(k,v,source){
    if(v===null)return k[0]==='x'?'Keine Vorratsmarkierung':k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
    if(k[0]==='x'){const [amount,unknown]=JSON.parse(v),unit=JSON.parse(k.slice(13))[1].replace(/^custom:/,'');return 'Vorrat vorhanden · '+root.MealShoppingCore.quantity(amount,unit,unknown);}
+   if(k[0]==='o')return v.name+' · '+(v.basis===null?'automatische Menge':root.MealShoppingCore.quantity(v.amount,v.unit));
    if(k[0]==='s')return v.name+' · '+root.MealShoppingCore.quantity(v.amount,v.unit);
    if(k[0]==='i')return v.status==='accepted'?'Übernommen ('+v.basePortions+' Portionen)':'Verworfen';
    if(k[0]==='f')return v?'❤️ Favorit':'Kein Favorit';
@@ -301,7 +303,7 @@ function create({store,save,canApply,showData,announce}){
    inboxCache=null;render();return result;
  }
  preloadLogin();
- return {render,schedule,eventMeta,inbox,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
+ return {render,schedule,eventMeta,inbox,bring,bringReady:()=>api.connected()&&!!api.currentAccount()&&navigator.onLine,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
 }
 root.MealSyncUI={create};
 })(window);

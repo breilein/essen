@@ -1,10 +1,10 @@
 // One complete, versioned app shell per GitHub Pages project scope.
 // Increment VERSION whenever the precached files change.
-const VERSION='0.7.0';
+const VERSION='0.7.1';
 const SCOPE=self.registration.scope;
 const PREFIX='wochenmenue-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;
-const ASSETS=['./','./index.html','./css/app.css','./js/core.js','./js/shopping-core.js','./js/shopping-ui.js','./js/sync-core.js','./js/sync-engine.js','./js/import-core.js','./js/import-ui.js','./js/google-sync.js','./js/sync-ui.js','./js/storage.js','./js/app.js','./js/pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const ASSETS=['./','./index.html','./css/app.css','./js/core.js','./js/shopping-core.js','./js/bring-core.js','./js/shopping-ui.js','./js/sync-core.js','./js/sync-engine.js','./js/import-core.js','./js/import-ui.js','./js/google-sync.js','./js/sync-ui.js','./js/storage.js','./js/app.js','./js/pwa.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const APP_URL=new URL('./index.html',SCOPE).href;
 const ASSET_URLS=new Set(ASSETS.map(path=>new URL(path,SCOPE).href));
 self.addEventListener('install',event=>{

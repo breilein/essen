@@ -2,7 +2,7 @@
 
 App v0.6.0 · Datenmodell 5 · A05b v0.5.2 zusammengeführt, veröffentlicht und vom Nutzer freigegeben.
 
-**Aktualisierung v0.7.0:** A06 ist grundsätzlich praktisch abgenommen. Die Einkaufsliste berücksichtigt nun nur Kochtage ab dem heutigen lokalen Kalendertag; vergangene Wochen sind leer, ohne die Planung oder gespeicherten Markierungen zu löschen. Undatierte Zusatzartikel bleiben bis zum Ende ihrer Woche sichtbar. Quellen enthalten Tag und kurzen Rezeptnamen. Bring!-Übergabe siehe [A07](A07-BRING.md). Die nachfolgende Beschreibung dokumentiert den ursprünglichen Stand v0.6.0.
+**Aktualisierung v0.7.0:** A06 ist grundsätzlich praktisch abgenommen. Die Einkaufsliste berücksichtigt nun nur Kochtage ab dem heutigen lokalen Kalendertag; vergangene Wochen sind leer, ohne die Planung oder gespeicherten Markierungen zu löschen. Undatierte Zusatzartikel bleiben bis zum Ende ihrer Woche sichtbar. Quellen enthalten Tag und kurzen Rezeptnamen. Bring!-Übergabe siehe [A07](A07-BRING.md). Ab v0.7.1 kann jede berechnete Einkaufszutat direkt wochenbezogen umbenannt oder in Menge/Einheit geändert werden (Schema 6); die Originalrezepte bleiben unverändert. Zwei Geräte vor Änderungen aktualisieren. Die nachfolgende Beschreibung dokumentiert den ursprünglichen Stand v0.6.0.
 
 ## Bedienung
 
