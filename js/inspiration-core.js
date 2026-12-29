@@ -108,9 +108,9 @@ function findExisting(idea,recipes){
   return recipes.find(r=>r.id===recipeId(idea))||recipes.find(r=>key&&canonicalUrl(r.sourceUrl)===key);
 }
 function searchable(value){return value.toLocaleLowerCase('de-DE').normalize('NFD').replace(/\p{M}/gu,'').replace(/ß/g,'ss');}
-function filter({query='',group='',source='',onlyNew=false,onlyComplete=false}={},recipes=[]){
+function filter({query='',group='',source='',onlyNew=false,onlyComplete=false,onlyWeb=false}={},recipes=[]){
   const words=searchable(query.trim()).split(/\s+/).filter(Boolean);
-  return catalog.filter(idea=>(!group||idea.group===group)&&(!source||idea.source===source)&&(!onlyNew||!findExisting(idea,recipes))&&(!onlyComplete||idea.complete)&&words.every(word=>searchable([idea.name,idea.group,idea.category,idea.source,...(idea.ingredients||[]).map(x=>x.name)].join(' ')).includes(word)));
+  return catalog.filter(idea=>(!group||idea.group===group)&&(!source||idea.source===source)&&(!onlyNew||!findExisting(idea,recipes))&&(!onlyComplete||idea.complete)&&(!onlyWeb||!idea.complete)&&words.every(word=>searchable([idea.name,idea.group,idea.category,idea.source,...(idea.ingredients||[]).map(x=>x.name)].join(' ')).includes(word)));
 }
 function seed(idea){return C.validateRecipe({...C.recipeDefaults(),id:recipeId(idea),name:idea.name,category:idea.category,minutes:idea.complete?idea.minutes:null,source:idea.source,sourceUrl:idea.url,tags:idea.complete?['schnell']:idea.group==='Cookit'?['Cookit']:[],ingredients:idea.complete?idea.ingredients:[],notes:idea.complete?idea.notes:''});}
 return {catalog,groups,sources,canonicalUrl,recipeId,findExisting,filter,seed};

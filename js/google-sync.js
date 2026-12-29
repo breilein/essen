@@ -4,6 +4,18 @@ const S=root.MealSyncCore,I=root.MealImportCore,B=root.MealBringCore;
 const SCOPE='https://www.googleapis.com/auth/drive.file',BASE='https://sheets.googleapis.com/v4/spreadsheets';
 const validPhoto=src=>typeof src==='string'&&src.length<=30000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(src);
 const RANGE=encodeURIComponent(S.TAB+'!A1:AO');
+const NAMES_MARKER='WOCHENMENUE-NAMEN-1',NAMES_RANGE='App_Profil!A3:C3';
+function validNames(value){
+ return !!value&&['A','B'].every(k=>typeof value[k]==='string'&&value[k].trim()===value[k]&&value[k].length>0&&value[k].length<=40&&!/[\u0000-\u001f\u007f]/.test(value[k])&&!value[k].startsWith('='))&&value.A.toLocaleLowerCase('de-DE')!==value.B.toLocaleLowerCase('de-DE');
+}
+function parseNames(rows){
+ const row=rows?.[0]||[];
+ if(!row.some(x=>x!==''&&x!==null&&x!==undefined))return null;
+ const names={A:row[1],B:row[2]};
+ if(row[0]!==NAMES_MARKER||!validNames(names))throw Error('Das private Namensprofil ist ungültig oder A3:C3 bereits belegt. Es wurde nichts überschrieben.');
+ return names;
+}
+
 function create(onChange){
  let token='',verifiedAccount='',expires=0,timer,authBusy=false,gisLoading,pickerLoading;
  const connected=()=>!!token&&Date.now()<expires-15000;
@@ -101,6 +113,24 @@ function create(onChange){
    if(marker?.[0]!=='WOCHENMENUE-PRIVATFOTO-1'||!validPhoto(data?.[0]))return null;
    return data[0];
  }
+ async function readNames(id){
+   const base=BASE+'/'+S.fileId(id),meta=await request(base+'?fields=sheets(properties(sheetId,title))');
+   if(!(meta.sheets||[]).some(s=>s.properties?.title==='App_Profil'))return {exists:false,names:null};
+   const result=await request(base+'/values/'+encodeURIComponent(NAMES_RANGE)+'?valueRenderOption=FORMULA');
+   return {exists:true,names:parseNames(result.values)};
+ }
+ async function writeNames(id,names,expected){
+   if(!validNames(names))throw Error('Bitte zwei unterschiedliche Vornamen (maximal 40 Zeichen) eingeben.');
+   const base=BASE+'/'+S.fileId(id),prior=await readNames(id);
+   if(JSON.stringify(prior.names)!==JSON.stringify(expected))throw Error('Die Namen wurden inzwischen geändert. Bitte „Namen abrufen“ und erneut prüfen.');
+   if(!prior.exists){
+     try{await request(base+':batchUpdate','POST',{requests:[{addSheet:{properties:{title:'App_Profil',gridProperties:{rowCount:10,columnCount:3}}}}]});}
+     catch(e){const changed=await readNames(id);if(!changed.exists||changed.names)throw e;}
+   }
+   await request(base+'/values/'+encodeURIComponent(NAMES_RANGE)+'?valueInputOption=RAW','PUT',{range:NAMES_RANGE,majorDimension:'ROWS',values:[[NAMES_MARKER,names.A,names.B]]});
+   const verify=await readNames(id);if(JSON.stringify(verify.names)!==JSON.stringify(names))throw Error('Die Speicherung der Namen konnte nicht bestätigt werden.');
+   return verify.names;
+ }
  // The separate import document is the only file this path can create, share or delete.
  const DRIVE='https://www.googleapis.com/drive/v3/files';
  async function drive(url,method='GET',body,contentType='application/json',allow404=false){
@@ -165,7 +195,7 @@ function create(onChange){
      }).build().setVisible(true);
    });
  }
- return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo,currentAccount:()=>verifiedAccount,bringReserve,bringUpload,bringShare,bringRemove};
+ return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo,readNames,writeNames,currentAccount:()=>verifiedAccount,bringReserve,bringUpload,bringShare,bringRemove};
 }
-root.MealGoogleSync={create,validPhoto};
+root.MealGoogleSync={create,validPhoto,validNames,parseNames};
 })(window);

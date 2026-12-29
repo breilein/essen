@@ -1,8 +1,8 @@
 (function(root){
 'use strict';
 const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,I=root.MealImportCore,$=id=>document.getElementById(id);
-const PREF='wochenmenue-a05-config',PHOTO='wochenmenue-header-v1';
-function create({store,save,canApply,showData,announce}){
+const PREF='wochenmenue-a05-config',PHOTO='wochenmenue-header-v1',NAMES='wochenmenue-profile-names-v1';
+function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  let busy=false,preview=null,previewLocal=null,error='',timer,backoff=0,lastCheck=null,previewValid=false;
  let inboxCache=null,lastInboxCheck=0,lastPhotoCheck=0,photoCache=null;
  try{const p=JSON.parse(localStorage.getItem(PHOTO)||'null');if(p&&root.MealGoogleSync.validPhoto(p.src))photoCache=p;}catch(e){}
@@ -24,6 +24,42 @@ function create({store,save,canApply,showData,announce}){
    }catch(e){/* optional private image: never block synchronization */}
  }
 
+ let namesCache=null,lastNamesCheck=0,namesDirty=false,namesEditBase=null;
+ try{const p=JSON.parse(localStorage.getItem(NAMES)||'null');if(p&&root.MealGoogleSync.validNames(p.names))namesCache=p;}catch(e){}
+ const names=()=>namesCache&&store.sync&&namesCache.fileId===store.sync.fileId?namesCache.names:null;
+ const nameFor=device=>names()?.[device]||('Person '+(device==='A'?'1':'2'));
+ function updateNameFields(){
+   if(!namesDirty){$('profileNameA').value=names()?.A||'';$('profileNameB').value=names()?.B||'';}
+ }
+ function cacheNames(fileId,value,force=false){
+   const previous=JSON.stringify(names());namesCache=value?{fileId,names:value}:null;
+   try{if(namesCache)localStorage.setItem(NAMES,JSON.stringify(namesCache));else localStorage.removeItem(NAMES);}catch(e){}
+   if(force){namesDirty=false;namesEditBase=null;}updateNameFields();if(previous!==JSON.stringify(names()))onNamesChanged();
+ }
+ function namesMessage(message){$('profileNamesStatus').textContent=message;}
+ async function checkNames(force=false,quiet=true){
+   const id=store.sync?.fileId;
+   if(!id||!api.connected()||!navigator.onLine||!force&&Date.now()-lastNamesCheck<120000)return;
+   lastNamesCheck=Date.now();
+   try{
+     const result=await api.readNames(id);
+     if(store.sync?.fileId!==id||!api.connected())return;
+     cacheNames(id,result.names,force&&!quiet);
+     namesMessage(result.names?'Private Namen geladen.':'Noch keine privaten Namen eingerichtet.');
+   }catch(e){if(!quiet)namesMessage(e.message);}
+ }
+ for(const field of ['profileNameA','profileNameB'])$(field).addEventListener('input',()=>{if(!namesDirty)namesEditBase=names();namesDirty=true;});
+ $('profileReadNames').addEventListener('click',()=>{if(namesDirty&&!confirm('Ungespeicherte Namenseingaben verwerfen und das private Profil abrufen?'))return;run(()=>checkNames(true,false));});
+ $('profileSaveNames').addEventListener('click',()=>run(async()=>{
+   const id=store.sync?.fileId;
+   if(!id||!api.connected()||!navigator.onLine)throw Error('Bitte zuerst die private Google-Tabelle verbinden.');
+   const value={A:$('profileNameA').value.trim(),B:$('profileNameB').value.trim()};
+   if(!root.MealGoogleSync.validNames(value)){namesMessage('Bitte zwei unterschiedliche Vornamen eingeben.');return;}
+   if(!confirm('Diese Namen in Eurer verbundenen privaten Google-Tabelle speichern?'))return;
+   try{const saved=await api.writeNames(id,value,namesDirty?namesEditBase:names());if(store.sync?.fileId!==id)return;cacheNames(id,saved,true);namesMessage('Namen gemeinsam gespeichert. Auf dem anderen Gerät beim nächsten Abgleich verfügbar.');}
+   catch(e){namesMessage(e.message);}
+ }));
+ updateNameFields();
  const emailValid=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
  const api=root.MealGoogleSync.create(()=>render());
  const bring=root.MealBringCore.create({storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},api,protectedId:()=>store.sync?.fileId,uuid:()=>crypto.randomUUID(),lock:fn=>navigator.locks?navigator.locks.request('wochenmenue-bring-file',fn):fn()});
@@ -52,7 +88,7 @@ function create({store,save,canApply,showData,announce}){
    if(k[0]==='x'||k[0]==='o'){const [name,unit]=JSON.parse(k.slice(13));return (k[0]==='o'?'Zutatenanpassung ':'Vorrat ')+k.slice(2,12)+' · '+name+(unit?' ('+unit.replace(/^custom:/,'')+')':'');}
    if(k[0]==='s')return 'Zusatzartikel · Woche ab '+k.slice(2,12);
    const name=local.recipes.find(r=>r.id===id)?.name||online.recipes.find(r=>r.id===id)?.name||id;
-   return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung Person 1',b:' – Bewertung Person 2'}[k[0]]||'');
+   return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung '+nameFor('A'),b:' – Bewertung '+nameFor('B')}[k[0]]||'');
  }
  function describe(k,v,source){
    if(v===null)return k[0]==='x'?'Keine Vorratsmarkierung':k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
@@ -108,6 +144,7 @@ function create({store,save,canApply,showData,announce}){
    $('syncSignOut').hidden=!auth;$('syncSignOut').disabled=busy;
    $('syncNow').hidden=!meta;$('syncNow').disabled=blocked||!auth||!navigator.onLine||Date.now()<backoff;
    $('syncDevice').disabled=busy||!!meta||!!preview;
+   for(const id of ['profileSaveNames','profileReadNames'])$(id).disabled=blocked||!meta||!auth||!navigator.onLine;
    for(const id of ['syncClient','syncProject','syncKey'])$(id).disabled=busy||(id==='syncClient'&&auth);
    $('syncChooseFile').hidden=!!meta;
    $('syncFile').disabled=busy||!!preview;
@@ -128,7 +165,7 @@ function create({store,save,canApply,showData,announce}){
    let short='Lokal',message='Lokal gespeichert. Noch keine gemeinsame Tabelle verbunden.';
    if(meta){
      short=n?'Konflikt':offline?'Offline':!auth?'Anmelden':pending?'Ausstehend':error?'Fehler':busy?'Abgleich…':'Gemeinsam';
-     message='Person '+(meta.device==='A'?'1':'2')+' · '+(offline?'Offline – lokal gespeichert.':!auth?'Google-Anmeldung erforderlich. Lokale Nutzung bleibt möglich.':busy?'Abgleich läuft…':error?'Abgleich fehlgeschlagen.':pending?'Änderungen lokal vorgemerkt.':'Gemeinsamer Stand, '+(lastCheck||meta.lastSync?'zuletzt geprüft '+new Date(lastCheck||meta.lastSync).toLocaleString('de-DE')+'.':'Abgleich ausstehend.'));
+     message=nameFor(meta.device)+' · '+(offline?'Offline – lokal gespeichert.':!auth?'Google-Anmeldung erforderlich. Lokale Nutzung bleibt möglich.':busy?'Abgleich läuft…':error?'Abgleich fehlgeschlagen.':pending?'Änderungen lokal vorgemerkt.':'Gemeinsamer Stand, '+(lastCheck||meta.lastSync?'zuletzt geprüft '+new Date(lastCheck||meta.lastSync).toLocaleString('de-DE')+'.':'Abgleich ausstehend.'));
      if(pending)message+=' '+pending+' ausstehende Änderung(en).';if(n)message+=' '+n+' Konflikt(e) prüfen.';
      if(!auth||error||n||pending)short=n?'Konflikt':offline?'Offline':!auth?'Anmelden':error?'Fehler':'Ausstehend';
    }else if(auth)message='Google verbunden. Neue gemeinsame Tabelle anlegen oder vorhandene Datei prüfen.';
@@ -144,8 +181,9 @@ function create({store,save,canApply,showData,announce}){
    $('inboxBannerText').textContent=available===1?'1 neuer Rezeptvorschlag im Eingang':available+' neue Rezeptvorschläge im Eingang';
    $('openRecipeImport').textContent=available?'Rezepte importieren ('+available+')':'Rezepte importieren';
    const current=meta?.device||$('syncDevice').value;
-   $('ratingLabelA').textContent='Person 1'+(current==='A'?' (Du)':'');
-   $('ratingLabelB').textContent='Person 2'+(current==='B'?' (Du)':'');
+   $('ratingLabelA').textContent=nameFor('A')+(current==='A'?' (Du)':'');
+   $('ratingLabelB').textContent=nameFor('B')+(current==='B'?' (Du)':'');
+   for(const option of $('syncDevice').options)option.textContent=nameFor(option.value)+' – '+(option.value==='A'?'erstes Gerät':'zweites Gerät');
    if(meta){link(meta.fileId);$('syncDevice').value=meta.device;}
    $('syncConflicts').hidden=!n;
    const list=$('syncConflictList');list.replaceChildren();
@@ -154,7 +192,7 @@ function create({store,save,canApply,showData,announce}){
      const base=meta.base,slots=S.slots(base.data);
      for(const c of conflicts){
        const card=el('div',undefined,'sync-conflict-card');
-       card.append(el('strong','Vorschlag von Person '+(c.event.device==='A'?'1':'2')+' · '+new Date(c.event.time).toLocaleString('de-DE')),el('p',c.reason));
+       card.append(el('strong','Vorschlag von '+nameFor(c.event.device)+' · '+new Date(c.event.time).toLocaleString('de-DE')),el('p',c.reason));
        const details=el('details');details.append(el('summary','Beide Varianten ansehen'));
        let proposal=base.data;
        try{const map=S.slots(base.data);for(const ch of c.event.changes)if(ch.after===null)map.delete(ch.key);else map.set(ch.key,ch.after);proposal=S.fromSlots(map);}catch(e){}
@@ -200,7 +238,7 @@ function create({store,save,canApply,showData,announce}){
            return true;
          }
        });
-       if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkInbox();}
+       if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkNames(!auto);await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
    schedule(store.sync?.pending.length?5000:60000);
@@ -230,7 +268,7 @@ function create({store,save,canApply,showData,announce}){
      rememberedAccount=email;accountClient=email?client:'';
      // Storage trouble must not invalidate an otherwise successful sign-in.
      try{remember();}catch(e){announce('Google verbunden; Konto konnte nicht dauerhaft gemerkt werden.',true);}
-     backoff=0;inboxCache=null;lastInboxCheck=0;lastPhotoCheck=0;
+     backoff=0;inboxCache=null;lastInboxCheck=0;lastPhotoCheck=0;lastNamesCheck=0;
      if(store.sync)schedule(100);else $('syncSettings').open=true;
    });
  }
@@ -240,7 +278,7 @@ function create({store,save,canApply,showData,announce}){
  $('syncSignOut').addEventListener('click',()=>{api.clear();inboxCache=null;lastInboxCheck=0;error='';render();});
  $('syncNow').addEventListener('click',()=>syncNow());
  $('syncCreate').addEventListener('click',()=>run(async()=>{
-   if($('syncDevice').value!=='A'||store.sync||$('syncFile').value.trim())throw Error('Nur Person 1 legt bei der ersten Einrichtung und ohne vorhandenen Tabellenlink eine neue gemeinsame Tabelle an.');
+   if($('syncDevice').value!=='A'||store.sync||$('syncFile').value.trim())throw Error('Nur '+nameFor('A')+' legt bei der ersten Einrichtung und ohne vorhandenen Tabellenlink eine neue gemeinsame Tabelle an.');
    if(!confirm('Eine neue private produktive Google-Tabelle erstellen? Nur einmal für Euren Haushalt.'))return;
    const id=await api.newFile();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+id+'/edit';link(id);remember();await inspect(id);
  }));
@@ -263,12 +301,12 @@ function create({store,save,canApply,showData,announce}){
    const meta=E.begin(online,local,choice,device,eventMeta(device));
    await save(S.project(meta).data,false,meta,true);
    preview=null;renderPreview();$('syncSettings').open=true;schedule(100);
-   announce('Gemeinsame Datei verbunden. Person 1 gibt diese Tabelle nur für das zweite Google-Konto als Bearbeiter frei.');
+   announce('Gemeinsame Datei verbunden. '+nameFor('A')+' gibt diese Tabelle nur für das zweite Google-Konto als Bearbeiter frei.');
  }));
  $('syncDetach').addEventListener('click',()=>run(async()=>{
    const m=store.sync;if(!m||m.pending.length||m.base.conflicts.length||!canApply())throw Error('Bitte zunächst alle Änderungen und Konflikte abgleichen.');
    if(!confirm('Nur lokal weiterarbeiten? Die gemeinsame Tabelle bleibt unverändert. Dieses Gerät wird nicht mehr automatisch synchronisiert. Vorher sichern.'))return;
-   await save(store.data,false,null,true);photoCache=null;lastPhotoCheck=0;try{localStorage.removeItem(PHOTO);}catch(e){}renderPhoto();preview=null;lastCheck=null;inboxCache=null;lastInboxCheck=0;api.clear();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+m.fileId+'/edit';remember();link(m.fileId);renderPreview();
+   await save(store.data,false,null,true);cacheNames(m.fileId,null,true);lastNamesCheck=0;photoCache=null;lastPhotoCheck=0;try{localStorage.removeItem(PHOTO);}catch(e){}renderPhoto();preview=null;lastCheck=null;inboxCache=null;lastInboxCheck=0;api.clear();$('syncFile').value='https://docs.google.com/spreadsheets/d/'+m.fileId+'/edit';remember();link(m.fileId);renderPreview();
  }));
  $('syncDetails').addEventListener('click',showData);
  root.addEventListener('online',()=>{preloadLogin();render();schedule(1200);});
@@ -303,7 +341,7 @@ function create({store,save,canApply,showData,announce}){
    inboxCache=null;render();return result;
  }
  preloadLogin();
- return {render,schedule,eventMeta,inbox,bring,bringReady:()=>api.connected()&&!!api.currentAccount()&&navigator.onLine,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
+ return {render,schedule,eventMeta,inbox,bring,nameFor,bringReady:()=>api.connected()&&!!api.currentAccount()&&navigator.onLine,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
 }
 root.MealSyncUI={create};
 })(window);

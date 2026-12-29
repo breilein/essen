@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.8.1
+# Unser Wochenmenü – v0.8.2
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -75,9 +75,12 @@ Vor der Übernahme sind Rezeptname, Mengen/Einheiten, Zutaten, Basisportionen, Z
 [Bedienung, offizielle Schnittstellen und Praxistest](A07-BRING.md). Zutaten zeigen die beitragenden Tage und gekürzten Rezeptnamen. Vergangene Kochtage zählen automatisch nicht mehr zur Einkaufsliste; Wochenplan und gespeicherte Vorratsmarkierungen bleiben erhalten. Zusatzartikel ohne Tagesbezug bleiben bis zum Ende ihrer Woche sichtbar. v0.7.0 wurde veröffentlicht; der Nutzer bestätigte den offiziellen statischen Rezeptimport, nicht jedoch System-Teilen von Text. v0.7.1 entfernt die nicht funktionierende Teilen-Option, ermöglicht direkte Anpassung von Einkaufsartikeln und ermöglicht den vom Nutzer praktisch bestätigten offiziellen Rezeptimport über eine separate, ausdrücklich per Link freigegebene temporäre Drive-HTML-Datei (kein neuer Scope, keine neue Tabelle, keine weitere Infrastruktur). Die gemeinsame Tabelle bleibt privat. Einmaliger fiktiver Test pro Gerät vor echten Übergaben; Löschen nach Import und Bereinigung bei späterer Verbindung. Keine garantierte automatische Löschung bei geschlossener App; Bring! kann importierte Inhalte behalten. Datenmodell 6 migriert Schema 1–5. Beide Geräte vor Einkaufsänderungen aktualisieren; JSON-Sicherung empfohlen.
 
 
-## A08 · Rezeptinspiration (v0.8.0 / v0.8.1)
+## A08 · Rezeptinspiration und Komfort (v0.8.0–v0.8.2)
 
 [Auswahl, Quellen und Abnahme](A08-INSPIRATION.md). Unter **Gerichte → Inspiration** stehen 50 recherchierte, öffentlich zugängliche Rezeptverweise in sieben Gruppen zur Auswahl. Suche und Gruppen-/Quellenfilter funktionieren auch offline. Original öffnen, Link für den bestehenden GPT-Import kopieren oder als bearbeitbaren Verweis merken. Nur ausdrücklich gespeicherte Gerichte gelangen in die persönliche Sammlung und die bereits verbundene Google-Tabelle. Keine fremden Rezepttexte, Mengen oder Fotos im Repo; keine neue Tabelle oder Berechtigung und keine Schemamigration.
 
 
 **Erweiterung v0.8.1:** v0.8.0 wurde praktisch abgenommen. Jetzt 80 Ideen in denselben sieben Gruppen: bestehende 50 Webseiten-Verweise plus 30 eigenständig formulierte GPT-Rezeptvorschläge für vier Portionen (ca. 15–30 Minuten, nicht praktisch gekocht/getestet). Über „Nur Rezepte mit Zutaten (30)“ filtern; vollständige Gerichte direkt im Editor prüfen, nach Wunsch anpassen und speichern, ohne Link oder externen Import. Für Webseiten-Verweise ist „Link für Import“ hervorgehoben, „Nur merken (ohne Zutaten)“ bleibt optional. Datenmodell 6 unverändert.
+
+
+**Erweiterung v0.8.2:** Unter Einkauf zusätzliche Aktionsbuttons am Fuß, 121 alphabetisch durchsuchbare Lebensmittel/Getränke (keine Hygieneartikel), Icons und Warengruppen für Zutaten und Zusatzartikel, alphabetische und manuelle Sortierung. Die Reihenfolge ist geräte- und wochenbezogen lokal; Einkaufsmengen, Vorräte und Zusatzartikel werden weiterhin gemeinsam synchronisiert. Unter **Daten & App → Persönliche Namen** die zwei Vornamen einmalig in die vorhandene private Tabelle schreiben; auf dem zweiten Gerät abrufen. Rezeptstatus in Wochenplan/Gerichten, Inspirationen mit 80/30/50 Auswahl, optional beim Import einen vorhandenen Linkmerker mit Zutaten vervollständigen. Siehe [Komfort und Abnahme](A08-INSPIRATION.md#komfort-v082). Kein neuer Google-Scope, keine neue gemeinsame Datei, Datenmodell 6 unverändert.

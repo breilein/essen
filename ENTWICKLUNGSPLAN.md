@@ -1,6 +1,6 @@
 # Unser Wochenmenü – Phasen- und Entwicklungsplan
 
-Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 in PR #7 zusammengeführt, Pages veröffentlicht und A05b durch den Nutzer freigegeben; A06 v0.6.0 (PR #8) zusammengeführt, veröffentlicht und grundsätzlich abgenommen; A07 v0.7.0 (PR #9) veröffentlicht; Nutzer bestätigte offiziellen Rezept-URL-Import am Smartphone, System-Teilen von Text funktioniert nicht. v0.7.1 mit Zutaten-Direktbearbeitung und temporärer Drive-Übergabedatei (PR #10) zusammengeführt und vom Nutzer praktisch bestätigt; A08 v0.8.0 (PR #11) zusammengeführt und vom Nutzer praktisch bestätigt; Erweiterung v0.8.1 mit 30 vollständigen schnellen Rezeptvorschlägen zur Abnahme vorbereitet. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
+Stand: 29.12.2026 · A01–A04 erfolgreich abgenommen; A05a v0.4.0 zusammengeführt und vom Nutzer für A05b freigegeben; A05b v0.5.0 zusammengeführt; Komfortkorrekturen v0.5.1 und v0.5.2 in PR #7 zusammengeführt, Pages veröffentlicht und A05b durch den Nutzer freigegeben; A06 v0.6.0 (PR #8) zusammengeführt, veröffentlicht und grundsätzlich abgenommen; A07 v0.7.0 (PR #9) veröffentlicht; Nutzer bestätigte offiziellen Rezept-URL-Import am Smartphone, System-Teilen von Text funktioniert nicht. v0.7.1 mit Zutaten-Direktbearbeitung und temporärer Drive-Übergabedatei (PR #10) zusammengeführt und vom Nutzer praktisch bestätigt; A08 v0.8.0 (PR #11) zusammengeführt und vom Nutzer praktisch bestätigt; Erweiterung v0.8.1 mit 30 vollständigen schnellen Rezeptvorschlägen zusammengeführt; Komfort v0.8.2 vom Nutzer zur Umsetzung freigegeben, Abnahme ausstehend. A03: Google Drive/Sheets mit Picker-Freigabe auf zwei Konten erfolgreich praktisch erprobt.
 
 ## Ziel und Rahmen
 
@@ -52,3 +52,6 @@ A08: [Inspiration, Quellen und Abnahme](A08-INSPIRATION.md).
 5. Praxistest der veröffentlichten Version, ggf. Korrektur-PR. Nächsten Meilenstein erst danach starten.
 
 Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit einem funktionalen Paket oder bei Bedarf als Korrektur zum laufenden Paket umgesetzt.
+
+
+- A08 Komfort v0.8.2: 121 frei wählbare und durchsuchbare Lebensmittel/Getränke, Kategorie-Icons, gruppierte/alphabetische/manuelle Einkaufsdarstellung mit Griff, zusätzliche Aktionen am Listenende; privates Namensprofil (gleiche Datei), Zutatenstatus, getrennte Filter für Vollrezepte/Links, explizite Vervollständigung vorhandener Rezeptverweise. Lokale Sortierung verändert keine Einkaufsdaten, kein neues Schema, kein neuer Dienst. Vor A09 praktische Freigabe auf beiden Geräten.

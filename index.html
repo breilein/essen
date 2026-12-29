@@ -13,6 +13,7 @@
   <script defer src="js/core.js"></script>
   <script defer src="js/inspiration-core.js"></script>
   <script defer src="js/shopping-core.js"></script>
+  <script defer src="js/food-core.js"></script>
   <script defer src="js/bring-core.js"></script>
   <script defer src="js/sync-core.js"></script>
   <script defer src="js/sync-engine.js"></script>
@@ -55,14 +56,18 @@
       <div id="recipes" class="recipe-list"></div>
       </div>
       <div id="recipeIdeasPanel" hidden>
-        <p class="hint">Schnelle vollständige Rezeptvorschläge kannst Du direkt übernehmen. Bei Webseiten-Rezepten nutze „Link für Import“, wenn Du Zutaten und Mengen möchtest. „Nur merken“ speichert lediglich den Verweis.</p>
+        <p class="hint">📋 Mit Zutaten: direkt übernehmen. 🔗 Webseiten: Link für den GPT-Import kopieren oder Zutaten selbst ergänzen. Merken allein speichert keine Zutaten.</p>
         <label class="sr-only" for="ideaSearch">Rezeptideen suchen</label>
         <input id="ideaSearch" type="search" placeholder="Rezeptidee suchen …">
         <div class="filter-row">
           <div><label for="ideaGroup">Gerichtegruppe</label><select id="ideaGroup"><option value="">Alle Gruppen</option></select></div>
           <div><label for="ideaSource">Quelle</label><select id="ideaSource"><option value="">Alle Quellen</option></select></div>
         </div>
-        <label class="check"><input id="ideaComplete" type="checkbox"><span id="ideaCompleteLabel">Nur Rezepte mit Zutaten (30)</span></label>
+        <div class="idea-tabs idea-types" role="group" aria-label="Art der Inspiration">
+          <button type="button" id="ideaAll" aria-pressed="true">Alle (80)</button>
+          <button type="button" id="ideaComplete" aria-pressed="false">Mit Zutaten (30)</button>
+          <button type="button" id="ideaWeb" aria-pressed="false">Webseiten (50)</button>
+        </div>
         <label class="check"><input id="ideaOnlyNew" type="checkbox"><span>Nur noch nicht gespeicherte Ideen</span></label>
         <p class="hint" id="ideaCount" aria-live="polite"></p>
         <div id="ideas"></div>
@@ -77,11 +82,14 @@
       <div id="bringPendingBanner" class="shop-warnings" hidden role="status">Eine Bring!-Übergabedatei wartet auf Bereinigung. Öffne „An Bring! übergeben“ und lösche sie.</div>
       <div class="shop-actions"><button id="shopBring" type="button" class="primary">An Bring! übergeben</button><button id="shopCopy" type="button" class="secondary">Liste kopieren</button><button id="shopExtraAdd" type="button" class="secondary">+ Zusatzartikel</button></div>
       <p class="hint">Haken entfernen, wenn der Vorrat reicht. Berechnet werden nur Kochtage ab heute in der gewählten Woche. Vergangene Tage und Aufwärmtage entfallen.</p>
+      <div class="shop-sort-row"><label for="shopSort">Sortierung</label><select id="shopSort"><option value="group">Nach Warengruppen</option><option value="alpha">Alphabetisch</option><option value="manual">Manuell verschieben</option></select></div>
+      <p class="hint" id="shopManualHint" hidden>Am ☰-Griff ziehen; auf dem Handy erst kurz halten. Antippen für Auf/Ab. Reihenfolge nur auf diesem Gerät.</p>
       <div class="shop-section-heading"><h3>Zutaten aus dem Wochenplan</h3><button type="button" id="shopReset" class="text-button" hidden>Vorräte zurücksetzen</button></div>
       <div id="shopItems" class="shop-list"></div>
       <h3 class="shop-extra-heading">Zusatzartikel</h3>
       <div id="shopExtras" class="shop-list"></div>
       <p class="hint">Zusatzartikel bleiben bis zum Ende der ausgewählten Woche sichtbar.</p>
+      <div class="shop-actions shop-bottom-actions"><button id="shopExtraAddBottom" type="button" class="secondary">+ Zusatzartikel</button><button id="shopBringBottom" type="button" class="primary">An Bring! übergeben</button></div>
     </section>
     <section id="dataView" hidden aria-labelledby="dataHeading">
       <div class="section-top"><div><p class="eyebrow">Euer Haushalt</p><h2 id="dataHeading">Daten &amp; App</h2></div></div>
@@ -90,6 +98,13 @@
         <p id="syncStatus" role="status">Die App speichert zunächst lokal.</p>
         <div class="actions"><button id="syncConnect" class="primary" type="button">Mit Google verbinden</button><button id="syncChooseAccount" class="secondary" type="button" hidden>Konto auswählen</button><button id="syncNow" class="secondary" type="button" hidden>Jetzt abgleichen</button><button id="syncSignOut" class="secondary" type="button" hidden>Google trennen</button></div>
         <p id="syncAccount" class="hint" hidden></p>
+        <details id="profileSettings" class="sync-settings">
+          <summary>Persönliche Namen</summary>
+          <p class="hint">Einmalig in der gemeinsamen privaten Google-Tabelle speichern. Die Zuordnung zu den beiden Geräten bleibt erhalten.</p>
+          <div class="field-grid"><div><label for="profileNameA">Person 1</label><input id="profileNameA" maxlength="40" autocomplete="off"></div><div><label for="profileNameB">Person 2</label><input id="profileNameB" maxlength="40" autocomplete="off"></div></div>
+          <div class="actions"><button id="profileSaveNames" type="button" class="primary">Namen gemeinsam speichern</button><button id="profileReadNames" type="button" class="secondary">Namen abrufen</button></div>
+          <p class="hint" id="profileNamesStatus" role="status"></p>
+        </details>
         <details id="syncSettings" class="sync-settings">
           <summary>Einrichtung &amp; Google-Zugang</summary>
           <label for="syncDevice">Dieses Gerät gehört zu</label><select id="syncDevice"><option value="A">Person 1 – erstes Gerät</option><option value="B">Person 2 – zweites Gerät</option></select>
@@ -123,7 +138,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.8.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen: 50 Quellenverweise und 30 vollständige schnelle Rezeptvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.8.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport aus dem gemeinsamen Eingang oder per Zwischenablage. Gemeinsame Wochen-Einkaufsliste mit Vorratsabwahl, Zusatzartikeln und Kopierexport. Einkauf ab heute, Zutatenanpassungen und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, Zutatenstatus, Einkaufsgruppen, manuelle Sortierung und Lebensmittelauswahl.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -201,12 +216,15 @@
   <dialog id="shopExtraDialog" aria-labelledby="shopExtraTitle">
     <form id="shopExtraForm">
       <div class="dialog-heading"><h2 id="shopExtraTitle">Zusatzartikel</h2><button type="button" class="close" data-close="shopExtraDialog" aria-label="Schließen">×</button></div>
-      <label for="shopExtraName">Artikel</label><input id="shopExtraName" maxlength="120" required placeholder="z. B. Baguette">
+      <label for="shopExtraName">Artikel suchen oder eingeben</label><input id="shopExtraName" maxlength="120" required placeholder="z. B. Camembert" autocomplete="off">
+      <div id="shopFoodSuggestions" class="food-suggestions" aria-label="Lebensmittelauswahl"></div>
+      <p class="hint" id="shopFoodCount"></p>
       <div class="field-grid"><div><label for="shopExtraAmount">Menge (optional)</label><input id="shopExtraAmount" inputmode="decimal" maxlength="20" placeholder="z. B. 2"></div><div><label for="shopExtraUnit">Einheit (optional)</label><input id="shopExtraUnit" list="ingredientUnits" maxlength="40" placeholder="z. B. Stück"></div></div>
       <p id="shopExtraError" class="error" hidden role="alert"></p>
       <div class="dialog-actions"><button id="shopExtraDelete" type="button" class="danger" hidden>Artikel löschen</button><button type="submit" class="primary">Speichern</button></div>
     </form>
   </dialog>
+  <dialog id="shopMoveDialog" aria-labelledby="shopMoveTitle"><div class="dialog-heading"><h2 id="shopMoveTitle">Artikel verschieben</h2><button type="button" class="close" data-close="shopMoveDialog" aria-label="Schließen">×</button></div><p id="shopMoveName"></p><div class="dialog-actions"><button id="shopMoveUp" class="secondary" type="button">↑ Nach oben</button><button id="shopMoveDown" class="secondary" type="button">↓ Nach unten</button></div></dialog>
   <dialog id="shopBringDialog" aria-labelledby="shopBringTitle">
     <div class="dialog-heading"><h2 id="shopBringTitle">An Bring! übergeben</h2><button type="button" class="close" data-close="shopBringDialog" aria-label="Schließen">×</button></div>
     <p class="hint" id="shopBringInfo"></p>
