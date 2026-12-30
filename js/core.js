@@ -2,7 +2,7 @@
 'use strict';
 const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Vegan','Nudeln','Reis & Getreide','Kartoffeln','Suppen & Eintöpfe','Auflauf','Salat'];
 const units=['g','kg','ml','l','Stück','EL','TL','Prise','Bund','Dose','Packung','Becher','Zehe','Scheibe'];
-const version=9;
+const version=10;
 const types=['cook','warm','out','free','baguette'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 function key(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -109,10 +109,14 @@ function validShoppingKey(k){
   try{const a=JSON.parse(k);return Array.isArray(a)&&a.length===2&&str(a[0],480)&&!!a[0].trim()&&str(a[1],160)&&JSON.stringify(a)===k;}catch(e){return false;}
 }
 function validateExclusion(v){
-  if(typeof v!=='string'||v.length>1000)throw Error('Ungültige Vorratsmarkierung.');
+  if(typeof v!=='string'||v.length>8500)throw Error('Ungültige Vorratsmarkierung.');
   let a;try{a=JSON.parse(v);}catch(e){throw Error('Ungültige Vorratsmarkierung.');}
-  if(!Array.isArray(a)||![2,3].includes(a.length)||!(a[0]===null||typeof a[0]==='number'&&Number.isFinite(a[0])&&a[0]>0&&a[0]<=2e13)||!Number.isInteger(a[1])||a[1]<0||a[1]>700||a[0]===null&&a[1]===0||JSON.stringify(a)!==v)throw Error('Ungültige Vorratsmarkierung.');
-  if(a.length===3&&JSON.stringify(validateOverride(a[2]))!==JSON.stringify(a[2]))throw Error('Ungültiger Einkaufsartikelbezug.');
+  if(!Array.isArray(a)||![2,3,4].includes(a.length)||!(a[0]===null||typeof a[0]==='number'&&Number.isFinite(a[0])&&a[0]>0&&a[0]<=2e13)||!Number.isInteger(a[1])||a[1]<0||a[1]>700||a[0]===null&&a[1]===0||JSON.stringify(a)!==v)throw Error('Ungültige Vorratsmarkierung.');
+  if(a.length===4){
+    const sources=a[3];
+    if(!Array.isArray(sources)||!sources.length||sources.length>7||sources.some(x=>!Array.isArray(x)||x.length!==2||!validDate(x[0])||!(x[1]===null||str(x[1],150))))throw Error('Ungültige Einkaufsquellen.');
+  }
+  if((a.length===3||a.length===4&&a[2]!==null)&&JSON.stringify(validateOverride(a[2]))!==JSON.stringify(a[2]))throw Error('Ungültiger Einkaufsartikelbezug.');
   return v;
 }
 function validateExtra(v){
@@ -204,9 +208,18 @@ function setPurchaseStatus(state,d,value){
  if(typeof value!=='string'||!Object.hasOwn(purchaseLabels,value)||!state.plan[d])throw Error('Ungültiger Einkaufsstatus.');
  const next=clone(state);next.plan[purchaseTarget(state,d)].purchaseStatus=value;return validate(next);
 }
+function shoppingMeal(p){return p?.type==='cook'||p?.type==='baguette'&&p.baguetteStatus==='buy';}
+function changedShoppingDays(state,updated,today){
+  const old=state.recipes.find(r=>r.id===updated.id);
+  if(!old||old.basePortions===updated.basePortions&&JSON.stringify(old.ingredients)===JSON.stringify(updated.ingredients))return [];
+  return Object.keys(state.plan).filter(d=>{
+    const p=state.plan[d];
+    return d>=today&&p.type==='cook'&&p.recipeId===updated.id&&['sent','purchased'].includes(purchaseStatus(state,d));
+  }).sort();
+}
 function markBringDays(state,days){
  const next=clone(state);
- for(const d of days){const p=next.plan[d];if(p&&(p.type==='cook'||p.type==='baguette'&&p.baguetteStatus!=='stock')&&purchaseStatus(next,d)!=='purchased')p.purchaseStatus='sent';}
+ for(const d of days){const p=next.plan[d];if(shoppingMeal(p)&&purchaseStatus(next,d)!=='purchased')p.purchaseStatus='sent';}
  return validate(next);
 }
 function statusFields(p){
@@ -228,7 +241,7 @@ function setMealStatus(state,d,value,expectedType){
   const next=clone(state);next.plan[d][def.key]=value;if(p.type==='baguette'&&p[def.key]!==value)delete next.plan[d].purchaseStatus;return validate(next);
 }
 function validate(data){
-  if(!plain(data)||![1,2,3,4,5,6,7,8,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
+  if(!plain(data)||![1,2,3,4,5,6,7,8,9,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
   if(data.recipes.length>10000||Object.keys(data.plan).length>60000)throw new Error('Die Sicherung ist zu groß.');
   const ids=new Set();
   const recipes=data.recipes.map(r=>{
@@ -259,17 +272,23 @@ function validate(data){
 }
 function linkedNext(plan,d){const next=plan[add(d,1)];return !!next&&next.sourceDate===d;}
 function removeDay(state,d){const copy=clone(state);if(linkedNext(copy.plan,d))delete copy.plan[add(d,1)];delete copy.plan[d];return copy;}
+function sameMeal(previous,entry){
+  return !!previous&&['type','recipeId','text','portions','sourceDate','baguetteStatus'].every(k=>previous[k]===entry[k]);
+}
 function saveDay(state,d,entry,withNext){
   const copy=removeDay(state,d);
   if(!validDate(d))throw new Error('Ungültiger Tag.');
   const next=add(d,1);
   if(entry.type==='cook'&&withNext&&copy.plan[next])throw new Error('Der Folgetag ist bereits belegt. Bitte ändere die Planung dort oder deaktiviere das Aufwärmen.');
   const previous=state.plan[d];
-  const same=previous&&['type','recipeId','text','portions','sourceDate','baguetteStatus'].every(k=>previous[k]===entry[k]);
+  const same=sameMeal(previous,entry);
   copy.plan[d]={...entry};
   if(same&&previous.purchaseStatus)copy.plan[d].purchaseStatus=previous.purchaseStatus;
-  if(entry.type==='cook'&&withNext)copy.plan[next]={type:'warm',recipeId:entry.recipeId,portions:null,text:'',note:'',sourceDate:d};
+  if(entry.type==='cook'&&withNext){
+    const warm=linkedNext(state.plan,d)?state.plan[next]:null;
+    copy.plan[next]={type:'warm',recipeId:entry.recipeId,portions:null,text:warm?.text||'',note:warm?.note||'',sourceDate:d};
+  }
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,markBringDays};
+return {key,date,add,monday,isoWeek,initial,validate,clone,sameMeal,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,shoppingMeal,changedShoppingDays,markBringDays};
 });

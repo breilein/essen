@@ -1,4 +1,6 @@
-# Unser Wochenmenü – v1.1.0
+# Unser Wochenmenü – v1.1.1
+
+**Aktueller Stand** · [Wartungsupdate, Migration auf Schema 10 und Geräteprüfung](V111-WARTUNG.md). Die versionsbezogenen Abschnitte unten dokumentieren die Entwicklung. Für die aktuellen Einkaufs- und Vorschlagsregeln gilt der Wartungshinweis.
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -22,11 +24,11 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Nach A10: praktische Gesamtabnahme und mehrwöchiger Alltagstest. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+v1.1.0 ist in der Praxis bestätigt. Nach v1.1.1 folgen Geräteprüfung und Alltagstest. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
-`node --test tests/*.test.cjs` prüft die Kalender- und Planlogik.
+`node --test tests/*.test.cjs` prüft Datenmodell, Planung, Einkauf, Import, Synchronisation und PWA. GitHub Actions führt zusätzlich die Chromium-Tests mit simulierten Anbietern aus.
 
 ## A02 · Technische Abnahme (v0.2.0)
 

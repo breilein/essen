@@ -258,6 +258,11 @@ async function edit(page,field,value){
    await p.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
    assert.equal(bringFile,null);assert.equal(bringDeleted,1);
+   await p.locator('[data-close=shopBringDialog]').click();
+   assert.equal(await p.locator('.shop-row').count(),0);
+   await p.locator('#shopAllDays').click();
+   assert.equal(await p.locator('.shop-row').count(),1);
+   await p.locator('#shopBring').click();
    // Cancellation before transfer must not create another file.
    p.once('dialog',d=>d.dismiss());await p.locator('#shopBringPrepare').click();assert.equal(bringCount,1);
    await clickConfirm(p,'#shopBringPrepare');await p.locator('#shopBringOpen').waitFor({state:'visible'});

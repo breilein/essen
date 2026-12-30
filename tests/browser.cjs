@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.0'","VERSION='1.1.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.1'","VERSION='1.1.2-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -309,7 +309,7 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,9);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,C.version);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
     assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
@@ -367,7 +367,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.1-test'))&&!keys.some(k=>k.endsWith(':1.1.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.2-test'))&&!keys.some(k=>k.endsWith(':1.1.1'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -490,7 +490,7 @@ async function importFile(page,name,content,accept=true){
     await dp.locator('#saveCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
     await nav(dp,'recipe');await dp.locator('#recipeSearch').fill('Spaghetti Bolognese');await dp.locator('.recipe-card').click();await dp.locator('#recipeWishB').check();await dp.locator('#recipeForm button[type=submit]').click();await dp.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(dp,'data');const desktopBackup=await download(dp);const restored=JSON.parse(desktopBackup.content);
-    assert.equal(restored.version,9);assert.equal(restored.cooked['2026-12-28'].note,'Desktop Test');assert.equal(restored.wishes['demo-2'].B,true);
+    assert.equal(restored.version,C.version);assert.equal(restored.cooked['2026-12-28'].note,'Desktop Test');assert.equal(restored.wishes['demo-2'].B,true);
     await nav(dp,'history');await dp.locator('.history-card').click();dp.once('dialog',d=>d.accept());await dp.locator('#removeCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
     await nav(dp,'data');await importFile(dp,'a09-copy.json',desktopBackup.content,true);await waitText(dp,'#notice','Sicherung importiert');
     await nav(dp,'history');assert.match(await dp.locator('.history-card').innerText(),/Desktop Test/);await fits(dp);
@@ -538,6 +538,27 @@ async function importFile(page,name,content,accept=true){
       assert.deepEqual(saved.plan['2026-12-30'],fixture.plan['2026-12-30']);assert.equal(Object.keys(saved.plan).length,3);assert.deepEqual(saved.cooked,fixture.cooked);
       await nav(p,'shopping');await waitText(p,'#shopItems','Kartoffeln');assert.match(await p.locator('#shopItems').innerText(),/400 g/);
       await p.reload();assert.match(await p.locator('.day').first().innerText(),/Hähnchen-Gemüse-Pfanne/);await p.locator('.purchase-badge').first().click();await p.locator('#purchaseValue').selectOption('purchased');await p.locator('#purchaseForm button[type=submit]').click();await p.locator('#purchaseDialog').waitFor({state:'hidden'});assert.equal(await p.locator('.purchase-purchased').count(),2);await p.locator('#weekSuggestions').click();assert.ok(await p.locator('#suggestDays input').first().isDisabled());await p.locator('[data-close=suggestDialog]').click();
+      await nav(p,'shopping');
+      const shoppingDay=p.locator('#shopDays input').first();
+      assert.equal(await shoppingDay.isChecked(),false);
+      await shoppingDay.check();await waitText(p,'#shopItems','Kartoffeln');
+      await nav(p,'week');await p.locator('.day-recipe-link').first().click();
+      await p.locator('#recipeBase').fill('2');
+      p.once('dialog',dialog=>dialog.accept());
+      await p.locator('#recipeForm button[type=submit]').click();
+      await p.locator('#recipeDialog').waitFor({state:'hidden'});
+      assert.equal((await read()).plan['2026-12-28'].purchaseStatus,'notSent');
+      const advance=async date=>{
+        await p.clock.setFixedTime(new Date(date+'T10:00:00+01:00'));
+        await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      };
+      await advance('2027-01-04');
+      assert.equal(await p.locator('#weekLabel').innerText(),'KW 1 · 2027');
+      await p.locator('#prev').click();await advance('2027-02-01');
+      assert.equal(await p.locator('#weekLabel').innerText(),'KW 53 · 2026');
+      assert.ok(await p.locator('#backupReminder').isVisible());
+      const download=p.waitForEvent('download');await p.locator('#backupNow').click();await download;
+      assert.ok(await p.locator('#backupReminder').isHidden());
       await ctx.close();
     }
     assert.deepEqual(errors,[]);
