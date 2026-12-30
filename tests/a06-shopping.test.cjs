@@ -58,10 +58,11 @@ test('stock exclusion isolated per week and invalidated by changed quantity; no 
  s=Q.setExcluded(s,week,potato.key,true,row(l,'Kartoffeln').signature);assert.ok(row(Q.calculate(s,week),'Kartoffeln').excluded);
  s=Q.clearExcluded(s,week);assert.equal(row(Q.calculate(s,week),'Kartoffeln').excluded,false);
 });
-test('supplemental items editable/removable, no automatic merge with recipe ingredient; one line export',()=>{
+test('supplemental items stay separately editable/removable, grouped only for export',()=>{
  let s=fixture();s=Q.saveExtra(s,week,'extra-1',item('Kartoffeln',2,'kg'));
  s=Q.saveExtra(s,week,'extra-2',item('  Kaffee\nFilter  ',null,''));
- assert.match(Q.exportText(Q.calculate(s,week)),/Kartoffeln – 1,25 kg[\s\S]*Kartoffeln – 2 kg/);
+ const grouped=Q.calculate(s,week);assert.equal(row(grouped,'Kartoffeln').amount,1.25);assert.equal(grouped.extras.find(x=>x.id==='extra-1').amount,2);
+ assert.equal(Q.exportText(grouped).split('\n').filter(x=>x.startsWith('Kartoffeln')).length,1);assert.match(Q.exportText(grouped),/Kartoffeln – 3,25 kg/);
  assert.match(Q.exportText(Q.calculate(s,week)),/Kaffee Filter/);
  s=Q.saveExtra(s,week,'extra-1',item('Kartoffeln',3,'kg'));assert.equal(s.shopping[week].extras['extra-1'].amount,3);
  s=Q.saveExtra(s,week,'extra-1',null);s=Q.saveExtra(s,week,'extra-2',null);assert.deepEqual(s.shopping,{});

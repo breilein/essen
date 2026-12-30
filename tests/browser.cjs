@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.0'","VERSION='0.9.1-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.1'","VERSION='0.9.2-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -57,7 +57,7 @@ async function importFile(page,name,content,accept=true){
     assert.equal(await page.locator('.bottom-nav button').count(),4);
     assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
     // Weekly planning: Sunday and Monday after year change.
-    await page.locator('.day').last().click();
+    await page.locator('.day-main').last().click();
     assert.equal(await page.locator('#portions').inputValue(),'4');
     assert.equal(await page.locator('#nextWarm').isChecked(),true);
     await page.locator('#planRecipe').selectOption('demo-1');
@@ -68,7 +68,7 @@ async function importFile(page,name,content,accept=true){
     assert.match(await page.locator('.day').first().innerText(),/Aufwärmen/);
     await page.locator('#prev').click();
 
-    await page.locator('.day').nth(4).click();await page.locator('#mealType').selectOption('baguette');
+    await page.locator('.day-main').nth(4).click();await page.locator('#mealType').selectOption('baguette');
     assert.ok(!(await page.locator('#cookField').isVisible()));
     await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(4).innerText(),/Baguette/);
@@ -77,9 +77,9 @@ async function importFile(page,name,content,accept=true){
     assert.equal(await page.locator('.day.past').count(),5);
     assert.match(await page.locator('.day').nth(4).innerText(),/Vergangen · geplant/);
     assert.match(await page.locator('.day').first().innerText(),/Vergangen · offen/);
-    await fixed(page);await page.locator('.day').nth(4).click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    await fixed(page);await page.locator('.day-main').nth(4).click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     // Add a new recipe directly from the plan and update its paired leftovers.
-    await page.locator('.day').first().click();await page.locator('#addFromPlan').click();
+    await page.locator('.day-main').first().click();await page.locator('#addFromPlan').click();
     await page.locator('#recipeName').fill('Kartoffelgratin Test');
     await page.locator('#recipeCategory').selectOption('Auflauf');
     await page.locator('#recipeBase').fill('2');
@@ -118,9 +118,29 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#planForm button[type=submit]').click();
     await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Aufwärmen/);
+    // v0.9.1: distinct, read-only day accordions and direct editor navigation.
+    const firstDay=page.locator('.day').first();
+    assert.match(await firstDay.locator('.meal-detail').innerText(),/🍳 Kochen/);
+    await firstDay.locator('details[data-detail$=":ingredients"] summary').click();
+    assert.match(await firstDay.locator('.scale-list').innerText(),/800 g Kartoffeln/);
+    await firstDay.locator('details[data-detail$=":recipe"] summary').click();
+    assert.match(await firstDay.locator('.recipe-reading').innerText(),/Eigene Notiz/);await fits(page);
+    await firstDay.locator('.day-recipe-link').click();
+    assert.ok(await page.locator('#recipeView').isVisible());assert.equal(await page.locator('#recipeName').inputValue(),'Kartoffelgratin Test');
+    assert.match(await page.locator('#recipeReadText').innerText(),/Eigene Notiz/);
+    await page.locator('#recipeEditText').click();await page.locator('#recipeNotes').fill(Array.from({length:35},(_,i)=>(i+1)+'. Ein längerer Testschritt für den Rezepteditor.').join('\n'));
+    assert.ok(await page.locator('#recipeNotes').evaluate(el=>el.scrollHeight<=el.clientHeight+3),'recipe textarea must not have a second scrollbar');
+    page.once('dialog',d=>d.dismiss());await page.locator('[data-close=recipeDialog]').click();assert.ok(await page.locator('#recipeDialog').isVisible());
+    page.once('dialog',d=>d.accept());await page.locator('[data-close=recipeDialog]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});assert.ok(await page.locator('#weekView').isVisible());
     // A06: calculate, exclude stock, edit extras, copy, and invalidate stock after a portion change.
     await nav(page,'shopping');await fits(page);
     assert.match(await page.locator('#shopWeekLabel').innerText(),/KW 53/);
+    assert.equal(await page.locator('#shopDays input').count(),7);
+    assert.ok(await page.locator('#shopDays input[data-day="2026-12-29"]').isDisabled());
+    await page.locator('#shopNoDays').click();assert.equal(await page.locator('.shop-row').count(),0);
+    await page.locator('#shopDays input[data-day="2026-12-28"]').check();assert.match(await page.locator('#shopItems').innerText(),/800 g/);
+    assert.doesNotMatch(await page.locator('#shopWarnings').innerText(),/fehlen Zutaten/);
+    await page.locator('#shopAllDays').click();
     const potatoes=page.getByRole('checkbox',{name:/Einkaufen: Kartoffeln/});
     assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/800 g/);
     assert.match(await page.locator('#shopWarnings').innerText(),/fehlen Zutaten/);
@@ -140,7 +160,7 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#shopNext').click();assert.match(await page.locator('#shopWeekLabel').innerText(),/KW 1/);
     assert.equal(await page.locator('.shop-extra-row').count(),0);
     await page.locator('#shopPrev').click();assert.equal(await page.locator('.shop-extra-row').count(),1);
-    await nav(page,'week');await page.locator('.day').first().click();await page.locator('#portions').fill('6');
+    await nav(page,'week');await page.locator('.day-main').first().click();await page.locator('#portions').fill('6');
     await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     await nav(page,'shopping');assert.ok(await potatoes.isChecked());
     assert.match(await page.locator('.shop-row').filter({has:potatoes}).innerText(),/Menge geändert/);
@@ -186,7 +206,7 @@ async function importFile(page,name,content,accept=true){
     await fixed(page);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.ok(await potatoes.isChecked());
 
     await nav(page,'week');
-    await page.locator('.day').first().click();await page.locator('#planRecipe').selectOption('demo-2');
+    await page.locator('.day-main').first().click();await page.locator('#planRecipe').selectOption('demo-2');
     await page.locator('#planForm button[type=submit]').click();
     await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Spaghetti Bolognese/);
@@ -245,14 +265,14 @@ async function importFile(page,name,content,accept=true){
     const offline=await context.newPage();offline.on('pageerror',err=>errors.push(err.message));await fixed(offline);
     await offline.goto(url);await controlled(offline);
     assert.match(await offline.locator('.day').first().innerText(),/Spaghetti Bolognese/);
-    await offline.locator('.day').nth(3).click();await offline.locator('#mealType').selectOption('out');
+    await offline.locator('.day-main').nth(3).click();await offline.locator('#mealType').selectOption('out');
     await offline.locator('#planText').fill('Restaurant Test');
     await offline.locator('#planForm button[type=submit]').click();
     await offline.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
     await offline.reload();assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
-    assert.equal(await offline.locator('#recipeBase').inputValue(),'2');await offline.locator('#recipeNotes').fill('Offline bearbeitet');
+    assert.equal(await offline.locator('#recipeBase').inputValue(),'2');await offline.locator('#recipeEditText').click();await offline.locator('#recipeNotes').fill('Offline bearbeitet');
     await offline.locator('#recipeForm button[type=submit]').click();await offline.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Baguette Test/);
     await offline.locator('#shopExtraAdd').click();await offline.locator('#shopExtraName').fill('Kaffee Offline');
@@ -261,13 +281,17 @@ async function importFile(page,name,content,accept=true){
     await context.setOffline(false);
 
     // Explicit Service Worker update preserves existing data.
-    versionOverride=true;await nav(offline,'data');await offline.locator('#checkUpdate').click();
+    await nav(offline,'data');await offline.locator('#checkUpdate').click();await waitText(offline,'#updateStatus','aktuell');
+    assert.ok(await offline.locator('#offlinePanel #updateStatus').isVisible());
+    assert.match(await offline.locator('#syncNowHelp').innerText(),/gemeinsame Google-Tabelle/);
+    versionOverride=true;await offline.locator('#checkUpdate').click();
     await offline.locator('#updateBanner').waitFor({state:'visible'});
+    assert.ok(await offline.locator('#offlinePanel #applyUpdate').isVisible());
     const reload=offline.waitForEvent('load');
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.1-test'))&&!keys.some(k=>k.endsWith(':0.9.0'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.2-test'))&&!keys.some(k=>k.endsWith(':0.9.1'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -326,7 +350,7 @@ async function importFile(page,name,content,accept=true){
     assert.ok(await p2.locator('#ingredientRows .ingredient-row').count()>5);
     await p2.locator('#recipeForm button[type=submit]').click();
     await p2.locator('#recipeDialog').waitFor({state:'hidden'});
-    await nav(p2,'week');await p2.locator('.day').nth(4).click();
+    await nav(p2,'week');await p2.locator('.day-main').nth(4).click();
     await p2.locator('#mealType').selectOption('cook');
     await p2.locator('#planRecipe').selectOption('idea-quick-schinken-erbsen-nudeln');
     await p2.locator('#portions').fill('4');
@@ -367,7 +391,7 @@ async function importFile(page,name,content,accept=true){
     // A09: planning never confirms cooking; independent dated confirmation, correction and offline reload.
     await fixed(p2);await nav(p2,'history');await fits(p2);
     assert.match(await p2.locator('#historySummary').innerText(),/0 bestätigte/);
-    await nav(p2,'week');await p2.locator('.day').first().click();
+    await nav(p2,'week');await p2.locator('.day-main').first().click();
     assert.ok(await p2.locator('#planConfirmCook').isVisible());await p2.locator('#planConfirmCook').click();
     await p2.locator('#cookNote').fill('Testnotiz');await p2.locator('#saveCook').click();await p2.locator('#cookDialog').waitFor({state:'hidden'});
     assert.match(await p2.locator('.day').first().innerText(),/Gekocht:/);
@@ -394,6 +418,18 @@ async function importFile(page,name,content,accept=true){
     await nav(dp,'data');await importFile(dp,'a09-copy.json',desktopBackup.content,true);await waitText(dp,'#notice','Sicherung importiert');
     await nav(dp,'history');assert.match(await dp.locator('.history-card').innerText(),/Desktop Test/);await fits(dp);
     await nav(dp,'recipe');await dp.locator('#recipeUseFilter').selectOption('wishB');assert.equal(await dp.locator('.recipe-card').count(),1);
+    // v0.9.1: mixed units stay visible once per food, editable by contribution;
+    // selected days survive reload without modifying productive data.
+    const C=require('../js/core.js'),wk='2026-12-28',cook=id=>({type:'cook',recipeId:id,portions:4,text:'',note:'',sourceDate:null});
+    let combined=C.initial();combined.recipes[0].ingredients=[{name:'Schlagsahne',amount:200,unit:'ml'},{name:'Salz',amount:1,unit:'TL'}];combined.recipes[1].ingredients=[{name:'Schlagsahne',amount:100,unit:'g'},{name:'Salz',amount:null,unit:''}];
+    combined=C.saveDay(combined,wk,cook('demo-1'),true);combined=C.saveDay(combined,C.add(wk,2),cook('demo-2'),false);
+    await nav(dp,'data');await importFile(dp,'a091-group.json',Buffer.from(JSON.stringify(combined)),true);await waitText(dp,'#notice','Sicherung importiert');
+    await nav(dp,'shopping');const cream=dp.locator('.shop-food-group').filter({has:dp.locator('.shop-name',{hasText:'Schlagsahne'})});
+    assert.equal(await cream.count(),1);assert.match(await cream.locator('.shop-quantity').innerText(),/100 g/);assert.match(await cream.locator('.shop-quantity').innerText(),/200 ml/);
+    await cream.locator('summary').click();assert.equal(await cream.locator('.shop-component').count(),2);await cream.locator('.shop-component-check').first().uncheck();
+    assert.ok(await cream.locator('.shop-check').evaluate(x=>x.indeterminate));assert.match(await cream.innerText(),/Teilmenge als Vorrat markiert/);await fits(dp);
+    await dp.locator('#shopNoDays').click();await dp.locator('#shopDays input[data-day="2026-12-28"]').check();
+    await dp.reload();await nav(dp,'shopping');assert.ok(await dp.locator('#shopDays input[data-day="2026-12-28"]').isChecked());assert.equal(await dp.locator('#shopDays input[data-day="2026-12-30"]').isChecked(),false);await fits(dp);
     await desk.close();
     assert.deepEqual(errors,[]);
     await second.close();await context.close();

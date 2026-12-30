@@ -162,3 +162,48 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* A09 – dedicated confirmation and four compact navigation targets. */
 .bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:6px}.bottom-nav button{min-width:0;padding-inline:3px;overflow-wrap:anywhere}
 .history-card{border:1px solid var(--line);border-radius:15px;background:#fff;display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:14px;gap:8px;color:var(--ink)}.history-card .meal-info{min-width:0;overflow-wrap:anywhere}.history-card .meal-info>span{display:block}.cooked-badge{background:var(--soft);color:var(--green-dark);white-space:normal;overflow-wrap:anywhere}#historyMore{margin-top:12px;width:100%}#planConfirmCook{margin-top:12px;width:100%}#cookDate{min-width:0;max-width:100%}
+/* v0.9.1: independent day actions, readable recipes and local shopping-day selection. */
+.day{display:block;padding:0;min-width:0}
+.day-main{display:grid;grid-template-columns:52px minmax(0,1fr) 22px;gap:12px;align-items:center;width:100%;min-height:90px;padding:12px;text-align:left;background:transparent;color:inherit;border-radius:inherit}
+.day-main .meal-info{min-width:0}
+.day-recipe-actions{display:grid;gap:6px;padding:0 12px 12px}
+.day-details{background:var(--soft);border:1px solid #c9dbc9;border-radius:11px;padding:0 10px;overflow-wrap:anywhere;min-width:0}
+.day-details summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--green-dark);font-weight:650;font-size:.88rem}
+.day-details summary:focus-visible,.shop-group-details summary:focus-visible{outline:3px solid #bc7933;outline-offset:2px}
+.day-recipe-link{justify-self:end;border:1px solid #92b3a0;border-radius:999px;background:#fff;color:var(--green-dark);font-size:.82rem;padding:8px 13px;max-width:100%}
+.meal-cook,#mealType[data-type="cook"]{color:#222}
+.meal-warm,#mealType[data-type="warm"]{color:#9c4a06}
+.meal-out,#mealType[data-type="out"]{color:#246b40}
+.meal-baguette,#mealType[data-type="baguette"]{color:#784522}
+.meal-free,#mealType[data-type="free"]{color:#626262}
+#mealType option.meal-cook{color:#222}#mealType option.meal-warm{color:#9c4a06}#mealType option.meal-out{color:#246b40}#mealType option.meal-baguette{color:#784522}#mealType option.meal-free{color:#626262}
+.recipe-reading{font-size:.96rem;line-height:1.6;overflow-wrap:anywhere;white-space:normal;padding:5px 0 10px}
+.recipe-reading p{color:inherit;margin:0 0 8px;white-space:pre-wrap}
+.recipe-steps{padding-left:1.65rem;margin:5px 0 10px}.recipe-steps li{padding-left:3px;margin:6px 0 10px}
+.recipe-preparation{background:#f8faf5}
+#recipeNotes{min-height:9em;overflow:hidden;resize:none;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+#recipeReadMode{margin-top:8px}
+.recipe-fold{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.recipe-fold summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:700;color:var(--green-dark)}
+.recipe-fold .recipe-section{border:0;margin:0;padding:0 0 10px}.recipe-fold .recipe-section legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.shop-day-panel{margin:12px 0 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.shop-day-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.shop-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shop-day{display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px;min-height:56px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;min-width:0}
+.shop-day.unavailable{background:#f0f1ee;color:#626a64;cursor:default}
+.shop-day input{accent-color:var(--green);width:20px;height:20px;flex-shrink:0;margin:2px 0 0}
+.shop-day-label{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:.78rem;line-height:1.35}
+.shop-day-label strong{font-size:.86rem}
+.shop-food-group{background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}
+.shop-food-group.stocked{background:#eef1ed}.shop-food-group .shop-group-row{border:0;background:transparent;cursor:default}
+.shop-group-row .shop-info{cursor:default}
+.shop-group-details{margin:0 10px 8px;border-top:1px solid var(--line)}
+.shop-group-details summary{min-height:44px;padding:10px 2px;font-size:.83rem;color:var(--green-dark);cursor:pointer}
+.shop-component{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.shop-component-check{flex-shrink:0;width:20px;height:20px;accent-color:var(--green)}
+.shop-component-name{font-size:.85rem;display:block}
+.shop-component.stocked{opacity:.8}
+.update-status{padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--green-dark);overflow-wrap:anywhere}
+#updateInline .system-banner{margin:10px 0 0}
+@media(min-width:650px){.day-main{grid-template-columns:60px minmax(0,1fr) 30px;padding:14px 16px}.day-recipe-actions{padding:0 16px 14px}.shop-days{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.day-main{grid-template-columns:43px minmax(0,1fr) 18px;gap:9px;padding:10px}.day-recipe-actions{padding:0 9px 10px}.shop-day-panel{padding:8px}.shop-day{gap:5px;padding:7px}.shop-day-label{font-size:.76rem}}

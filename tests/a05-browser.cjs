@@ -106,6 +106,7 @@ async function join(page){await page.locator('#syncJoin').waitFor({state:'visibl
 async function sync(page){await nav(page,'data');if(await page.locator('#syncNow').isVisible())await page.locator('#syncNow').click();await state(page,'joined');}
 async function edit(page,field,value){
  await nav(page,'recipe');await page.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');await page.locator('.recipe-card').click();
+ if(field==='recipeNotes'&&await page.locator('#recipeEditText').isVisible())await page.locator('#recipeEditText').click();
  if(field.startsWith('recipeRating'))await page.locator('#'+field).selectOption(value);else await page.locator('#'+field).fill(value);
  await page.locator('#recipeForm button[type=submit]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
 }
@@ -203,7 +204,7 @@ async function edit(page,field,value){
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
    await q.locator('[data-close="recipeImportDialog"]').click();
    // A06: shared week calculation, independent offline pantry/extra changes, conflict resolution.
-   await nav(p,'week');await p.locator('.day.is-today').click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
+   await nav(p,'week');await p.locator('.day.is-today .day-main').click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
    await p.locator('#planForm button[type=submit]').click();await p.locator('#planDialog').waitFor({state:'hidden'});
    await state(p,'joined');await sync(q);
    for(const page of [p,q]){
@@ -211,6 +212,10 @@ async function edit(page,field,value){
      assert.equal(await page.locator('.shop-row').count(),1);assert.ok(await page.locator('.shop-check').isChecked());
    }
    await a.setOffline(true);await b.setOffline(true);
+   // The shopping day filter is local to each device, not a shared sync event.
+   await p.locator('#shopNoDays').click();assert.equal(await p.locator('.shop-row').count(),0);
+   assert.equal(await q.locator('.shop-row').count(),1);
+   await p.locator('#shopAllDays').click();assert.equal(await p.locator('.shop-row').count(),1);
    await p.locator('.shop-check').uncheck();
    await q.locator('#shopExtraAdd').click();await q.locator('#shopExtraName').fill('Testbrot');await q.locator('#shopExtraAmount').fill('2');await q.locator('#shopExtraUnit').fill('Stück');
    await q.locator('#shopExtraForm button[type=submit]').click();await q.locator('#shopExtraDialog').waitFor({state:'hidden'});
