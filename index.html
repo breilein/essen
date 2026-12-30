@@ -162,7 +162,7 @@
 
   <dialog id="purchaseDialog" aria-labelledby="purchaseTitle">
  <div class="dialog-heading"><h2 id="purchaseTitle">Einkaufsstatus</h2><button type="button" class="close" data-close="purchaseDialog" aria-label="Schließen">×</button></div>
- <p id="purchaseDay" class="hint"></p><form id="purchaseForm"><label for="purchaseValue">Status auswählen</label><select id="purchaseValue"><option value="notSent">Nicht bei bring!</option><option value="sent">Bereits bei bring!</option><option value="without">Ohne bring!</option><option value="purchased">Eingekauft</option></select><p class="hint">Bei verknüpften Aufwärmtagen gilt der Status des Kochtags. Bring! meldet den Einkauf nicht automatisch zurück.</p><button class="primary" type="submit">Speichern</button></form>
+ <p id="purchaseDay" class="hint"></p><form id="purchaseForm"><label for="purchaseValue">Status auswählen</label><select id="purchaseValue"><option value="notSent">Nicht bei bring!</option><option value="sent">Bereits bei bring!</option><option value="without">Ohne bring!</option><option value="purchased">Eingekauft</option></select><p class="hint">Bei verknüpften Aufwärmtagen gilt der Status des Kochtags. Orange bedeutet: Übergabe gestartet oder bewusst markiert. Bring! meldet weder die Übernahme noch den Einkauf automatisch zurück.</p><button class="primary" type="submit">Speichern</button></form>
  </dialog>
  <dialog id="newRecipeDialog" aria-labelledby="newRecipeTitle">
  <div class="dialog-heading"><h2 id="newRecipeTitle">Neues Gericht</h2><button type="button" class="close" data-close="newRecipeDialog" aria-label="Schließen">×</button></div>
@@ -304,7 +304,7 @@
     <label for="shopCopyText">Einkaufsliste</label><textarea id="shopCopyText" rows="10" readonly></textarea>
     <button id="shopSelectText" type="button" class="secondary">Alles markieren</button>
   </dialog>
-  
+
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
     <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
     <p>1. Der Auftrag wird automatisch kopiert. 2. ChatGPT öffnen, einfügen und absenden. 3. Die JSON-Kopier-Schaltfläche verwenden und das fertige Rezept importieren.</p>

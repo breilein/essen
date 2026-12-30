@@ -113,4 +113,4 @@ Wochenplan → **💡 Wochenvorschläge**: aus der eigenen Sammlung mit Zutaten 
 ## v1.1.0 · Wochenplan, Einkauf und Rezeptkomfort
 - Sieben rollierende Tage, bis zu zwei ausgewählte Tage, Vorschau/Bestätigung bei Ersatz, Schutz eingekaufter/gekochter Tage und verknüpfter Reste.
 - Einkaufsstatus im Wochenplan (Datenmodell 9, alte Planungsereignisse unverändert). Gelb bedeutet gestartete/ausdrücklich markierte Übergabe, nicht bestätigten Bring!-Import.
-- Ein Einstieg für neue Gerichte; Online-Inspiration startet direkt ChatGPT mit kopiertem Auftrag. Wenn ChatGPT die URL-Vorbelegung nicht akzeptiert, Auftrag einfügen. Google-Rezepteingang bleibt optional.
+- Ein Einstieg für neue Gerichte; Online-Inspiration startet direkt ChatGPT mit kopiertem Auftrag. Wenn ChatGPT die URL-Vorbelegung nicht akzeptiert, Auftrag einfügen. Google-Rezepteingang bleibt optional. [Details und Geräteabnahme](V110-KOMFORT.md).

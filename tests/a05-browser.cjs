@@ -119,6 +119,8 @@ async function edit(page,field,value){
    const a=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true}),b=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
    await stub(a,'A');await stub(b,'B');const p=await a.newPage(),q=await b.newPage(),errors=[];
    [p,q].forEach(page=>page.on('pageerror',err=>errors.push(err.message)));
+   // The shopping day disappears at 13:00; use a fixed morning for repeatable CI.
+   await Promise.all([p,q].map(page=>page.clock.setFixedTime(new Date('2026-12-28T10:00:00Z'))));
    await setup(p,url,'A');assert.deepEqual(await p.evaluate(()=>window.__lastAuth),{prompt:'select_account'});
    assert.equal(await p.evaluate(()=>window.__scope),'https://www.googleapis.com/auth/drive.file');
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wochenmenue-a05-config')).accountHint),'a@example.invalid');
