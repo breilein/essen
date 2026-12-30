@@ -85,6 +85,69 @@ function renderWeek(){
    $('days').append(card);
  });
 }
+// A10: draft is kept in memory only. Existing storage and the shared event pipeline
+// are used exactly once, after the selected groups have been revalidated.
+const suggestions=window.MealSuggestions;
+let proposal=null,proposalGeneration=-1,proposalBusy=false,proposalVariant=0;
+function suggestionSelection(){
+ const selected=[...$('suggestRows').querySelectorAll('input:checked')].map(e=>proposal.groups[Number(e.value)]);
+ const count=selected.reduce((sum,g)=>sum+1+Number(g.warmDate!==null),0);
+ $('suggestSelection').textContent=count?count+' Tage ausgewählt · '+selected.length+' Kochtage':'Keine Vorschläge ausgewählt';
+ $('suggestApply').disabled=proposalBusy||!count;
+ return selected;
+}
+function renderSuggestions(){
+ setError('suggestError');const today=C.key(new Date()),w=C.isoWeek(week);
+ $('suggestWeek').textContent='KW '+w.week+' · '+w.year+' | '+df.format(C.date(week))+' – '+df.format(C.date(C.add(week,6)));
+ proposal=suggestions.generate(state,week,today,{maxMinutes:Number($('suggestMaxTime').value)||null,leftovers:$('suggestLeftovers').checked,variant:proposalVariant});
+ proposalGeneration=generation;
+ const rows=$('suggestRows');rows.replaceChildren();
+ const summary=[];
+ if(!proposal.openCount)summary.push('Keine freien Tage ab heute in dieser KW.');
+ else if(!proposal.eligibleCount)summary.push('Keine passenden Gerichte mit Zutaten. Ergänze Zutaten oder ändere das Zeitlimit.');
+ else if(!proposal.groups.length)summary.push('Keine weiteren unterschiedlichen Gerichte für diese Woche gefunden.');
+ else summary.push(proposal.openCount+' freie Tage · '+proposal.groups.length+' Kochvorschläge.');
+ if(proposal.unfilled.length&&proposal.groups.length)summary.push('Offen bleiben: '+proposal.unfilled.map(d=>dayFull.format(C.date(d))).join(', ')+'.');
+ if(proposal.missingIngredients)summary.push(proposal.missingIngredients+' Gerichte ohne Zutaten werden nicht vorgeschlagen.');
+ if(proposal.options.maxMinutes!==null)summary.push('Gerichte ohne bekannte Gesamtzeit werden beim Zeitlimit ausgelassen.');
+ $('suggestSummary').textContent=summary.join(' ');
+ for(const [i,g] of proposal.groups.entries()){
+   const r=recipe(g.recipeId),row=node('article','suggest-row'),label=node('label','check'),check=node('input'),body=node('span');
+   check.type='checkbox';check.checked=true;check.value=String(i);check.dataset.date=g.date;
+   body.append(node('span','suggest-date',dayFull.format(C.date(g.date))),node('strong','',r.name),node('span','hint',categoryIcons[r.category]+' '+r.category+' · '+g.portions+' Portionen'));
+   label.append(check,body);row.append(label);
+   if(g.warmDate)row.append(node('p','hint','♨️ '+dayFull.format(C.date(g.warmDate))+': Aufwärmen / Reste'));
+   row.append(node('p','hint',g.reasons[0]||'Passendes Gericht'));
+   const details=node('details'),reason=node('ul');details.append(node('summary','','Warum dieses Gericht?'));
+   for(const text of g.reasons)reason.append(node('li','',text));
+   const w=state.wishes[r.id];
+   if(w?.A||w?.B)reason.append(node('li','','Gewünscht von '+[w.A?personName('A'):null,w.B?personName('B'):null].filter(Boolean).join(' und ')));
+   details.append(reason);row.append(details);rows.append(row);
+ }
+ $('suggestAlternative').disabled=!proposal.groups.length;
+ suggestionSelection();
+}
+$('weekSuggestions').addEventListener('click',()=>{proposalVariant=0;renderSuggestions();$('suggestDialog').showModal();});
+$('suggestGenerate').addEventListener('click',()=>{proposalVariant=0;renderSuggestions();});
+$('suggestAlternative').addEventListener('click',()=>{proposalVariant=(proposalVariant+1)%3;renderSuggestions();});
+for(const key of ['suggestMaxTime','suggestLeftovers'])$(key).addEventListener('change',()=>{proposalVariant=0;renderSuggestions();});
+$('suggestRows').addEventListener('change',suggestionSelection);
+$('suggestApply').addEventListener('click',async()=>{
+ if(proposalBusy||!proposal)return;
+ setError('suggestError');
+ try{
+   if(proposalGeneration!==generation||proposal.week!==week||proposal.today!==C.key(new Date())||store.hasChanged())throw Error('Der Datenstand oder Tag hat sich geändert. Bitte Vorschläge neu berechnen (bei anderem Fenster zuerst App neu laden).');
+   const groups=suggestionSelection();
+   const next=suggestions.apply(state,week,proposal.today,groups,proposal.options);
+   proposalBusy=true;suggestionSelection();
+   for(const key of ['suggestGenerate','suggestAlternative','suggestMaxTime','suggestLeftovers'])$(key).disabled=true;
+   for(const e of $('suggestRows').querySelectorAll('input'))e.disabled=true;
+   await persist(next);
+   $('suggestDialog').close();announce('Ausgewählte Wochenvorschläge wurden eingeplant.');
+ }catch(e){setError('suggestError',e.message);}
+ finally{proposalBusy=false;for(const key of ['suggestGenerate','suggestMaxTime','suggestLeftovers'])$(key).disabled=false;$('suggestAlternative').disabled=!proposal.groups.length;for(const e of $('suggestRows').querySelectorAll('input'))e.disabled=false;suggestionSelection();}
+});
+$('suggestDialog').addEventListener('cancel',e=>{if(proposalBusy)e.preventDefault();});
 function statusOptions(type,name,value){
  const def=C.mealStatus[type],group=node('fieldset','meal-status'+(type==='out'?' reservation-status':'')),legend=node('legend','',type==='baguette'?'Baguette'+(value?'':' · Status offen'):'Reservierung');group.append(legend);
  if(type==='out'){
@@ -337,7 +400,7 @@ $('recipeUrl').addEventListener('input',updateRecipeLink);
  $('recipeGptCopy').addEventListener('click',()=>copyRecipePrompt());
  $('recipeGptImport').addEventListener('click',()=>{if(!mayCloseRecipe())return;$('recipeGptDialog').close();$('recipeDialog').close();showView('recipe');recipeImporter.openClipboard();});
 $('removeRecipe').addEventListener('click',async()=>{if(Object.values(state.plan).some(p=>p.recipeId===selectedRecipe)){setError('recipeError','Das Gericht wird noch im Wochenplan verwendet. Entferne zuerst die zugehörigen Einträge.');return}if(!confirm('Dieses Gericht löschen?'))return;try{let next=C.clone(state);next.recipes=next.recipes.filter(r=>r.id!==selectedRecipe);delete next.wishes[selectedRecipe];await persist(C.validate(next));$('recipeDialog').close();announce('Gericht gelöscht.')}catch(e){setError('recipeError',e.message)}});
-document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close!=='recipeDialog'||mayCloseRecipe())$(b.dataset.close).close();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$('newRecipe').addEventListener('click',()=>{showRecipeTab(false);openRecipe(null,false)});$('addFromPlan').addEventListener('click',()=>openRecipe(null,true));$('recipeSearch').addEventListener('input',renderRecipes);$('recipeFilter').addEventListener('change',renderRecipes);$('recipeUseFilter').addEventListener('change',renderRecipes);
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='suggestDialog'&&proposalBusy)return;if(b.dataset.close!=='recipeDialog'||mayCloseRecipe())$(b.dataset.close).close();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$('newRecipe').addEventListener('click',()=>{showRecipeTab(false);openRecipe(null,false)});$('addFromPlan').addEventListener('click',()=>openRecipe(null,true));$('recipeSearch').addEventListener('input',renderRecipes);$('recipeFilter').addEventListener('change',renderRecipes);$('recipeUseFilter').addEventListener('change',renderRecipes);
 $('recipeDialog').addEventListener('cancel',e=>{if(!mayCloseRecipe())e.preventDefault();});
 $('recipeDialog').addEventListener('close',()=>{if(returnToWeek){const day=returnToWeek;returnToWeek=null;showView('week');const b=$('days').querySelector('.day[data-date="'+day+'"] .day-recipe-link')||$('days').querySelector('.day-main[data-date="'+day+'"]');b?.scrollIntoView({block:'center'});b?.focus({preventScroll:true});}});
 function changeWeek(delta){showPast=delta!==0;week=delta===0?C.monday(C.key(new Date())):C.add(week,delta);renderWeek();shopping?.render()}

@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v0.9.0
+# Unser Wochenmenü – v1.0.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -22,7 +22,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-Nach A08: Wünsche und Kochhistorie. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+Nach A10: praktische Gesamtabnahme und mehrwöchiger Alltagstest. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 
@@ -104,3 +104,8 @@ Datumsfeld vollständig als Gerichte-Editor-Link (falls ein Gericht hinterlegt i
 ### Komfortkorrektur v0.9.4
 
 Restaurant-Reservierung als kompaktes Dropdown. Gültige JSON-Vorschläge werden nach der Vorschau automatisch ausgewählt, auch mit informativen Prüfhinweisen; fehlende Basisportionen, Dubletten oder belegte IDs bleiben gesondert prüfpflichtig. Der Fußbereich zeigt Auswahl, Prüfhinweise und konkrete Sperrgründe. Rezept-Editor bleibt zunächst zugeklappt. Der Klick auf Mit ChatGPT aufbereiten versucht zugleich, den vorbereiteten Prompt in die Zwischenablage zu schreiben; bei Ablehnung ist manuelles Kopieren möglich. Keine automatische ChatGPT-Übertragung oder Speicherung. Schema 8 unverändert. [Details](A094-KOMFORT.md).
+
+
+## A10 · Intelligente Wochenvorschläge (v1.0.0)
+
+Wochenplan → **💡 Wochenvorschläge**: aus der eigenen Sammlung mit Zutaten werden freie Tage ab heute anhand von Wünschen beider Personen, Favoriten, Bewertungen, tatsächlicher Kochhistorie, Zeit, Kategorien und Saison-Hinweisen vorgeschlagen. Zeitlimit und Restetage sind wählbar, Gründe aufklappbar, Alternativen und selektive Übernahme möglich. Bereits geplante oder als gekocht bestätigte Tage werden nie überschrieben. Kein KI-Dienst, kein neues Schema (8), keine neue Google-Datei; die Übernahme nutzt dieselbe lokale Speicherung und gemeinsame Konfliktlogik. Vor Update auf beiden Geräten abgleichen und sichern. Daten & App zeigt auch die bekannte Protokollauslastung. [Regeln, Grenzen, Quellen und Abnahme](A10-WOCHENVORSCHLAEGE.md). Abschließender Alltagstest und Gerätefreigabe nach Merge/Pages.

@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.4'","VERSION='0.9.5-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.0.0'","VERSION='1.0.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -367,7 +367,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.5-test'))&&!keys.some(k=>k.endsWith(':0.9.4'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.0.1-test'))&&!keys.some(k=>k.endsWith(':1.0.0'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -508,6 +508,37 @@ async function importFile(page,name,content,accept=true){
     await dp.locator('#shopNoDays').click();await dp.locator('#shopDays input[data-day="2026-12-28"]').check();
     await dp.reload();await nav(dp,'shopping');assert.ok(await dp.locator('#shopDays input[data-day="2026-12-28"]').isChecked());assert.equal(await dp.locator('#shopDays input[data-day="2026-12-30"]').isChecked(),false);await fits(dp);
     await desk.close();
+    // A10: draft remains local and non-mutating; selectable pairs, offline save,
+    // reviewed data, shopping portions and responsive layout on all target widths.
+    for(const width of [320,393,1280]){
+      const ctx=await browser.newContext({viewport:{width,height:width===1280?800:740},isMobile:width!==1280,hasTouch:width!==1280,timezoneId:'Europe/Berlin'});
+      const initial=C.initial();for(const [i,r] of initial.recipes.entries()){r.ingredients=[{name:'Kartoffeln',amount:400+i*100,unit:'g'}];r.notes='1. Test.';r.minutes=30+i*10;}
+      initial.wishes['demo-1']={A:true,B:true};initial.plan['2026-12-30']={type:'out',recipeId:null,portions:null,text:'',note:'',sourceDate:null,reservationStatus:'booked'};
+      const fixture=C.validate(initial);
+      await ctx.addInitScript(({key,fixture})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(fixture));},{key:storageKey,fixture});
+      const p=await ctx.newPage();p.on('pageerror',err=>errors.push(err.message));await fixed(p);await p.goto(url);await controlled(p);await fits(p);
+      const read=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey);
+      if(width===1280){await p.locator('#weekSuggestions').focus();await p.keyboard.press('Enter');}else await p.locator('#weekSuggestions').tap();
+      await p.locator('#suggestDialog').waitFor({state:'visible'});
+      assert.equal(await p.locator('.suggest-row input').count(),3);assert.match(await p.locator('.suggest-row').first().innerText(),/Hähnchen-Gemüse-Pfanne/);
+      assert.ok(await p.locator('#suggestDialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1));await fits(p);
+      assert.deepEqual(await read(),fixture);
+      await p.locator('#suggestAlternative').click();assert.notEqual(await p.locator('.suggest-row strong').first().innerText(),'Hähnchen-Gemüse-Pfanne');
+      await p.locator('#suggestMaxTime').selectOption('30');assert.equal(await p.locator('.suggest-row').count(),1);
+      await p.locator('#suggestLeftovers').uncheck();assert.match(await p.locator('.suggest-row').innerText(),/2 Portionen/);
+      await p.locator('#suggestLeftovers').check();await p.locator('#suggestMaxTime').selectOption('');
+      await p.locator('#suggestRows input').nth(1).uncheck();await p.locator('#suggestRows input').nth(2).uncheck();
+      await p.locator('#suggestRows input').first().uncheck();assert.ok(await p.locator('#suggestApply').isDisabled());await p.locator('#suggestRows input').first().check();
+      await p.locator('[data-close=suggestDialog]').click();assert.deepEqual(await read(),fixture);
+      await ctx.setOffline(true);await p.reload();await p.locator('#weekSuggestions').click();
+      await p.locator('#suggestRows input').nth(1).uncheck();await p.locator('#suggestRows input').nth(2).uncheck();
+      await p.locator('#suggestApply').click();await p.locator('#suggestDialog').waitFor({state:'hidden'});
+      const saved=await read();assert.equal(saved.plan['2026-12-28'].recipeId,'demo-1');assert.equal(saved.plan['2026-12-28'].portions,4);assert.equal(saved.plan['2026-12-29'].sourceDate,'2026-12-28');
+      assert.deepEqual(saved.plan['2026-12-30'],fixture.plan['2026-12-30']);assert.equal(Object.keys(saved.plan).length,3);assert.deepEqual(saved.cooked,fixture.cooked);
+      await nav(p,'shopping');await waitText(p,'#shopItems','Kartoffeln');assert.match(await p.locator('#shopItems').innerText(),/400 g/);
+      await p.reload();assert.match(await p.locator('.day').first().innerText(),/Hähnchen-Gemüse-Pfanne/);
+      await ctx.close();
+    }
     assert.deepEqual(errors,[]);
     await second.close();await context.close();
     console.log('Chromium: mobile layouts, calendar year transition, recipe editing, backup/import, offline restart, local editing and update passed.');
