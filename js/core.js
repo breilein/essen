@@ -201,7 +201,7 @@ function purchaseStatus(state,d){
  return p.purchaseStatus||(p.type==='cook'||p.type==='baguette'&&p.baguetteStatus!=='stock'?'notSent':'without');
 }
 function setPurchaseStatus(state,d,value){
- if(!Object.hasOwn(purchaseLabels,value)||!state.plan[d])throw Error('Ungültiger Einkaufsstatus.');
+ if(typeof value!=='string'||!Object.hasOwn(purchaseLabels,value)||!state.plan[d])throw Error('Ungültiger Einkaufsstatus.');
  const next=clone(state);next.plan[purchaseTarget(state,d)].purchaseStatus=value;return validate(next);
 }
 function markBringDays(state,days){
@@ -217,7 +217,7 @@ function statusFields(p){
     result[def.key]=p[def.key];
   }
   if(Object.hasOwn(p,'purchaseStatus')){
-    if(!Object.hasOwn(purchaseLabels,p.purchaseStatus)||p.type==='warm'&&p.sourceDate)throw Error('Ungültiger Einkaufsstatus.');
+    if(typeof p.purchaseStatus!=='string'||!Object.hasOwn(purchaseLabels,p.purchaseStatus)||p.type==='warm'&&p.sourceDate)throw Error('Ungültiger Einkaufsstatus.');
     result.purchaseStatus=p.purchaseStatus;
   }
   return result;

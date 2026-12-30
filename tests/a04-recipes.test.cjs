@@ -54,7 +54,7 @@ test('case-insensitive tag deduplication; search matches ingredients, tags and s
 test('missing required fields or unexpected future versions cannot be silently downgraded',()=>{
   const state=C.initial();delete state.recipes[0].ingredients;
   assert.throws(()=>C.validate(state),/Zutaten/);
-  assert.throws(()=>C.validate({version:9,recipes:[],plan:{}}),/Dateiformat/);
+  assert.throws(()=>C.validate({version:C.version+1,recipes:[],plan:{}}),/Dateiformat/);
 });
 test('upgrading recipe fields keeps references and does not change planned quantities',()=>{
   const state=C.saveDay(C.initial(),'2027-01-03',{type:'cook',recipeId:'demo-1',portions:4,text:'',note:'',sourceDate:null},true);

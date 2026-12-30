@@ -5,7 +5,7 @@ function fixture(){const s=C.initial();for(const r of s.recipes){r.ingredients=[
 test('v8 migration preserves old plan shape; linked status shared and reset on replacement',()=>{
  const old=C.saveDay(fixture(),today,meal(),true);old.version=8;
  let s=C.validate(old);assert.equal(s.version,9);assert.deepEqual(s.plan,old.plan);
- assert.equal(C.purchaseStatus(s,tomorrow),'notSent');
+ assert.equal(C.purchaseStatus(s,tomorrow),'notSent');assert.throws(()=>C.setPurchaseStatus(s,today,['sent']),/Einkaufsstatus/);
  s=C.setPurchaseStatus(s,tomorrow,'purchased');assert.equal(C.purchaseStatus(s,today),'purchased');assert.equal(C.purchaseStatus(s,tomorrow),'purchased');
  assert.equal(C.purchaseStatus(C.saveDay(s,today,{...meal(),note:'Notiz'},true),today),'purchased');
  assert.equal(C.purchaseStatus(C.saveDay(s,today,meal('demo-2'),true),today),'notSent');

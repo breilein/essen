@@ -253,6 +253,7 @@ async function edit(page,field,value){
    assert.doesNotMatch(bringLastHtml,/2 Äpfel|1 Banane|200 g Naturjoghurt|2026-|private|wochenmenue-a05-config/);
    const target=await p.locator('#shopBringOpen').getAttribute('href');assert.ok(target.startsWith('https://api.getbring.com/'));
    const popupPromise=p.waitForEvent('popup');await p.locator('#shopBringOpen').click();const popup=await popupPromise;await popup.waitForLoadState();await popup.close();
+   await p.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
    assert.equal(bringFile,null);assert.equal(bringDeleted,1);
    // Cancellation before transfer must not create another file.
@@ -264,7 +265,7 @@ async function edit(page,field,value){
    // Sharing acknowledgement lost: the new file is removed rather than silently left public.
    bringFailShare=true;await clickConfirm(p,'#shopBringPrepare');await waitText(p,'#shopBringMessage','Google Drive antwortet nicht');
    assert.equal(bringFile,null);assert.equal(bringDeleted,3);
-   await p.locator('[data-close=shopBringDialog]').click();
+   await p.locator('[data-close=shopBringDialog]').click();await sync(p);await sync(q);await q.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
    assert.equal(await p.locator('.idea-card').count(),80);
