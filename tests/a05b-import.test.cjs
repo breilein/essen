@@ -11,6 +11,21 @@ test('v3 migration and old log replay preserve recipe fields; empty receipt map'
  const e=event(S.blank(),C.validate(old),'old-event');assert.ok(e.changes.every(c=>!c.key.startsWith('i:')));
  assert.deepEqual(S.replay([e]).projection.data.imports,{});
 });
+test('ChatGPT JSON code blocks and rich-text hard breaks are normalized without changing recipe content',async()=>{
+ const p=recipe('rich-copy-01',{name:'Gefülltes Gemüse',notes:'1. Waschen.\n2. Mit "Salz" würzen. A & B; Literal &#x20; und \\n erhalten.',sourceUrl:'https://example.org/rezept?x=1&y=2'});
+ const plain=JSON.stringify({format:I.FORMAT,records:[p]},null,2),expected=await I.parse(plain);
+ const fenced='```json\n'+plain+'\n```';
+ const code=await I.parse(fenced);assert.equal(code.copyFormat,'Codeblock');assert.deepEqual(code.records,expected.records);
+ const rich=plain.replace('https://','https\\://').split('\n').map((line,i,all)=>(line.replace(/^ +/,m=>'\\&#x20; '+m.slice(1)))+(i===all.length-1?'':'\\')).join('\r\n');
+ const got=await I.parse(rich);assert.equal(got.copyFormat,'ChatGPT-Kopierformat');assert.deepEqual(got.records,expected.records);assert.deepEqual(got.errors,[]);
+ // Screenshot variant: unescaped HTML indentation marker and double backslashes.
+ const rich2=rich.replaceAll('\\&#x20;','&#x20;').replaceAll('\\\r\n','\\\\\r\n').replace('https\\://','https\\\\://');
+ assert.deepEqual((await I.parse(rich2)).records,expected.records);
+ assert.deepEqual((await I.parse(plain)).records,expected.records);
+ await assert.rejects(I.parse(rich.replace(/}\s*$/,'')),/vollständiges JSON/);
+ await assert.rejects(I.parse('Hier ist das Rezept:\n'+fenced),/vollständiges JSON/);
+ const bad=await I.parse(plain.replace('"amount": 250','"amount": -250'));assert.equal(bad.records.length,0);assert.ok(bad.errors.length);
+});
 test('batch, sheet, clipboard canonical digest and duplicate row equivalence',async()=>{
  const p=recipe(),q=recipe('sample-test-02',{name:'Anderes Gericht'});const a=await I.parse(pkg([p,q,p])),b=await I.fromRows([I.HEADER,row(p),row(q)]);
  assert.equal(a.errors.length,0);assert.equal(a.records.length,2);assert.deepEqual(a.records,b.records);

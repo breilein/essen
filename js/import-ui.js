@@ -30,7 +30,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    reset();original=getState();
    const entries=I.inspect(result.records,original),available=entries.filter(x=>!x.processed);
    const completed=entries.filter(x=>['accepted','dismissed'].includes(x.processed)).length,changed=entries.filter(x=>x.processed==='changed').length;
-   message(available.length+' neue Vorschläge · '+completed+' bereits bearbeitet'+(changed?' · '+changed+' mit nachträglich geänderter Import-ID':'')+'.'+(available.length>I.MAX_BATCH?' Bitte höchstens '+I.MAX_BATCH+' auf einmal auswählen.':''));
+   message((result.copyFormat?result.copyFormat+' erkannt. Bitte Vorschau prüfen. ':'')+available.length+' neue Vorschläge · '+completed+' bereits bearbeitet'+(changed?' · '+changed+' mit nachträglich geänderter Import-ID':'')+'.'+(available.length>I.MAX_BATCH?' Bitte höchstens '+I.MAX_BATCH+' auf einmal auswählen.':''));
    if(result.errors.length||changed)message([...result.errors,...entries.filter(x=>x.processed==='changed').map(x=>'Geänderte bereits bearbeitete Import-ID: '+x.proposal.name+' – neue ID erforderlich.')].join('\n'),true);
    for(const entry of available){
      const p=entry.proposal,card=el('article',undefined,'import-card'),title=el('label',undefined,'check'),checked=el('input');checked.type='checkbox';
@@ -101,8 +101,8 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    }catch(e){message(e.message,true);}
    finally{busy=false;controls();}
  }
- function open(){showRecipes();reset();dialog.showModal();if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');}
- $('openRecipeImport').addEventListener('click',open);$('inboxOpen').addEventListener('click',open);
+ function open(clipboardOnly=false){showRecipes();reset();dialog.showModal();if(clipboardOnly){$('clipboardImport').open=true;message('Füge das aus ChatGPT kopierte Rezeptpaket ein und öffne die Vorschau.');}else if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');}
+ $('openRecipeImport').addEventListener('click',()=>open());$('inboxOpen').addEventListener('click',()=>open());
  $('inboxRead').addEventListener('click',()=>inbox());
  $('inboxCreate').addEventListener('click',()=>inbox(true));
  $('importConnect').addEventListener('click',async()=>{
@@ -117,6 +117,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
  $('importDismiss').addEventListener('click',()=>decide('dismissed'));
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{runId++;busy=false;reset();});
+ return {openClipboard:()=>open(true)};
 }
 root.MealImportUI={create};
 })(window);

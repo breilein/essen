@@ -31,9 +31,25 @@ async function collect(items,errors=[]){
 }
 async function parse(text){
  if(typeof text!=='string'||text.length>1000000)throw Error('Importtext zu groß.');
- let data;try{data=JSON.parse(text);}catch(e){throw Error('Bitte den vollständigen JSON-Rezeptblock ohne Markdown-Zeilen einfügen.');}
+ // First preserve all valid JSON exactly. Only known clipboard wrappers may be
+ // removed; never guess ingredient values, alter JSON escapes or extract arbitrary prose.
+ let input=text.trim(),data,copyFormat='';
+ const fence=input.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/i);
+ if(fence){input=fence[1];copyFormat='Codeblock';}
+ try{data=JSON.parse(input);}catch(e){
+   // ChatGPT rich-text copies can contain HTML space entities at the start of
+   // lines and Markdown hard-break backslashes at the end of each structural line.
+   const lines=input.split(/\r?\n/),indent=/^[ \t]*(?:(?:\\*&#(?:x20|32);|&nbsp;)[ \t]*)+/i,hardBreak=/\\+[ \t]*$/;
+   const entityLines=lines.filter(line=>indent.test(line)).length,breakLines=lines.filter(line=>hardBreak.test(line)).length;
+   if(entityLines>=2||breakLines>=2){
+     const repaired=lines.map(line=>line.replace(indent,' ').replace(hardBreak,'').replace(/^(\s*"sourceUrl"\s*:\s*")(https?)\\+:(\/\/)/i,'$1$2:$3')).join('\n');
+     try{data=JSON.parse(repaired);copyFormat='ChatGPT-Kopierformat';}catch(err){}
+   }
+   if(data===undefined)throw Error('Das Rezeptpaket ist kein vollständiges JSON. Bitte in ChatGPT den gesamten JSON-Codeblock über „Kopieren“ kopieren und erneut einfügen.');
+ }
  if(data?.format!==FORMAT||!Array.isArray(data.records)||!data.records.length||data.records.length>MAX_BATCH)throw Error('Erwartet wird ein Rezeptpaket im Format '+FORMAT+' mit 1–'+MAX_BATCH+' Rezepten.');
- return collect(data.records.map((value,i)=>({value,id:undefined,label:'Rezept '+(i+1)})));
+ const result=await collect(data.records.map((value,i)=>({value,id:undefined,label:'Rezept '+(i+1)})));
+ return copyFormat?{...result,copyFormat}:result;
 }
 async function fromRows(rows){
  if(!Array.isArray(rows)||!eq(rows[0],HEADER))throw Error('Der Rezepteingang hat keine gültige Kopfzeile. Es wurde nichts übernommen.');

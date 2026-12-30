@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.2'","VERSION='0.9.3-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.3'","VERSION='0.9.4-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -110,8 +110,14 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#recipeGpt').click();await page.locator('#recipeGptDialog').waitFor({state:'visible'});
     const prompt=await page.locator('#recipeGptPrompt').inputValue();
     assert.match(prompt,/https:\/\/example\.org\/rezept/);assert.match(prompt,/wochenmenue-rezepte-v1/);assert.doesNotMatch(prompt,/sourceUrl": true/);
-    await fits(page);await page.locator('[data-close=recipeGptDialog]').click();
-    page.once('dialog',d=>d.accept());await page.locator('[data-close=recipeDialog]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
+    assert.match(prompt,/Markdown-Codeblock/);await fits(page);
+    page.once('dialog',d=>d.accept());await page.locator('#recipeGptImport').click();
+    await page.locator('#recipeImportDialog').waitFor({state:'visible'});assert.ok(await page.locator('#clipboardImport').evaluate(n=>n.open));
+    const example={format:'wochenmenue-rezepte-v1',records:[{importId:'clipboard-test-01',name:'Kopierformat Test',category:'Vegetarisch',basePortions:4,minutes:20,source:'Test',sourceUrl:'https://example.org/rezept',ingredients:[{name:'Paprika',amount:2,unit:'Stück'}],notes:'1. Waschen.\n2. Schneiden.'}]};
+    const rich=JSON.stringify(example,null,2).replace('https://','https\\://').split('\n').map((line,i,all)=>line.replace(/^ +/,m=>'&#x20; '+m.slice(1))+(i===all.length-1?'':'\\')).join('\n');
+    await page.locator('#importText').fill(rich);await page.locator('#importPreview').click();await waitText(page,'#importStatus','ChatGPT-Kopierformat erkannt');
+    assert.equal(await page.locator('.import-card').count(),1);assert.match(await page.locator('.import-card').innerText(),/Kopierformat Test/);
+    await fits(page);await page.locator('[data-close=recipeImportDialog]').click();
     await nav(page,'week');
     // Add a new recipe directly from the plan and update its paired leftovers.
     await page.locator('.day-main').first().click();await page.locator('#addFromPlan').click();
@@ -160,7 +166,11 @@ async function importFile(page,name,content,accept=true){
     assert.match(await firstDay.locator('.scale-list').innerText(),/800 g Kartoffeln/);
     await firstDay.locator('details[data-detail$=":recipe"] summary').click();
     assert.match(await firstDay.locator('.recipe-reading').innerText(),/Eigene Notiz/);await fits(page);
-    await firstDay.locator('.day-recipe-link').click();
+    const dateButton=firstDay.locator('button.datebox.day-recipe-link'),bounds=await dateButton.boundingBox();
+    assert.ok(bounds.width>=44&&bounds.height>=44);
+    assert.ok(await dateButton.locator('small').evaluate(n=>parseFloat(getComputedStyle(n).fontSize)>=16));
+    await dateButton.click({position:{x:bounds.width/2,y:bounds.height-8}});
+    assert.equal(await page.locator('#planDialog').isVisible(),false);
     assert.ok(await page.locator('#recipeView').isVisible());assert.equal(await page.locator('#recipeName').inputValue(),'Kartoffelgratin Test');
     assert.match(await page.locator('#recipeReadText').innerText(),/Eigene Notiz/);
     await page.locator('#recipeEditText').click();await page.locator('#recipeNotes').fill(Array.from({length:35},(_,i)=>(i+1)+'. Ein längerer Testschritt für den Rezepteditor.').join('\n'));
@@ -222,7 +232,7 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#shopBring').click();await page.locator('#shopBringDialog').waitFor({state:'visible'});
     assert.ok(await page.locator('#shopBringDialog').evaluate(n=>n.scrollWidth<=n.clientWidth));
     assert.equal(await page.locator('#shopBringShare').count(),0);
-    assert.ok(await page.locator('#shopBringTest').isDisabled());
+    assert.ok(await page.locator('#shopBringPrepare').isDisabled());
     assert.ok(await page.locator('#shopBringConnect').isVisible());
     const prepared=await page.locator('#shopBringText').inputValue();
     assert.match(prepared,/1,2 kg Kartoffeln/);assert.match(prepared,/3 Stück Baguette Test/);
@@ -326,7 +336,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.3-test'))&&!keys.some(k=>k.endsWith(':0.9.2'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.4-test'))&&!keys.some(k=>k.endsWith(':0.9.3'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
