@@ -144,7 +144,9 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  function render(){
    if(drag?.active)suppressGripClick=true;clearDrag();
    $('shopManualHint').hidden=layout.mode!=='manual';
-   lastToday=Q.shoppingStart();
+   const start=Q.shoppingStart();
+   if(start!==lastToday&&$('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');
+   lastToday=start;
    const list=currentList(),active=list.items.filter(x=>!x.excluded),excluded=list.items.length-active.length,unknown=active.filter(x=>x.unknown).length;
    const week=C.isoWeek(list.week),focus=document.activeElement?.dataset.shopFocus;
    $('shopWeekLabel').textContent='KW '+week.week+' · '+week.year;
@@ -389,7 +391,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{if(bridge()?.expired())cleanupBring(true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
  }
  function refreshDate(){
-   if(lastToday!==Q.shoppingStart()){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');}
+   if(lastToday!==Q.shoppingStart())render();
  }
  root.addEventListener('focus',()=>{refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();}});
  setInterval(()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open&&!bringBusy)renderBring();}},30000);

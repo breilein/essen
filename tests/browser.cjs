@@ -5,6 +5,7 @@
  *        node tests/browser.cjs
  */
 const {chromium}=require('playwright');
+const C=require('../js/core.js');
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const root=path.join(__dirname,'..');
 const MIME={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png'};
@@ -497,7 +498,7 @@ async function importFile(page,name,content,accept=true){
     await nav(dp,'recipe');await dp.locator('#recipeUseFilter').selectOption('wishB');assert.equal(await dp.locator('.recipe-card').count(),1);
     // v0.9.1: mixed units stay visible once per food, editable by contribution;
     // selected days survive reload without modifying productive data.
-    const C=require('../js/core.js'),wk='2026-12-28',cook=id=>({type:'cook',recipeId:id,portions:4,text:'',note:'',sourceDate:null});
+    const wk='2026-12-28',cook=id=>({type:'cook',recipeId:id,portions:4,text:'',note:'',sourceDate:null});
     let combined=C.initial();combined.recipes[0].ingredients=[{name:'Schlagsahne',amount:200,unit:'ml'},{name:'Salz',amount:1,unit:'TL'}];combined.recipes[1].ingredients=[{name:'Schlagsahne',amount:100,unit:'g'},{name:'Salz',amount:null,unit:''}];
     combined=C.saveDay(combined,wk,cook('demo-1'),true);combined=C.saveDay(combined,C.add(wk,2),cook('demo-2'),false);
     await nav(dp,'data');await importFile(dp,'a091-group.json',Buffer.from(JSON.stringify(combined)),true);await waitText(dp,'#notice','Sicherung importiert');
