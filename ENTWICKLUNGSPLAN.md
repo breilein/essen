@@ -59,3 +59,5 @@ Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit ein
 
 - A08 Komfort v0.8.2: nach Merge #13 und erfolgreicher CI/Pages-Veröffentlichung am 29.12.2026 zur Fortsetzung freigegeben.
 - A09 v0.9.0: persönliche Wünsche A/B unabhängig vom gemeinsamen Favoriten und den Bewertungen, ausdrücklich bestätigte Kochhistorie (ein Mittagessen je Datum), Korrektur/Entfernung, Häufigkeit/letzte Zubereitung. Schema 7, bestehendes Protokoll und Google-Datei. Umsetzung und Prüfliste: [A09-HISTORIE.md](A09-HISTORIE.md). Praktische Abnahme nach Merge und Pages noch offen. A10 bleibt bis zur Nutzerfreigabe gesperrt.
+
+- A09 Komfort v0.9.1 (30.12.2026): A09 PR #14 zusammengeführt; Nutzer hat das Komfortpaket freigegeben. Tageskarten mit Zutaten/Rezept und Direkteditor, lesefreundliche Zubereitung, Mahlzeiten-/Kategorie-Symbole, lokale Tageselektion im Einkauf, Lebensmittelgruppierung mit sicheren Einheitenteilmengen und unveränderten Speicher-/Sync-Schlüsseln, Update-Hinweis in Einstellungen und Erklärung des Datenabgleichs. Schema 7 unverändert. [Abnahme und Regeln](A091-KOMFORT.md). A10 erst nach praktischer Freigabe.

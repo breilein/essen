@@ -1,17 +1,12 @@
-(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealBringCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C){
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore,typeof module==='object'&&module.exports?require('./shopping-core.js'):root.MealShoppingCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealBringCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C,Q){
 'use strict';
 const PENDING='wochenmenue-bring-temp-v1',TESTED='wochenmenue-bring-tested-v1',TTL=15*60*1000;
 const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{10,150}$/.test(s);
 const validMarker=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const example=()=>['2 Äpfel','1 Banane','200 g Naturjoghurt'];
-const fmt=new Intl.NumberFormat('de-DE',{maximumFractionDigits:6,useGrouping:false});
 function ingredientLines(list){
- const line=x=>{
-   const amount=x.amount===null||x.amount<0.000001?'':fmt.format(x.amount);
-   return [amount,amount?x.unit:'',x.name].filter(Boolean).join(' ');
- };
- return [...list.items.filter(x=>!x.excluded).map(line),...list.extras.map(line)];
+ return Q.bringRows(list,true).map(x=>x.text);
 }
 // Static HTML, just like the previously successful public recipe test. No executable script,
 // personal metadata, actual recipe title, dates, source links or credentials.

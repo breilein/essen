@@ -23,13 +23,18 @@ function quantity(amount,unit,unknown=0){
  if(amount===null)return 'Menge offen'+(unit?' · '+unit:'');
  return [num(amount),unit].filter(Boolean).join(' ')+(unknown?' + Menge offen':'');
 }
-function calculate(state,week,today=C.key(new Date())){
+function eligibleDays(state,week,today=C.key(new Date())){
+ return Array.from({length:7},(_,i)=>C.add(week,i)).filter(day=>day>=today&&(!state.plan[day]||state.plan[day].type==='cook'));
+}
+function calculate(state,week,today=C.key(new Date()),selectedDays=null){
  if(!C.validShoppingWeek(week)||!/^\d{4}-\d{2}-\d{2}$/.test(today)||C.key(C.date(today))!==today)throw Error('Ungültige Einkaufswoche oder Tagesangabe.');
  const pastWeek=C.add(week,6)<today;
  const saved=state.shopping?.[week]||emptyWeek(),groups=new Map(),recipes=new Map(state.recipes.map(r=>[r.id,r]));
+ const eligible=eligibleDays(state,week,today),selected=new Set(selectedDays===null?eligible:eligible.filter(day=>Array.isArray(selectedDays)&&selectedDays.includes(day)));
  const missing=[],open=[];let cooks=0,pastDays=0;
  for(let i=0;i<7;i++){
    const day=C.add(week,i);if(day<today){pastDays++;continue;}const p=state.plan[day];
+   if(!selected.has(day))continue;
    if(!p){open.push(day);continue;}
    if(p.type!=='cook')continue;
    cooks++;
@@ -58,17 +63,17 @@ function calculate(state,week,today=C.key(new Date())){
      changed:Object.hasOwn(saved.excluded,row.key)&&saved.excluded[row.key]!==signature};
  }).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.unit.localeCompare(b.unit,'de')||a.key.localeCompare(b.key));
  const extras=Object.entries(pastWeek?{}:saved.extras).map(([id,v])=>({id,...v})).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id));
- return {week,items,extras,missing,open,cooks,pastDays,pastWeek};
+ return {week,items,extras,missing,open,cooks,pastDays,pastWeek,eligible,selectedDays:[...selected]};
 }
-function setExcluded(state,week,key,exclude,expected,today=C.key(new Date())){
- const item=calculate(state,week,today).items.find(x=>x.key===key);
+function setExcluded(state,week,key,exclude,expected,today=C.key(new Date()),selectedDays=null){
+ const item=calculate(state,week,today,selectedDays).items.find(x=>x.key===key);
  if(!item||item.signature!==expected||item.quantityStale)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
  const next=C.clone(state),w=next.shopping[week]??=emptyWeek();
  if(exclude)w.excluded[key]=item.signature;else delete w.excluded[key];
  return C.validate(next);
 }
-function setOverride(state,week,key,expected,value,today=C.key(new Date())){
- const item=calculate(state,week,today).items.find(x=>x.key===key);
+function setOverride(state,week,key,expected,value,today=C.key(new Date()),selectedDays=null){
+ const item=calculate(state,week,today,selectedDays).items.find(x=>x.key===key);
  if(!item||item.signature!==expected)throw Error('Die Zutat wurde inzwischen geändert. Bitte erneut öffnen.');
  const next=C.clone(state),w=next.shopping[week]??=emptyWeek();
  if(value===null)delete w.overrides[key];
@@ -86,28 +91,67 @@ function saveExtra(state,week,id,item){
  if(item===null)delete w.extras[id];else w.extras[id]=C.validateExtra(item);
  return C.validate(next);
 }
-// Plain text, one line per item. Unknown amounts are never expressed as zero.
-function exportText(list){
- return [...list.items.filter(x=>!x.excluded).map(x=>x.name+' – '+quantity(x.amount,x.unit,x.unknown)),
-   ...list.extras.map(x=>x.amount===null&&!x.unit?x.name:x.name+' – '+quantity(x.amount,x.unit))]
-   .join('\n');
-}
-// Bring's documented article search accepts quantity before the item name.
- // The prepared text is not an API and does not imply a successful import.
- function bringRows(list){
-   const line=x=>{
-     const hasKnown=x.amount!==null,amount=hasKnown?[num(x.amount),x.unit].filter(Boolean).join(' '):'';
-     const unknown=x.unknown||(!hasKnown&&!!x.unit);
-     return [amount,x.name].filter(Boolean).join(' ')+(unknown?(hasKnown?' (weitere Menge offen)':' (Menge offen)'):'');
-   };
-   return [...list.items.filter(x=>!x.excluded).map(x=>({key:x.key,text:line(x)})),
-     ...list.extras.map(x=>({key:'extra:'+x.id,text:line(x)}))];
+// Group only exact names and a short, explicit list of inflection/spelling variants.
+// Never use the broad food-search aliases (Sahne/Schmand etc.) for aggregation.
+const nameVariants=new Map([['knoblauchzehe','Knoblauchzehen'],['knoblauchzehen','Knoblauchzehen'],['zwiebel','Zwiebeln'],['zwiebeln','Zwiebeln'],['kartoffel','Kartoffeln'],['kartoffeln','Kartoffeln'],['ei','Eier'],['eier','Eier'],['sojasoße','Sojasauce'],['sojasauce','Sojasauce']]);
+function groupItems(items){
+ const groups=new Map();
+ for(const item of items){
+   const name=clean(item.name),variant=nameVariants.get(norm(name)),key=norm(variant||name);
+   if(!groups.has(key))groups.set(key,{key,name:variant||name,items:[]});
+   groups.get(key).items.push(item);
  }
+ return [...groups.values()];
+}
+function setGroupExcluded(state,week,entries,exclude,today=C.key(new Date()),selectedDays=null){
+ if(!Array.isArray(entries)||!entries.length)throw Error('Keine Zutaten ausgewählt.');
+ const list=calculate(state,week,today,selectedDays),next=C.clone(state),w=next.shopping[week]??=emptyWeek();
+ for(const entry of entries){
+   const row=list.items.find(x=>x.key===entry.key);
+   if(!row||row.signature!==entry.signature||row.quantityStale)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
+   if(exclude)w.excluded[row.key]=row.signature;else delete w.excluded[row.key];
+ }
+ return C.validate(next);
+}
+function articleAmounts(items){
+ const parts=new Map();
+ for(const x of items){
+   const u=unitInfo(x.unit),row=parts.get(u.key)||{unit:u.unit,total:null,unknown:0};
+   if(x.amount!==null)row.total=(row.total??0)+x.amount*u.factor;
+   row.unknown+=x.unknown||Number(x.amount===null);
+   parts.set(u.key,row);
+ }
+ return [...parts.values()].map(({unit,total,unknown})=>{
+   const large=unit==='g'&&total>=1000?'kg':unit==='ml'&&total>=1000?'l':null;
+   return {amount:total===null?null:rounded(total/(large?1000:1)),unit:large||unit,unknown};
+ });
+}
+function articleGroups(list){
+ return groupItems([...list.items.filter(x=>!x.excluded),...list.extras.map(x=>({...x,extra:true}))]).map(g=>({...g,parts:articleAmounts(g.items)}));
+}
+function articleQuantity(parts){
+ return parts.map(x=>quantity(x.amount,x.unit,x.unknown)).join(' + ');
+}
+function exportText(list){
+ return articleGroups(list).map(g=>g.items.every(x=>x.extra&&x.amount===null&&!x.unit)?g.name:g.name+' – '+articleQuantity(g.parts)).join('\n');
+}
+// One line per food. Mixed units are retained, never converted across dimensions.
+// Bring parses this text itself; the preview and live device test remain necessary.
+function bringRows(list,drive=false){
+ return articleGroups(list).map(g=>{
+   const first=g.parts[0],known=g.parts.filter(x=>x.amount!==null),open=g.parts.some(x=>x.unknown);
+   const amount=known.map(x=>[num(x.amount),x.unit].filter(Boolean).join(' ')).join(' + ');
+   let value;
+   if(g.parts.length>1)value=[amount,g.name].filter(Boolean).join(' ')+(open?' ('+g.parts.filter(x=>x.unknown).map(x=>'Menge offen'+(x.unit?' '+x.unit:'')).join(' + ')+')':'');
+   else value=[amount,g.name].filter(Boolean).join(' ')+(open&&(!drive||first.amount!==null||first.unit)&&!g.items.every(x=>x.extra&&x.amount===null&&!x.unit)?(first.amount!==null?' (weitere Menge offen)':' (Menge offen'+(first.unit?' '+first.unit:'')+')'):'');
+   return {key:g.key,text:value};
+ });
+}
  function bringText(list){return bringRows(list).map(x=>x.text).join('\n');}
  function shortRecipeName(value,max=44){
    const full=clean(value),chars=Array.from(full);if(chars.length<=max)return full;
    const prefix=chars.slice(0,max-1).join(''),last=prefix.lastIndexOf(' ');
    return (last>=Math.floor(max*0.6)?prefix.slice(0,last):prefix).trimEnd()+'…';
  }
- return {calculate,setExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,bringRows,bringText,shortRecipeName};
+ return {calculate,eligibleDays,setExcluded,setGroupExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,groupItems,articleAmounts,articleGroups,articleQuantity,bringRows,bringText,shortRecipeName};
 });
