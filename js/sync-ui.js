@@ -106,7 +106,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(k[0]==='p'){
      const type={cook:'Kochen',warm:'Aufwärmen',out:'Auswärts',free:'Kein Kochtag',baguette:'Baguette'}[v.type];
      const name=source.recipes.find(r=>r.id===v.recipeId)?.name||v.recipeId||v.text||'';
-     return [type,name,v.portions?v.portions+' Portionen':'',v.sourceDate?'vom '+v.sourceDate:'',C.mealStatus[v.type]?.options[v[C.mealStatus[v.type]?.key]]||'',v.note].filter(Boolean).join(' · ');
+     return [type,name,v.portions?v.portions+' Portionen':'',v.sourceDate?'vom '+v.sourceDate:'',C.mealStatus[v.type]?.options[v[C.mealStatus[v.type]?.key]]||'',v.purchaseStatus?C.purchaseLabels[v.purchaseStatus]:'',v.note].filter(Boolean).join(' · ');
    }
    return [v.name,v.category,v.basePortions+' Basisportionen',v.minutes===null?'':v.minutes+' Min. gesamt',v.activeMinutes===null?'':v.activeMinutes+' Min. aktiv',...v.ingredients.map(i=>[i.amount??'',i.unit,i.name].filter(x=>x!=='').join(' ')),v.tags.join(', '),v.source,v.sourcePage,v.sourceUrl,v.notes].filter(Boolean).join('\n');
  }
@@ -188,7 +188,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    const available=meta&&auth&&!offline&&inboxCache?.fileId===meta.fileId?inboxCache.records.filter(x=>!Object.hasOwn(receipts,x.proposal.importId)).length:0;
    $('inboxBanner').hidden=available===0;
    $('inboxBannerText').textContent=available===1?'1 neuer Rezeptvorschlag im Eingang':available+' neue Rezeptvorschläge im Eingang';
-   $('openRecipeImport').textContent=available?'Rezepte importieren ('+available+')':'Rezepte importieren';
+   $('openRecipeImport').textContent=available?'Google-Rezepteingang ('+available+')':'Google-Rezepteingang öffnen';
    const current=meta?.device||$('syncDevice').value;
    $('ratingLabelA').textContent=nameFor('A')+(current==='A'?' (Du)':'');
    $('ratingLabelB').textContent=nameFor('B')+(current==='B'?' (Du)':'');

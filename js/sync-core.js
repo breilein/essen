@@ -55,6 +55,9 @@ function diff(before,after){
  // Guard all preference slots atomically when creating or deleting a recipe.
  const guard=new Set();
  for(const k of keys)if(k.startsWith('r:')&&((val(a,k)===null)!==(val(b,k)===null)))for(const prefix of ['r','f','a','b'])guard.add(prefix+k.slice(1));
+ // A linked reheating day's replacement must not race with a changed shopping
+ // status of its cooking day on the other device.
+ for(const k of keys)if(k.startsWith('p:')){const old=val(a,k),next=val(b,k);if(old?.sourceDate&&next?.sourceDate!==old.sourceDate)guard.add('p:'+old.sourceDate);}
  return [...new Set([...keys,...guard])].sort().filter(k=>guard.has(k)||!eq(val(a,k),val(b,k))).map(key=>({key,before:val(a,key),after:val(b,key)}));
 }
 function checkValue(k,v){

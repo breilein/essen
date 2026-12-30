@@ -68,7 +68,7 @@ function renderWeek(){
    const title=!p?'Gericht einplanen':r?r.name:p.text||({warm:'Reste aufwärmen',out:'Auswärts essen',free:'Keine eigene Zubereitung',baguette:'Baguette'}[p.type]||'Kochen');
    let detail=!p?'Noch offen':mealTypes[p.type]+(p.type==='cook'?' · '+p.portions+' Portionen'+(r?.minutes?' · '+r.minutes+' Min.':''):p.type==='warm'&&p.sourceDate?' · vom Vortag':'');
    const info=node('span','meal-info');info.append(node('span','meal-title',title),node('span','meal-detail'+(p?' meal-'+p.type:''),detail));if(p&&['cook','warm'].includes(p.type)){if(!r?.ingredients.length)info.append(node('span','recipe-ingredient-status missing','⚠️ Zutaten fehlen'));if(r&&!r.notes.trim())info.append(node('span','recipe-ingredient-status missing','⚠️ Rezept fehlt'));}if(p?.note)info.append(node('span','note',p.note));const cooked=state.cooked[d];if(cooked)info.append(node('span','day-badge cooked-badge','✓ Gekocht: '+cooked.name));else if(past)info.append(node('span','day-badge',p?'Vergangen · geplant':'Vergangen · offen'));
-   const arrow=node('span','row-action',p?'›':'+');arrow.setAttribute('aria-hidden','true');b.append(info,arrow);b.setAttribute('aria-label',dayFull.format(C.date(d))+': '+title+', '+detail+(r&&['cook','warm'].includes(p.type)?(r.ingredients.length?', Zutaten vorhanden':', Zutaten fehlen'):'')+(cooked?', Gekocht: '+cooked.name:past?(p?', Vergangen, geplant':', Vergangen und offen'):''));b.addEventListener('click',()=>openPlan(d));head.append(box,b);card.append(head);
+   const arrow=node('span','row-action',p?'›':'+');arrow.setAttribute('aria-hidden','true');b.append(info);if(!p)b.append(arrow);b.setAttribute('aria-label',dayFull.format(C.date(d))+': '+title+', '+detail+(r&&['cook','warm'].includes(p.type)?(r.ingredients.length?', Zutaten vorhanden':', Zutaten fehlen'):'')+(cooked?', Gekocht: '+cooked.name:past?(p?', Vergangen, geplant':', Vergangen und offen'):''));b.addEventListener('click',()=>openPlan(d));head.append(box,b);if(p){const badge=purchaseBadge(d);head.classList.add('has-purchase');head.append(badge);}card.append(head);
    if(r&&['cook','warm'].includes(p.type)){
      const actions=node('div','day-recipe-actions'),source=p.type==='warm'&&p.sourceDate?state.plan[p.sourceDate]:null;
      const linked=source?.type==='cook'&&source.recipeId===r.id,portions=p.type==='cook'?p.portions:linked?source.portions:r.basePortions;
@@ -85,67 +85,65 @@ function renderWeek(){
    $('days').append(card);
  });
 }
-// A10: draft is kept in memory only. Existing storage and the shared event pipeline
-// are used exactly once, after the selected groups have been revalidated.
+// Status is shared by a linked cooking and reheating day.
+const purchaseLines={notSent:['nicht bei','bring!'],sent:['bereits bei','bring!'],without:['ohne','bring!'],purchased:['eingekauft']};
+let purchaseDate=null;
+function purchaseBadge(d){
+ const value=C.purchaseStatus(state,d),badge=node('button','purchase-badge purchase-'+value);badge.type='button';
+ badge.setAttribute('aria-label','Einkaufsstatus: '+C.purchaseLabels[value]+' ändern');
+ for(const line of purchaseLines[value])badge.append(node('span','',line));
+ badge.addEventListener('click',()=>{purchaseDate=d;$('purchaseDay').textContent=dayFull.format(C.date(d))+(C.purchaseTarget(state,d)!==d?' · Status des Kochtags':'');$('purchaseValue').value=C.purchaseStatus(state,d);$('purchaseDialog').showModal();});return badge;
+}
+$('purchaseForm').addEventListener('submit',async e=>{e.preventDefault();try{await persist(C.setPurchaseStatus(state,purchaseDate,$('purchaseValue').value));$('purchaseDialog').close();announce('Einkaufsstatus gespeichert.');}catch(err){announce(err.message,true);}});
 const suggestions=window.MealSuggestions;
 let proposal=null,proposalGeneration=-1,proposalBusy=false,proposalVariant=0;
-function suggestionSelection(){
- const selected=[...$('suggestRows').querySelectorAll('input:checked')].map(e=>proposal.groups[Number(e.value)]);
- const count=selected.reduce((sum,g)=>sum+1+Number(g.warmDate!==null),0);
- $('suggestSelection').textContent=count?count+' Tage ausgewählt · '+selected.length+' Kochtage':'Keine Vorschläge ausgewählt';
- $('suggestApply').disabled=proposalBusy||!count;
- return selected;
-}
-function renderSuggestions(){
- setError('suggestError');const today=C.key(new Date()),w=C.isoWeek(week);
- $('suggestWeek').textContent='KW '+w.week+' · '+w.year+' | '+df.format(C.date(week))+' – '+df.format(C.date(C.add(week,6)));
- proposal=suggestions.generate(state,week,today,{maxMinutes:Number($('suggestMaxTime').value)||null,leftovers:$('suggestLeftovers').checked,variant:proposalVariant});
- proposalGeneration=generation;
- const rows=$('suggestRows');rows.replaceChildren();
- const summary=[];
- if(!proposal.openCount)summary.push('Keine freien Tage ab heute in dieser KW.');
- else if(!proposal.eligibleCount)summary.push('Keine passenden Gerichte mit Zutaten. Ergänze Zutaten oder ändere das Zeitlimit.');
- else if(!proposal.groups.length)summary.push('Keine weiteren unterschiedlichen Gerichte für diese Woche gefunden.');
- else summary.push(proposal.openCount+' freie Tage · '+proposal.groups.length+' Kochvorschläge.');
- if(proposal.unfilled.length&&proposal.groups.length)summary.push('Offen bleiben: '+proposal.unfilled.map(d=>dayFull.format(C.date(d))).join(', ')+'.');
- if(proposal.missingIngredients)summary.push(proposal.missingIngredients+' Gerichte ohne Zutaten werden nicht vorgeschlagen.');
- if(proposal.options.maxMinutes!==null)summary.push('Gerichte ohne bekannte Gesamtzeit werden beim Zeitlimit ausgelassen.');
- $('suggestSummary').textContent=summary.join(' ');
- for(const [i,g] of proposal.groups.entries()){
-   const r=recipe(g.recipeId),row=node('article','suggest-row'),label=node('label','check'),check=node('input'),body=node('span');
-   check.type='checkbox';check.checked=true;check.value=String(i);check.dataset.date=g.date;
-   body.append(node('span','suggest-date',dayFull.format(C.date(g.date))),node('strong','',r.name),node('span','hint',categoryIcons[r.category]+' '+r.category+' · '+g.portions+' Portionen'));
-   label.append(check,body);row.append(label);
-   if(g.warmDate)row.append(node('p','hint','♨️ '+dayFull.format(C.date(g.warmDate))+': Aufwärmen / Reste'));
-   row.append(node('p','hint',g.reasons[0]||'Passendes Gericht'));
-   const details=node('details'),reason=node('ul');details.append(node('summary','','Warum dieses Gericht?'));
-   for(const text of g.reasons)reason.append(node('li','',text));
-   const w=state.wishes[r.id];
-   if(w?.A||w?.B)reason.append(node('li','','Gewünscht von '+[w.A?personName('A'):null,w.B?personName('B'):null].filter(Boolean).join(' und ')));
-   details.append(reason);row.append(details);rows.append(row);
+const selectedSuggestionDays=()=>[...$('suggestDays').querySelectorAll('input:checked')].map(e=>e.value);
+function existingMeal(d){const p=state.plan[d];return p?(recipe(p.recipeId)?.name||p.text||mealTypes[p.type]):'Noch offen';}
+function renderSuggestionDays(){
+ const today=C.key(new Date()),last=C.add(today,6);$('suggestWeek').textContent=df.format(C.date(today))+' – '+df.format(C.date(last));
+ $('suggestDays').replaceChildren();
+ for(const d of suggestions.rollingDays(today)){
+  const label=node('label','suggest-day check'),check=node('input'),body=node('span'),lock=suggestions.lockReason(state,d,today);
+  check.type='checkbox';check.value=d;check.dataset.date=d;check.disabled=!!lock;body.append(node('strong','',dayFull.format(C.date(d))),node('span','',existingMeal(d)),node('span','hint',lock||(state.plan[d]?C.purchaseLabels[C.purchaseStatus(state,d)]:'Frei')));
+  label.append(check,body);$('suggestDays').append(label);
  }
- $('suggestAlternative').disabled=!proposal.groups.length;
+}
+function suggestionSelection(){
+ const chosen=selectedSuggestionDays();$('suggestSelection').textContent=chosen.length+' von maximal 2 Tagen ausgewählt';
+ for(const e of $('suggestDays').querySelectorAll('input'))e.disabled=proposalBusy||!!suggestions.lockReason(state,e.value,C.key(new Date()))||(!e.checked&&chosen.length>=2);
+ $('suggestGenerate').disabled=proposalBusy||!chosen.length;$('suggestApply').disabled=proposalBusy||!proposal||!!proposal.unfilled.length;
+ $('suggestAlternative').disabled=proposalBusy||!proposal||!proposal.groups.length;
+ return chosen;
+}
+function invalidateProposal(){proposal=null;$('suggestRows').replaceChildren();$('suggestSummary').textContent='Wähle einen oder zwei Tage und berechne Vorschläge.';setError('suggestError');suggestionSelection();}
+function renderSuggestions(){
+ setError('suggestError');proposal=null;$('suggestRows').replaceChildren();
+ try{
+ const today=C.key(new Date());proposal=suggestions.generateSelected(state,today,selectedSuggestionDays(),{maxMinutes:Number($('suggestMaxTime').value)||null,leftovers:$('suggestLeftovers').checked,variant:proposalVariant});proposalGeneration=generation;
+ $('suggestSummary').textContent=proposal.unfilled.length?'Nicht für alle gewählten Tage ein anderes passendes Gericht gefunden. Bitte Auswahl oder Zeitlimit ändern.':'Prüfe die Vorschläge und bestätige die Änderungen.';
+ for(const g of proposal.groups){
+  const r=recipe(g.recipeId),row=node('article','suggest-row');
+  row.append(node('span','suggest-date',dayFull.format(C.date(g.date))),node('p','hint','Bisher: '+existingMeal(g.date)),node('strong','','Neu: '+r.name),node('span','hint',categoryIcons[r.category]+' '+r.category+' · '+g.portions+' Portionen'));
+  if(g.warmDate)row.append(node('p','hint',dayFull.format(C.date(g.warmDate))+' · Bisher: '+existingMeal(g.warmDate)+' · Neu: ♨️ Aufwärmen / Reste'));
+  const details=node('details'),reason=node('ul');details.append(node('summary','','Warum dieses Gericht?'));for(const t of g.reasons)reason.append(node('li','',t));details.append(reason);row.append(details);$('suggestRows').append(row);
+ }
+ }catch(e){setError('suggestError',e.message);$('suggestSummary').textContent='';}
  suggestionSelection();
 }
-$('weekSuggestions').addEventListener('click',()=>{proposalVariant=0;renderSuggestions();$('suggestDialog').showModal();});
+$('weekSuggestions').addEventListener('click',()=>{proposalVariant=0;renderSuggestionDays();invalidateProposal();$('suggestDialog').showModal();});
 $('suggestGenerate').addEventListener('click',()=>{proposalVariant=0;renderSuggestions();});
 $('suggestAlternative').addEventListener('click',()=>{proposalVariant=(proposalVariant+1)%3;renderSuggestions();});
-for(const key of ['suggestMaxTime','suggestLeftovers'])$(key).addEventListener('change',()=>{proposalVariant=0;renderSuggestions();});
-$('suggestRows').addEventListener('change',suggestionSelection);
+for(const key of ['suggestMaxTime','suggestLeftovers'])$(key).addEventListener('change',()=>{proposalVariant=0;invalidateProposal();});
+$('suggestDays').addEventListener('change',invalidateProposal);
 $('suggestApply').addEventListener('click',async()=>{
- if(proposalBusy||!proposal)return;
- setError('suggestError');
+ if(proposalBusy||!proposal)return;setError('suggestError');
  try{
-   if(proposalGeneration!==generation||proposal.week!==week||proposal.today!==C.key(new Date())||store.hasChanged())throw Error('Der Datenstand oder Tag hat sich geändert. Bitte Vorschläge neu berechnen (bei anderem Fenster zuerst App neu laden).');
-   const groups=suggestionSelection();
-   const next=suggestions.apply(state,week,proposal.today,groups,proposal.options);
-   proposalBusy=true;suggestionSelection();
-   for(const key of ['suggestGenerate','suggestAlternative','suggestMaxTime','suggestLeftovers'])$(key).disabled=true;
-   for(const e of $('suggestRows').querySelectorAll('input'))e.disabled=true;
-   await persist(next);
-   $('suggestDialog').close();announce('Ausgewählte Wochenvorschläge wurden eingeplant.');
+  if(proposalGeneration!==generation||proposal.today!==C.key(new Date())||store.hasChanged())throw Error('Der Datenstand oder Tag hat sich geändert. Bitte neu berechnen (bei anderem Fenster App neu laden).');
+  const next=suggestions.applySelected(state,proposal.today,selectedSuggestionDays(),proposal.groups,proposal.options);
+  if(proposal.selected.some(d=>state.plan[d])&&!confirm('Die bisherige Planung der ausgewählten Tage durch die Vorschläge ersetzen?'))return;
+  proposalBusy=true;suggestionSelection();await persist(next);$('suggestDialog').close();announce('Ausgewählte Wochenvorschläge wurden eingeplant.');
  }catch(e){setError('suggestError',e.message);}
- finally{proposalBusy=false;for(const key of ['suggestGenerate','suggestMaxTime','suggestLeftovers'])$(key).disabled=false;$('suggestAlternative').disabled=!proposal.groups.length;for(const e of $('suggestRows').querySelectorAll('input'))e.disabled=false;suggestionSelection();}
+ finally{proposalBusy=false;suggestionSelection();}
 });
 $('suggestDialog').addEventListener('cancel',e=>{if(proposalBusy)e.preventDefault();});
 function statusOptions(type,name,value){
@@ -202,18 +200,18 @@ function renderIdeas(){
    const section=node('section','idea-group'),heading=node('h3','',group),cards=node('div','idea-grid');section.append(heading,cards);
    for(const idea of entries){
      const existing=I.findExisting(idea,state.recipes),card=node('article','idea-card'),title=node('h4','',idea.name);
-     card.dataset.idea=idea.id;card.append(title,node('p','idea-source',idea.complete?'📋 Mit Zutaten · ca. '+idea.minutes+' Min. · 4 Portionen':'🔗 '+idea.source+' · Zutaten nicht enthalten'));
+     card.dataset.idea=idea.id;card.append(title,node('p','idea-source',idea.complete?'📋 Direkt übernehmbar · ca. '+idea.minutes+' Min. · 4 Portionen':'🔗 '+idea.source));
      if(existing)card.append(node('p','idea-saved','✓ In Sammlung'+(existing.ingredients.length?' · mit Zutaten':' · ohne Zutaten')));
-     const actions=node('div','idea-actions'),add=node('button',existing||idea.complete?'primary':'secondary',existing?'Öffnen':idea.complete?'Rezept übernehmen':'Nur merken (ohne Zutaten)');
+     const actions=node('div','idea-actions'),add=node('button',existing||idea.complete?'primary':'secondary',existing?'Gericht öffnen':idea.complete?'Rezept übernehmen':'Nur merken');
      add.type='button';add.dataset.action='take';
      add.addEventListener('click',()=>{const found=I.findExisting(idea,state.recipes);openRecipe(found?.id||null,false,found?null:idea)});
      if(idea.complete){
        add.classList.add('idea-full-action');actions.append(add);
      }else{
        const open=node('a','secondary idea-original','Originalrezept');open.href=idea.url;open.target='_blank';open.rel='noopener noreferrer';
-       const copy=node('button',existing?'secondary':'primary','Link für Rezeptimport kopieren');copy.type='button';copy.dataset.action='copy';
-       copy.addEventListener('click',()=>{$('ideaLinkText').value=idea.url;$('ideaLinkStatus').textContent='';$('ideaLinkDialog').showModal();});
-       actions.append(open,copy,add);
+       const copy=node('button','primary idea-full-action','Mit ChatGPT aufbereiten');copy.type='button';copy.dataset.action='gpt';copy.addEventListener('click',()=>prepareRecipePrompt(idea.url));
+       if(existing?.ingredients.length){add.classList.add('idea-full-action');actions.append(add,open);}
+       else{actions.append(copy,open);actions.append(add);}
      }
      card.append(actions);cards.append(card);
    }
@@ -225,13 +223,8 @@ $('ideaSearch').addEventListener('input',renderIdeas);
 for(const field of ['ideaGroup','ideaSource','ideaOnlyNew'])$(field).addEventListener('change',renderIdeas);
 for(const [field,values] of [['ideaGroup',I.groups],['ideaSource',I.sources]])for(const value of values){const o=node('option','',value);o.value=value;$(field).append(o)}
 $('ideaTab').textContent='Inspiration ('+I.catalog.length+')';
-$('ideaAll').textContent='Alle ('+I.catalog.length+')';$('ideaComplete').textContent='Mit Zutaten ('+I.catalog.filter(x=>x.complete).length+')';$('ideaWeb').textContent='Webseiten ('+I.catalog.filter(x=>!x.complete).length+')';
+$('ideaAll').textContent='Alle ('+I.catalog.length+')';$('ideaComplete').textContent='Direkt übernehmbar ('+I.catalog.filter(x=>x.complete).length+')';$('ideaWeb').textContent='Online-Rezepte ('+I.catalog.filter(x=>!x.complete).length+')';
 for(const [id,type] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(id).addEventListener('click',()=>{ideaType=type;for(const [key,value] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(key).setAttribute('aria-pressed',String(value===type));renderIdeas();});
-$('ideaImport').addEventListener('click',()=>$('openRecipeImport').click());
-$('ideaCopyLink').addEventListener('click',async()=>{
- try{await navigator.clipboard.writeText($('ideaLinkText').value);$('ideaLinkStatus').textContent='Link kopiert.';}
- catch(e){$('ideaLinkText').focus();$('ideaLinkText').select();$('ideaLinkStatus').textContent='Bitte den markierten Link manuell kopieren.';}
-});
 function renderAll(){renderWeek();renderRecipes();renderIdeas();renderHistory();shopping?.render()}
 window.addEventListener('focus',renderWeek);document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderWeek()});
 function setError(id,msg=''){const e=$(id);e.textContent=msg;e.hidden=!msg}
@@ -254,7 +247,7 @@ function updatePlanIngredients(){
 function planFields(){const t=$('mealType').value;$('mealType').dataset.type=t;$('recipeField').hidden=t!=='cook'&&t!=='warm';$('customField').hidden=t==='cook';$('cookField').hidden=t!=='cook';$('planRecipe').required=t==='cook';$('planRecipe').disabled=t!=='cook'&&t!=='warm';$('planText').disabled=t==='cook';$('portions').required=t==='cook';$('portions').disabled=t!=='cook';const d=C.add(selectedDate,1),p=state.plan[d],blocked=!!p&&p.sourceDate!==selectedDate;$('nextWarm').disabled=blocked;if(blocked)$('nextWarm').checked=false;$('nextHint').textContent=blocked?'Der Folgetag ist bereits belegt und bleibt unverändert.':'Folgetag: '+dayFull.format(C.date(d))+' (auch über die Wochengrenze).';updatePlanIngredients()}
 function openPlan(d){selectedDate=d;const p=state.plan[d];$('planTitle').textContent=dayFull.format(C.date(d));$('mealType').value=p?.type||'cook';planStatus($('mealType').value,p?.[C.mealStatus[p?.type]?.key]);fillRecipeSelect(p?.recipeId);$('planText').value=p?.text||'';$('portions').value=p?.portions||4;$('nextWarm').checked=p?C.linkedNext(state.plan,d):true;$('planNote').value=p?.note||'';$('removePlan').hidden=!p;setError('planError');$('planIngredients').open=false;$('planPreparation').open=false;planFields();$('planConfirmCook').hidden=d>C.key(new Date())||(!state.cooked[d]&&p?.type!=='cook');$('planConfirmCook').textContent=state.cooked[d]?'Kochbestätigung ansehen':'Tatsächlich gekocht bestätigen';$('planDialog').showModal()}
 $('mealType').addEventListener('change',()=>{planStatus($('mealType').value);planFields()});$('planRecipe').addEventListener('change',updatePlanIngredients);$('portions').addEventListener('input',updatePlanIngredients);
-$('planForm').addEventListener('submit',async e=>{e.preventDefault();const type=$('mealType').value;let r=type==='cook'||type==='warm'?$('planRecipe').value||null:null;const previous=state.plan[selectedDate];let sourceDate=null;if(type==='warm'&&previous?.sourceDate&&previous.recipeId===r)sourceDate=previous.sourceDate;const entry={type,recipeId:r,text:type==='cook'?'':$('planText').value.trim(),portions:type==='cook'?Number($('portions').value):null,note:$('planNote').value.trim(),sourceDate};const status=$('planStatus').querySelector('select,input:checked');if(status?.value&&C.mealStatus[type])entry[C.mealStatus[type].key]=status.value;try{await persist(C.saveDay(state,selectedDate,entry,type==='cook'&&$('nextWarm').checked));$('planDialog').close();announce('Wochenplan gespeichert.')}catch(err){setError('planError',err.message)}});
+$('planForm').addEventListener('submit',async e=>{e.preventDefault();const type=$('mealType').value;let r=type==='cook'||type==='warm'?$('planRecipe').value||null:null;const previous=state.plan[selectedDate];let sourceDate=null;if(type==='warm'&&previous?.sourceDate&&previous.recipeId===r)sourceDate=previous.sourceDate;const entry={type,recipeId:r,text:type==='cook'?'':$('planText').value.trim(),portions:type==='cook'?Number($('portions').value):null,note:$('planNote').value.trim(),sourceDate};const status=$('planStatus').querySelector('select,input:checked');if(status?.value&&C.mealStatus[type])entry[C.mealStatus[type].key]=status.value;try{const withNext=type==='cook'&&$('nextWarm').checked;const changed=previous&&(!['type','recipeId','text','portions','sourceDate','baguetteStatus'].every(k=>previous[k]===entry[k])||C.linkedNext(state.plan,selectedDate)!==withNext);if(changed&&['sent','purchased'].includes(C.purchaseStatus(state,selectedDate))&&!confirm('Der Einkaufsstatus ist bereits bei bring! oder eingekauft. Planung trotzdem ändern?'))return;await persist(C.saveDay(state,selectedDate,entry,withNext));$('planDialog').close();announce('Wochenplan gespeichert.')}catch(err){setError('planError',err.message)}});
 $('removePlan').addEventListener('click',async()=>{if(!confirm(C.linkedNext(state.plan,selectedDate)?'Kochtag und verknüpften Aufwärmtag löschen?':'Diesen Eintrag löschen?'))return;try{await persist(C.removeDay(state,selectedDate));$('planDialog').close();announce('Eintrag gelöscht.')}catch(e){setError('planError',e.message)}});
 let ingredientCounter=0;
 let cookEditing=null,historyLimit=40;
@@ -381,26 +374,30 @@ $('ingredientRows').addEventListener('input',updateRecipePreview);
 $('recipeBase').addEventListener('input',updateRecipePreview);$('previewPortions').addEventListener('input',updateRecipePreview);
 $('recipeUrl').addEventListener('input',updateRecipeLink);
  $('recipeGpt').addEventListener('click',()=>{
- const url=$('recipeUrl').value.trim();if(!url||!C.safeUrl(url)){setError('recipeError','Bitte zuerst einen gültigen öffentlichen Rezeptlink eintragen.');$('recipeUrl').focus();return;}
+ const url=$('recipeUrl').value.trim();if(!url||!C.safeUrl(url)){setError('recipeError','Bitte zuerst einen gültigen öffentlichen Rezeptlink eintragen.');$('recipeUrl').focus();return;}prepareRecipePrompt(url);});
+ function prepareRecipePrompt(url){
  const example={format:'wochenmenue-rezepte-v1',records:[{importId:'recipe-'+id(),name:'',category:'Sonstiges',basePortions:null,minutes:null,activeMinutes:null,source:'',sourceUrl:url,sourcePage:'',ingredients:[{name:'',amount:null,unit:''}],tags:[],notes:'',warnings:[]}]};
  $('recipeGptPrompt').value='Bitte lies dieses öffentlich zugängliche Rezept: '+url+'\nErstelle genau ein JSON-Rezeptpaket für Unser Wochenmenü, nach dem folgenden Schema. Nutze nur belegte Zutaten, Mengen und Basisportionen; unbekannte Zahlen null, unklare Angaben in warnings. Fasse die Zubereitung in eigenen Worten als kurze nummerierte Schritte zusammen, ohne den Originaltext zu kopieren. Wenn der Link nicht zugänglich ist, frage nach dem Rezepttext und erfinde nichts. Kategorien: '+C.categories.join(', ')+'. Gib ausschließlich einen einzigen Markdown-Codeblock mit Sprache json aus (drei Backticks und json, dann das gültige JSON-Objekt, am Ende drei Backticks). Keine zusätzlichen Sätze. Benutze keine HTML-Leerzeichen wie &#x20; und keine Markdown-Zeilenumbrüche mit Backslashes; JSON-Strings korrekt escapen, insbesondere keine Backslashes vor dem Doppelpunkt eines Links. Fülle alle Felder sinnvoll aus, ersetze Beispielwerte und behalte die Import-ID bei.\n'+JSON.stringify(example,null,2);
  $('recipeGptCopy').textContent='Auftrag kopieren';$('recipeGptStatus').textContent='Auftrag wird kopiert …';$('recipeGptDialog').showModal();
  // Invoke clipboard writing directly from the user gesture, without a second
  // click or background access. If the browser denies it, keep manual copying.
- copyRecipePrompt(true);});
+ copyRecipePrompt(true);const link=$('recipeGptOpen');link.href='https://chatgpt.com/?q='+encodeURIComponent($('recipeGptPrompt').value);link.click();}
  async function copyRecipePrompt(automatic=false){
    const field=$('recipeGptPrompt'),value=field.value,current=()=>$('recipeGptDialog').open&&field.value===value;
    try{
      await navigator.clipboard.writeText(value);
-     if(current()){$('recipeGptCopy').textContent='Erneut kopieren';$('recipeGptStatus').textContent=(automatic?'Automatisch kopiert.':'Kopiert.')+' Öffne ChatGPT und füge den Auftrag dort ein.';}
+     if(current()){$('recipeGptCopy').textContent='Erneut kopieren';$('recipeGptStatus').textContent=(automatic?'Automatisch kopiert.':'Kopiert.')+' ChatGPT wurde angefordert. Falls der Auftrag dort fehlt, füge ihn ein.';}
    }catch(e){
      if(current()){field.focus();field.select();$('recipeGptCopy').textContent='Auftrag kopieren';$('recipeGptStatus').textContent='Kopieren nicht erlaubt. Versuche „Auftrag kopieren“ oder kopiere den markierten Text manuell.';}
    }
  }
  $('recipeGptCopy').addEventListener('click',()=>copyRecipePrompt());
- $('recipeGptImport').addEventListener('click',()=>{if(!mayCloseRecipe())return;$('recipeGptDialog').close();$('recipeDialog').close();showView('recipe');recipeImporter.openClipboard();});
+ $('recipeGptImport').addEventListener('click',()=>{if($('recipeDialog').open&&!mayCloseRecipe())return;$('recipeGptDialog').close();if($('recipeDialog').open)$('recipeDialog').close();showView('recipe');recipeImporter.openClipboard();});
 $('removeRecipe').addEventListener('click',async()=>{if(Object.values(state.plan).some(p=>p.recipeId===selectedRecipe)){setError('recipeError','Das Gericht wird noch im Wochenplan verwendet. Entferne zuerst die zugehörigen Einträge.');return}if(!confirm('Dieses Gericht löschen?'))return;try{let next=C.clone(state);next.recipes=next.recipes.filter(r=>r.id!==selectedRecipe);delete next.wishes[selectedRecipe];await persist(C.validate(next));$('recipeDialog').close();announce('Gericht gelöscht.')}catch(e){setError('recipeError',e.message)}});
-document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='suggestDialog'&&proposalBusy)return;if(b.dataset.close!=='recipeDialog'||mayCloseRecipe())$(b.dataset.close).close();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$('newRecipe').addEventListener('click',()=>{showRecipeTab(false);openRecipe(null,false)});$('addFromPlan').addEventListener('click',()=>openRecipe(null,true));$('recipeSearch').addEventListener('input',renderRecipes);$('recipeFilter').addEventListener('change',renderRecipes);$('recipeUseFilter').addEventListener('change',renderRecipes);
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close==='suggestDialog'&&proposalBusy)return;if(b.dataset.close!=='recipeDialog'||mayCloseRecipe())$(b.dataset.close).close();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$('newRecipe').addEventListener('click',()=>{$('newRecipeUrl').value='';setError('newRecipeError');$('newRecipeDialog').showModal();});
+$('newRecipeManual').addEventListener('click',()=>{$('newRecipeDialog').close();showRecipeTab(false);openRecipe(null,false);});
+$('newRecipePaste').addEventListener('click',()=>{$('newRecipeDialog').close();recipeImporter.openClipboard();});
+$('newRecipeGpt').addEventListener('click',()=>{const url=$('newRecipeUrl').value.trim();if(!url||!C.safeUrl(url)){setError('newRecipeError','Bitte einen gültigen öffentlichen Rezeptlink eingeben.');return;}$('newRecipeDialog').close();prepareRecipePrompt(url);});$('addFromPlan').addEventListener('click',()=>openRecipe(null,true));$('recipeSearch').addEventListener('input',renderRecipes);$('recipeFilter').addEventListener('change',renderRecipes);$('recipeUseFilter').addEventListener('change',renderRecipes);
 $('recipeDialog').addEventListener('cancel',e=>{if(!mayCloseRecipe())e.preventDefault();});
 $('recipeDialog').addEventListener('close',()=>{if(returnToWeek){const day=returnToWeek;returnToWeek=null;showView('week');const b=$('days').querySelector('.day[data-date="'+day+'"] .day-recipe-link')||$('days').querySelector('.day-main[data-date="'+day+'"]');b?.scrollIntoView({block:'center'});b?.focus({preventScroll:true});}});
 function changeWeek(delta){showPast=delta!==0;week=delta===0?C.monday(C.key(new Date())):C.add(week,delta);renderWeek();shopping?.render()}

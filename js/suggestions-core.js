@@ -40,7 +40,7 @@ function available(state,d){return !state.plan[d]&&!state.cooked[d];}
 function eligible(r,options){return r.ingredients.length>0&&(options.maxMinutes===null||(r.minutes!==null&&r.minutes<=options.maxMinutes));}
 function distance(a,b){return Math.round((Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000);}
 function recipeKey(r){return normalized(r.name);}
-function context(state,week,today){
+function context(state,week,today,exclude=new Set()){
  const byId=new Map(state.recipes.map(r=>[r.id,r]));
  const history=new Map(),fixed=[],usedNames=new Set(),end=C.add(week,6);
  for(const [d,h] of Object.entries(state.cooked)){
@@ -50,6 +50,7 @@ function context(state,week,today){
   if(d>=week&&d<=end)usedNames.add(recipeKey(byId.get(id)||h));
  }
  for(const [d,p] of Object.entries(state.plan)){
+  if(exclude.has(d))continue;
   const r=byId.get(p.recipeId);
   if(!r||!['cook','warm'].includes(p.type))continue;
   if(d>=today&&d>=week&&d<=end)usedNames.add(recipeKey(r));
@@ -115,5 +116,46 @@ function apply(state,week,today,groups,rawOptions={}){
  }
  return C.validate(copy);
 }
-return {generate,apply,seasonal,allowRemainder};
+function rollingDays(today){if(!C.validDate(today))throw Error('Ungültiger Tag.');return Array.from({length:7},(_,i)=>C.add(today,i));}
+function lockReason(state,d,today){
+ if(state.cooked[d])return 'Bereits gekocht';
+ if(C.purchaseStatus(state,d)==='purchased')return 'Eingekauft';
+ if(C.linkedNext(state.plan,d)){const n=C.add(d,1);if(!rollingDays(today).includes(n)||state.cooked[n]||C.purchaseStatus(state,n)==='purchased')return 'Verknüpfter Aufwärmtag geschützt';}
+ return '';
+}
+function validateSelection(state,today,days){
+ if(!Array.isArray(days)||days.length<1||days.length>2||new Set(days).size!==days.length)throw Error('Bitte einen oder zwei Tage auswählen.');
+ const allowed=rollingDays(today),chosen=new Set(days);
+ for(const d of days){
+  if(!allowed.includes(d)||lockReason(state,d,today))throw Error('Ein ausgewählter Tag ist geschützt oder liegt außerhalb der nächsten 7 Tage.');
+  if(C.linkedNext(state.plan,d)&&!chosen.has(C.add(d,1)))throw Error('Bitte auch den verknüpften Aufwärmtag auswählen; sonst bleibt der Kochtag unverändert.');
+ }
+ return [...chosen].sort();
+}
+function generateSelected(state,today,days,rawOptions={}){
+ const selected=validateSelection(state,today,days),options=validateOptions(rawOptions),ctx=context(state,today,today,new Set(selected)),pool=state.recipes.filter(r=>eligible(r,options)),groups=[],covered=new Set(),proposed=[];
+ for(const d of selected){
+  if(covered.has(d))continue;
+  const next=C.add(d,1),pair=options.leftovers&&selected.includes(next)&&!covered.has(next);
+  const old=state.plan[d]?.recipeId;
+  const candidates=pool.filter(r=>r.id!==old&&!ctx.usedNames.has(recipeKey(r))).map(r=>{const rank=rate(r,d,state,ctx,proposed),warm=pair&&allowRemainder(r)&&state.plan[next]?.recipeId!==r.id;return {r,...rank,warm,score:rank.score+(warm?3:0)};}).sort((a,b)=>b.score-a.score||a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id));
+  if(!candidates.length)continue;
+  const rank=candidates[options.variant%Math.min(3,candidates.length)],warmDate=rank.warm?next:null;
+  groups.push({date:d,recipeId:rank.r.id,warmDate,portions:warmDate?4:2,reasons:rank.why});covered.add(d);if(warmDate)covered.add(warmDate);
+  ctx.usedNames.add(recipeKey(rank.r));proposed.push({date:d,recipe:rank.r});
+ }
+ return {today,selected,options,groups,unfilled:selected.filter(d=>!covered.has(d))};
+}
+function applySelected(state,today,days,groups,rawOptions={}){
+ const fresh=generateSelected(state,today,days,rawOptions);
+ if(fresh.unfilled.length||JSON.stringify(fresh.groups)!==JSON.stringify(groups))throw Error('Nicht alle Tage sind befüllbar oder die Daten haben sich geändert. Bitte neu berechnen.');
+ const next=C.clone(state);
+ for(const d of fresh.selected)delete next.plan[d];
+ for(const g of groups){
+  next.plan[g.date]={type:'cook',recipeId:g.recipeId,text:'',note:'',portions:g.portions,sourceDate:null};
+  if(g.warmDate)next.plan[g.warmDate]={type:'warm',recipeId:g.recipeId,text:'',note:'',portions:null,sourceDate:g.date};
+ }
+ return C.validate(next);
+}
+return {generate,apply,seasonal,allowRemainder,rollingDays,lockReason,generateSelected,applySelected};
 });

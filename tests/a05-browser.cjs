@@ -119,6 +119,8 @@ async function edit(page,field,value){
    const a=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true}),b=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true});
    await stub(a,'A');await stub(b,'B');const p=await a.newPage(),q=await b.newPage(),errors=[];
    [p,q].forEach(page=>page.on('pageerror',err=>errors.push(err.message)));
+   // The shopping day disappears at 13:00; use a fixed morning for repeatable CI.
+   await Promise.all([p,q].map(page=>page.clock.setFixedTime(new Date('2026-12-28T10:00:00Z'))));
    await setup(p,url,'A');assert.deepEqual(await p.evaluate(()=>window.__lastAuth),{prompt:'select_account'});
    assert.equal(await p.evaluate(()=>window.__scope),'https://www.googleapis.com/auth/drive.file');
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('wochenmenue-a05-config')).accountHint),'a@example.invalid');
@@ -163,7 +165,7 @@ async function edit(page,field,value){
    const proposal={importId:'fake-browser-import-1',name:'Import Browser Test',category:'Vegetarisch',minutes:20,source:'Nur Test',basePortions:2,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'- Testschritt'};
    const other={...proposal,importId:'fake-browser-import-2',name:'Verwerf-Test',warnings:['Prüfen']};
    const row=x=>[x.importId,x.name,JSON.stringify(x),x.source,''];
-   await nav(p,'recipe');await p.locator('#openRecipeImport').click();
+   await nav(p,'recipe');await p.locator('#newRecipe').click();if(!await p.locator('#newRecipeDialog details').evaluate(x=>x.open))await p.locator('#newRecipeDialog details summary').click();await p.locator('#openRecipeImport').click();
    await p.locator('#inboxCreate').waitFor({state:'visible'});await p.locator('#inboxCreate').click();await waitText(p,'#importStatus','0 neue Vorschläge');
    inboxRows.push(row(proposal),row(other));
    // After a fresh sign-in the inbox is automatically noticed without accepting any proposal.
@@ -175,7 +177,7 @@ async function edit(page,field,value){
    assert.equal(await p.locator('.import-card').count(),2);
    assert.ok(await p.locator('#recipeImportDialog').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'recipe import mobile overflow');
    await b.setOffline(true);
-   await nav(q,'recipe');await q.locator('#openRecipeImport').click();await q.locator('#clipboardImport summary').click();
+   await nav(q,'recipe');await q.locator('#newRecipe').click();if(!await q.locator('#newRecipeDialog details').evaluate(x=>x.open))await q.locator('#newRecipeDialog details summary').click();await q.locator('#openRecipeImport').click();await q.locator('#clipboardImport summary').click();
    await q.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[proposal]}));await q.locator('#importPreview').click();await waitText(q,'#importStatus','1 neue Vorschläge');
    for(const page of [p,q]){
      const card=page.locator('.import-card').first();
@@ -190,16 +192,16 @@ async function edit(page,field,value){
    await nav(q,'recipe');await q.locator('#recipeSearch').fill('');await q.locator('#recipeUseFilter').selectOption('recent');
    assert.match(await q.locator('.recipe-card').first().innerText(),/Import Browser Test/);
    assert.equal(await q.evaluate(({key,name})=>JSON.parse(localStorage.getItem(key)).recipes.find(r=>r.name===name).ingredients[0].amount,{key,name:proposal.name}),225);
-   await q.locator('#openRecipeImport').click();await waitText(q,'#importStatus','1 bereits bearbeitet');
+   await q.locator('#newRecipe').click();if(!await q.locator('#newRecipeDialog details').evaluate(x=>x.open))await q.locator('#newRecipeDialog details summary').click();await q.locator('#openRecipeImport').click();await waitText(q,'#importStatus','1 bereits bearbeitet');
    await q.locator('.import-card input[type=checkbox]').first().check();await clickConfirm(q,'#importDismiss');await q.waitForFunction(({key,id})=>JSON.parse(localStorage.getItem(key)).imports[id]?.status==='dismissed',{key,id:other.importId});await state(q,'joined');await sync(p);
-   await nav(p,'recipe');await p.locator('#openRecipeImport').click();await waitText(p,'#importStatus','2 bereits bearbeitet');
+   await nav(p,'recipe');await p.locator('#newRecipe').click();if(!await p.locator('#newRecipeDialog details').evaluate(x=>x.open))await p.locator('#newRecipeDialog details summary').click();await p.locator('#openRecipeImport').click();await waitText(p,'#importStatus','2 bereits bearbeitet');
    assert.equal(await p.locator('.import-card').count(),0);
    await p.locator('[data-close="recipeImportDialog"]').click();
    assert.deepEqual(inboxRows,[I.HEADER,row(proposal),row(other)]);
    assert.equal(createCount,1,'no new spreadsheet on reconnect or import');
    assert.ok(!(await p.locator('#inboxBanner').isVisible()),'handled proposals do not remain in notification');
    // Direct reconnect in the recipe import dialog (no settings navigation).
-   await nav(q,'data');await q.locator('#syncSignOut').click();await nav(q,'recipe');await q.locator('#openRecipeImport').click();
+   await nav(q,'data');await q.locator('#syncSignOut').click();await nav(q,'recipe');await q.locator('#newRecipe').click();if(!await q.locator('#newRecipeDialog details').evaluate(x=>x.open))await q.locator('#newRecipeDialog details summary').click();await q.locator('#openRecipeImport').click();
    await q.locator('#importConnect').click();await waitText(q,'#importStatus','2 bereits bearbeitet');
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
    await q.locator('[data-close="recipeImportDialog"]').click();
@@ -253,6 +255,7 @@ async function edit(page,field,value){
    assert.doesNotMatch(bringLastHtml,/2 Äpfel|1 Banane|200 g Naturjoghurt|2026-|private|wochenmenue-a05-config/);
    const target=await p.locator('#shopBringOpen').getAttribute('href');assert.ok(target.startsWith('https://api.getbring.com/'));
    const popupPromise=p.waitForEvent('popup');await p.locator('#shopBringOpen').click();const popup=await popupPromise;await popup.waitForLoadState();await popup.close();
+   await p.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
    assert.equal(bringFile,null);assert.equal(bringDeleted,1);
    // Cancellation before transfer must not create another file.
@@ -264,7 +267,7 @@ async function edit(page,field,value){
    // Sharing acknowledgement lost: the new file is removed rather than silently left public.
    bringFailShare=true;await clickConfirm(p,'#shopBringPrepare');await waitText(p,'#shopBringMessage','Google Drive antwortet nicht');
    assert.equal(bringFile,null);assert.equal(bringDeleted,3);
-   await p.locator('[data-close=shopBringDialog]').click();
+   await p.locator('[data-close=shopBringDialog]').click();await sync(p);await sync(q);await q.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
    assert.equal(await p.locator('.idea-card').count(),80);
