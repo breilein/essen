@@ -1,10 +1,9 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore,typeof module==='object'&&module.exports?require('./shopping-core.js'):root.MealShoppingCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealBringCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C,Q){
 'use strict';
-const PENDING='wochenmenue-bring-temp-v1',TESTED='wochenmenue-bring-tested-v1',TTL=15*60*1000;
+const PENDING='wochenmenue-bring-temp-v1',TTL=15*60*1000;
 const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{10,150}$/.test(s);
 const validMarker=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
 const validEmail=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-const example=()=>['2 Äpfel','1 Banane','200 g Naturjoghurt'];
 function ingredientLines(list){
  return Q.bringRows(list,true).map(x=>x.text);
 }
@@ -33,29 +32,28 @@ const filename=record=>'Wochenmenue-Bring-'+record.marker+'.html';
 function create({storage,api,protectedId,uuid,now=()=>Date.now(),lock=fn=>fn()}){
  const read=()=>{const v=storage.getItem(PENDING);return v===null?null:validatePending(JSON.parse(v));};
  const write=v=>storage.setItem(PENDING,JSON.stringify(validatePending(v)));
- const tested=()=>storage.getItem(TESTED)==='yes';
  const account=()=>{const a=api.currentAccount();if(!validEmail(a)||!api.connected())throw Error('Bitte mit Deinem Google-Konto verbinden. Die bestätigte E-Mail ist zum sicheren Löschen erforderlich.');return a.toLowerCase();};
  function requireRecord(r){
    if(!r||r.id===protectedId()||r.account.toLowerCase()!==account())throw Error('Bitte mit dem Google-Konto verbinden, das die separate Übergabedatei angelegt hat. Die gemeinsame Tabelle bleibt unangetastet.');
  }
- async function cleanupInner(markTest=false){
+ async function cleanupInner(){
    const r=read();if(!r)return {removed:false};requireRecord(r);
    const result=await api.bringRemove(r);
    if(result==='not-found'&&r.stage==='sharing')throw Error('Die freigegebene Datei konnte nicht überprüft werden. Bitte in Google Drive nach '+filename(r)+' suchen, Linkfreigabe entfernen und die Datei endgültig löschen.');
    if(result!=='deleted'&&result!=='not-found')throw Error('Löschen der Übergabedatei nicht bestätigt.');
    storage.removeItem(PENDING);
-   if(markTest&&r.test)storage.setItem(TESTED,'yes');
-   return {removed:true,tested:markTest&&r.test};
+   return {removed:true};
  }
- async function prepare(list,test=false){
+ async function prepare(list){
    return lock(async()=>{
      if(read())throw Error('Bitte zuerst die letzte Übergabedatei löschen.');
-     if(!test&&!tested())throw Error('Bitte zuerst den fiktiven Importtest erfolgreich bestätigen.');
-     if(!test&&list.items.some(x=>x.quantityStale))throw Error('Bitte zuerst alle geänderten Zutatenmengen prüfen.');
-     const lines=test?example():ingredientLines(list),html=recipeHtml(lines),owner=account();
+     if(list.items.some(x=>x.quantityStale))throw Error('Bitte zuerst alle geänderten Zutatenmengen prüfen.');
+     const lines=ingredientLines(list),html=recipeHtml(lines),owner=account();
      const id=await api.bringReserve();const marker=uuid();
      if(!validId(id)||id===protectedId()||!validMarker(marker))throw Error('Die separate Drive-Datei konnte nicht sicher reserviert werden.');
-     const r={id,marker,account:owner,created:now(),test,stage:'reserved'};
+     // Keep the legacy record shape so already reserved/shared files can be
+     // recovered after upgrading. New handoffs always contain real articles.
+     const r={id,marker,account:owner,created:now(),test:false,stage:'reserved'};
      // Durable cleanup reference before any file is created/shared, never keep the payload or link here.
      write(r);
      try{
@@ -65,19 +63,19 @@ function create({storage,api,protectedId,uuid,now=()=>Date.now(),lock=fn=>fn()})
        write({...r,stage:'sharing'});
        const download=await api.bringShare(r);
        requireRecord(r);
-       return {url:linkForDownload(download,id),count:lines.length,test};
+       return {url:linkForDownload(download,id),count:lines.length};
      }catch(e){
        try{await cleanupInner();}catch(clean){throw Error(e.message+' Bereinigung noch offen: '+clean.message);}
        throw e;
      }
    });
  }
- function cleanup(markTest=false){return lock(()=>cleanupInner(markTest));}
+ function cleanup(){return lock(()=>cleanupInner());}
  function forgetAfterManual(){
    // Explicitly acknowledge manual verification, never silently discard the recovery reference.
    return lock(()=>{const r=read();if(!r)return;requireRecord(r);storage.removeItem(PENDING);});
  }
- return {pending:read,tested,prepare,cleanup,forgetAfterManual,expired:()=>{const r=read();return !!r&&now()-r.created>=TTL;}};
+ return {pending:read,prepare,cleanup,forgetAfterManual,expired:()=>{const r=read();return !!r&&now()-r.created>=TTL;}};
 }
-return {PENDING,TESTED,TTL,validId,validMarker,filename,example,ingredientLines,recipeHtml,linkForDownload,create};
+return {PENDING,TTL,validId,validMarker,filename,ingredientLines,recipeHtml,linkForDownload,create};
 });

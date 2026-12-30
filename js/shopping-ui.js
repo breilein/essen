@@ -5,7 +5,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const dateFmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',year:'numeric'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
- let busy=false,editId=null,editWeek=null,lastToday=Q.shoppingStart(),ingredientEdit=null,bringBusy=false,bringReady=null,bringOpened=false;
+ let busy=false,editId=null,editWeek=null,lastToday=Q.shoppingStart(),ingredientEdit=null,bringBusy=false,bringReady=null;
  const PREF='wochenmenue-shopping-layout-v1';
  let layout={mode:'group',weeks:{}},drag=null,moveChoice=null,suppressGripClick=false;
  const DAYS_PREF='wochenmenue-shopping-days-v1';
@@ -299,23 +299,22 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const bridge=()=>getSync()?.bring;
  function renderBring(){
    const list=currentList(),lines=root.MealBringCore.ingredientLines(list),kw=C.isoWeek(list.week),api=bridge();
-   let pending=null,tested=false,broken=false;
-   try{pending=api?.pending();tested=!!api?.tested();}catch(e){bringMessage(e.message);broken=true;}
+   let pending=null,broken=false;
+   try{pending=api?.pending();}catch(e){bringMessage(e.message);broken=true;}
    const connected=!!getSync()?.bringReady(),stale=list.items.some(x=>x.quantityStale);
    $('shopBringText').value=lines.join('\n');
    $('shopBringInfo').textContent=lines.length+' benötigte Artikel · KW '+kw.week+' · '+kw.year+(list.items.some(x=>!x.excluded&&x.unknown)||list.extras.some(x=>x.amount===null)?' · Offene Mengen bitte in Bring! prüfen.':'')+(Q.articleGroups(list).some(g=>g.parts.length>1)?' · Zusammengesetzte Mengen und Einheiten in Bring! besonders prüfen.':'');
    $('shopBringConnect').hidden=connected;$('shopBringConnect').disabled=bringBusy;
-   $('shopBringTest').hidden=tested||!!pending;$('shopBringTest').disabled=bringBusy||!connected||broken;
-   $('shopBringPrepare').hidden=!tested||!!pending;$('shopBringPrepare').disabled=bringBusy||!connected||!lines.length||stale||broken;
+   $('shopBringPrepare').hidden=!!pending;$('shopBringPrepare').disabled=bringBusy||!connected||!lines.length||stale||broken;
    $('shopBringCleanup').hidden=!pending;$('shopBringCleanup').disabled=bringBusy||!connected;
    $('shopBringPending').hidden=!pending;
    $('shopBringRecovery').hidden=!pending;$('shopBringForgot').disabled=bringBusy||!connected;
-   const validReady=!!pending&&!!bringReady&&(bringReady.test||bringReady.snapshot===lines.join('\n'));
+   const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.snapshot===lines.join('\n');
    $('shopBringOpen').hidden=!validReady||bringBusy;$('shopBringOpen').href=validReady?bringReady.url:'#';
-   $('shopBringTestDone').hidden=!(pending?.test&&bringOpened&&validReady);$('shopBringTestDone').disabled=bringBusy||!connected;
    if(pending)$('shopBringPending').textContent='Separate Datei: '+root.MealBringCore.filename(pending)+'. Nach der Übernahme bitte löschen. Bei geschlossener App/fehlender Anmeldung ist keine automatische Bereinigung garantiert.';
+   if(pending?.test&&!bringBusy&&!$('shopBringMessage').textContent)bringMessage('Eine alte Beispiel-Übergabedatei ist noch offen. Bitte zuerst löschen; danach kannst Du die echten Artikel übergeben.');
+   if(!pending&&!connected&&!bringBusy&&!broken&&!$('shopBringMessage').textContent)bringMessage('Bitte zuerst mit Google verbinden, um die echten Artikel bereitzustellen.');
    if(!pending&&stale&&!bringBusy)bringMessage('Bitte zuerst die angepassten Mengen mit Prüfhinweis kontrollieren.');
-   if(!pending&&!tested&&!bringBusy&&!broken&&!$('shopBringMessage').textContent)bringMessage('Zuerst den neuen Drive-Download mit fiktiven Artikeln in Bring! prüfen. Der bisherige Webseiten-Test allein reicht dafür nicht.');
    if(pending&&bringReady&&!validReady)bringMessage('Die Einkaufsliste hat sich seit der Bereitstellung geändert. Bitte alte Datei löschen und neu bereitstellen.');
    $('bringPendingBanner').hidden=!pending&&!broken;
  }
@@ -323,44 +322,41 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    if(bringBusy)return;bringBusy=true;renderBring();
    try{await fn();}catch(e){bringMessage(e.message);}finally{bringBusy=false;renderBring();}
  }
- async function prepareBring(test){
+ async function prepareBring(){
    const list=currentList(),lines=root.MealBringCore.ingredientLines(list);
-   if(!test&&!lines.length)return;
-   if(!confirm((test?'Drei fiktive Testartikel':'Die '+lines.length+' ausgewählten Einkaufsartikel')+' als separate Drive-Datei mit Linkfreigabe bereitstellen? Personen mit dem Link können die Datei bis zum Löschen abrufen. Eure gemeinsame Tabelle bleibt privat.'))return;
-   bringMessage('Übergabedatei wird vorbereitet …');bringReady=null;bringOpened=false;
+   if(!lines.length)return;
+   if(!confirm(('Die '+lines.length+' ausgewählten Einkaufsartikel')+' als separate Drive-Datei mit Linkfreigabe bereitstellen? Personen mit dem Link können die Datei bis zum Löschen abrufen. Eure gemeinsame Tabelle bleibt privat.'))return;
+   bringMessage('Übergabedatei wird vorbereitet …');bringReady=null;
    await runBring(async()=>{
-     const result=await bridge().prepare(list,test);
+     const result=await bridge().prepare(list);
      bringReady={...result,snapshot:lines.join('\n')};
      bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
    });
  }
  for(const id of ['shopBring','shopBringBottom'])$(id).addEventListener('click',()=>{bringMessage('');renderBring();$('shopBringDialog').showModal();});
  $('shopBringConnect').addEventListener('click',()=>runBring(async()=>{await getSync().connect();bringMessage(getSync().bringReady()?'Google verbunden.':'Bitte Google-Anmeldung prüfen.');}));
- $('shopBringTest').addEventListener('click',()=>prepareBring(true));
- $('shopBringPrepare').addEventListener('click',()=>prepareBring(false));
+ $('shopBringPrepare').addEventListener('click',()=>prepareBring());
  $('shopBringOpen').addEventListener('click',e=>{
    if(bringBusy||!bringReady||!bridge().pending()){e.preventDefault();return;}
-   if(!bringReady.test&&bringReady.snapshot!==root.MealBringCore.ingredientLines(currentList()).join('\n')){e.preventDefault();renderBring();return;}
-   bringOpened=true;bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
+   if(bringReady.snapshot!==root.MealBringCore.ingredientLines(currentList()).join('\n')){e.preventDefault();renderBring();return;}
+   bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
    // Do not immediately revoke the file: Bring!'s backend still needs to read it.
    setTimeout(renderBring,0);
  });
- async function cleanupBring(markTest=false,automatic=false){
+ async function cleanupBring(automatic=false){
    await runBring(async()=>{
-     if(markTest&&(!bringOpened||!bringReady?.test))throw Error('Bitte zuerst den fiktiven Import in Bring! prüfen.');
      bringMessage('Übergabedatei wird gelöscht …');
-     const result=await bridge().cleanup(markTest);
-     bringReady=null;bringOpened=false;
-     bringMessage(result.tested?'Test bestätigt. Die Datei wurde bereinigt; die echten Einkaufsartikel können jetzt bereitgestellt werden.':automatic?'Alte Übergabedatei wurde bereinigt.':'Übergabedatei wurde bereinigt. Eine neue Übergabe ist möglich.');
+     await bridge().cleanup();
+     bringReady=null;
+     bringMessage(automatic?'Alte Übergabedatei wurde bereinigt.':'Übergabedatei wurde bereinigt. Eine neue Übergabe ist möglich.');
    });
  }
- $('shopBringTestDone').addEventListener('click',()=>{if(confirm('Sind alle drei Beispielartikel in der Bring!-Importansicht korrekt erschienen? Nur dann bestätigen.'))cleanupBring(true);});
  $('shopBringCleanup').addEventListener('click',()=>cleanupBring());
- $('shopBringForgot').addEventListener('click',()=>{if(confirm('Hast Du diese separate Datei in Google Drive überprüft, die Linkfreigabe entfernt und sie endgültig gelöscht?'))runBring(async()=>{await bridge().forgetAfterManual();bringReady=null;bringOpened=false;bringMessage('Manuelle Bereinigung bestätigt.');});});
+ $('shopBringForgot').addEventListener('click',()=>{if(confirm('Hast Du diese separate Datei in Google Drive überprüft, die Linkfreigabe entfernt und sie endgültig gelöscht?'))runBring(async()=>{await bridge().forgetAfterManual();bringReady=null;bringMessage('Manuelle Bereinigung bestätigt.');});});
  $('shopBringDialog').addEventListener('cancel',e=>{if(bringBusy)e.preventDefault();});
  function checkCleanup(){
    if(bringBusy||!getSync()?.bringReady())return;
-   try{if(bridge()?.expired())cleanupBring(false,true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
+   try{if(bridge()?.expired())cleanupBring(true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
  }
  function refreshDate(){
    if(lastToday!==Q.shoppingStart()){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');}

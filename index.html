@@ -148,7 +148,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.9.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.9.3</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -264,10 +264,8 @@
     <p id="shopBringMessage" class="hint" role="status" aria-live="polite"></p>
     <div class="bring-actions">
       <button id="shopBringConnect" type="button" class="secondary">Mit Google verbinden</button>
-      <button id="shopBringTest" type="button" class="secondary">Einmaligen Test mit 3 Beispielartikeln starten</button>
-      <button id="shopBringPrepare" type="button" class="primary" hidden>Einkaufsliste für Bring! bereitstellen</button>
+      <button id="shopBringPrepare" type="button" class="primary">Einkaufsliste für Bring! bereitstellen</button>
       <a id="shopBringOpen" class="primary bring-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Bring!-Rezeptimport öffnen</a>
-      <button id="shopBringTestDone" type="button" class="primary" hidden>Test erfolgreich – Datei löschen</button>
       <button id="shopBringCleanup" type="button" class="secondary" hidden>Übergabedatei löschen / Import beenden</button>
     </div>
     <p id="shopBringPending" class="hint" hidden></p>
@@ -289,7 +287,7 @@
   </dialog>
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
     <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
-    <p>1. Auftrag kopieren. 2. ChatGPT öffnen, einfügen und absenden. 3. Das fertige JSON kopieren und über die Rezeptvorschau importieren.</p>
+    <p>1. Auftrag kopieren. 2. ChatGPT öffnen, einfügen und absenden. 3. Im JSON-Codeblock die Kopier-Schaltfläche verwenden und über die Rezeptvorschau importieren.</p>
     <p class="hint">Dein ChatGPT-Konto bleibt getrennt. Es wird nichts automatisch gesendet oder gespeichert.</p>
     <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
     <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
@@ -300,7 +298,7 @@
     <p class="hint">Sende ChatGPT einen Rezeptlink, ein Foto oder PDF mit der Bitte, es in Euren Rezepteingang einzutragen. Neue Vorschläge werden nach der Google-Anmeldung automatisch angezeigt. Hier prüfst Du sie und übernimmst sie in Eure Sammlung.</p>
     <div class="actions"><button id="inboxRead" class="primary" type="button">Google-Rezepteingang abrufen</button><button id="inboxCreate" class="secondary" type="button" hidden>Rezepteingang einrichten</button><button id="importConnect" class="secondary" type="button">Mit Google verbinden</button></div>
     <details id="clipboardImport"><summary>Alternativ Rezeptdaten einfügen (auch offline)</summary>
-      <label for="importText">Rezeptpaket aus ChatGPT (JSON)</label><textarea id="importText" rows="4" spellcheck="false" maxlength="1000000" placeholder="JSON-Rezeptpaket hier einfügen"></textarea>
+      <label for="importText">Rezeptpaket aus ChatGPT (JSON)</label><textarea id="importText" rows="4" spellcheck="false" maxlength="1000000" placeholder="JSON oder vollständigen JSON-Codeblock hier einfügen"></textarea>
       <div class="actions"><button id="importPaste" class="secondary" type="button">Aus Zwischenablage einfügen</button><button id="importPreview" class="secondary" type="button">Vorschau</button></div>
     </details>
     <p id="importStatus" role="status" class="hint"></p><p id="importError" class="error" role="alert" hidden></p>

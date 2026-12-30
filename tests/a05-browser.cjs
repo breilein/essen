@@ -243,13 +243,17 @@ async function edit(page,field,value){
    await waitText(q,'#shopItems','Ersatzartikel Test');
    assert.ok(await q.locator('.shop-check').isChecked());assert.match(await q.locator('#shopItems').innerText(),/450 g/);
    assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.ingredients.some(i=>i.name!== 'Ersatzartikel Test')),key));
-   // Drive-based Bring! import: explicit dummy test before the real list, targeted deletion.
+   // Drive-based Bring! import: actual list on a fresh device, explicit consent and targeted deletion.
    await nav(p,'shopping');await p.locator('#shopBring').click();
-   await clickConfirm(p,'#shopBringTest');await p.locator('#shopBringOpen').waitFor({state:'visible'});
-   assert.ok(bringFile.shared);assert.match(bringLastHtml,/2 Äpfel/);assert.doesNotMatch(bringLastHtml,/Ersatzartikel Test/);
+   assert.equal(await p.locator('#shopBringTest').count(),0);
+   assert.equal(await p.evaluate(()=>localStorage.getItem('wochenmenue-bring-tested-v1')),null);
+   p.once('dialog',d=>d.dismiss());await p.locator('#shopBringPrepare').click();assert.equal(bringCount,0);
+   await clickConfirm(p,'#shopBringPrepare');await p.locator('#shopBringOpen').waitFor({state:'visible'});
+   assert.ok(bringFile.shared);assert.match(bringLastHtml,/450 g Ersatzartikel Test/);assert.match(bringLastHtml,/Testbrot/);
+   assert.doesNotMatch(bringLastHtml,/2 Äpfel|1 Banane|200 g Naturjoghurt|2026-|private|wochenmenue-a05-config/);
    const target=await p.locator('#shopBringOpen').getAttribute('href');assert.ok(target.startsWith('https://api.getbring.com/'));
    const popupPromise=p.waitForEvent('popup');await p.locator('#shopBringOpen').click();const popup=await popupPromise;await popup.waitForLoadState();await popup.close();
-   await clickConfirm(p,'#shopBringTestDone');await p.locator('#shopBringPrepare').waitFor({state:'visible'});
+   await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
    assert.equal(bringFile,null);assert.equal(bringDeleted,1);
    // Cancellation before transfer must not create another file.
    p.once('dialog',d=>d.dismiss());await p.locator('#shopBringPrepare').click();assert.equal(bringCount,1);

@@ -23,32 +23,41 @@ test('official endpoint uses safe exact Google file URL, one portion, no credent
  assert.equal(u.searchParams.get('baseQuantity'),'1');assert.equal(u.searchParams.get('requestedQuantity'),'1');
  for(const url of ['https://evil.invalid/?id='+file,'https://drive.google.com/?id='+protectedId,'https://user:pass@drive.google.com/?id='+file])assert.throws(()=>B.linkForDownload(url,file));
 });
-test('real data blocked until dummy test explicitly confirmed; durable pending, clean and repeat',async()=>{
- const x=fixture();await assert.rejects(x.bridge.prepare(list),/zuerst/);assert.equal(x.sequence.length,0);
- const testLink=await x.bridge.prepare(list,true);assert.ok(testLink.test);assert.match(x.f.html,/2 Äpfel/);assert.doesNotMatch(x.f.html,/Cremefine/);
- assert.equal(x.bridge.tested(),false);assert.equal(x.bridge.pending().id,file);
- assert.doesNotMatch(JSON.stringify([...x.mem]),/Cremefine|2 Äpfel|api.getbring.com/);
- await assert.rejects(x.bridge.prepare(list,true),/letzte/);
- await x.bridge.cleanup(true);assert.equal(x.bridge.tested(),true);assert.equal(x.f,null);
- await x.bridge.prepare(list);assert.match(x.f.html,/Cremefine/);assert.doesNotMatch(x.f.html,/Privatrezept|Vorrat/);
+test('real data works immediately on a new device; durable pending, clean and repeat',async()=>{
+ const x=fixture();assert.equal(x.mem.size,0);
+ const actual=await x.bridge.prepare(list);assert.equal(actual.count,3);assert.match(x.f.html,/Cremefine/);assert.doesNotMatch(x.f.html,/Äpfel|Banane|Naturjoghurt|Privatrezept|Vorrat/);
+ assert.equal(x.bridge.pending().id,file);assert.equal(x.bridge.pending().test,false);
+ assert.doesNotMatch(JSON.stringify([...x.mem]),/Cremefine|api.getbring.com/);
+ await assert.rejects(x.bridge.prepare(list),/letzte/);
+ await x.bridge.cleanup();assert.equal(x.f,null);
+ await x.bridge.prepare(list);assert.match(x.f.html,/Cremefine/);
  await x.bridge.cleanup();assert.equal(x.f,null);assert.equal(x.bridge.pending(),null);
 });
+test('legacy pending example record blocks new transfers until verified deletion',async()=>{
+ const x=fixture();await x.bridge.prepare(list);
+ const old=JSON.parse(x.mem.get(B.PENDING));old.test=true;x.mem.set(B.PENDING,JSON.stringify(old));
+ const reboot=B.create({storage:x.storage,api:x.api,protectedId:()=>protectedId,uuid:()=>marker});
+ assert.equal(reboot.pending().test,true);await assert.rejects(reboot.prepare(list),/letzte/);
+ await reboot.cleanup();assert.equal(x.f,null);assert.equal(reboot.pending(),null);
+ await reboot.prepare(list);assert.equal(reboot.pending().test,false);await reboot.cleanup();
+});
 test('failed share is cleaned up; failed cleanup leaves durable marker across restart',async()=>{
- const x=fixture();x.failShare=true;await assert.rejects(x.bridge.prepare(list,true),/Antwortverlust/);
+ const x=fixture();x.failShare=true;await assert.rejects(x.bridge.prepare(list),/Antwortverlust/);
  assert.equal(x.f,null);assert.equal(x.bridge.pending(),null);
- x.failDelete=true;await assert.rejects(x.bridge.prepare(list,true),/Bereinigung noch offen/);
+ x.failDelete=true;await assert.rejects(x.bridge.prepare(list),/Bereinigung noch offen/);
  assert.ok(x.f.shared);assert.ok(x.bridge.pending());x.now=100000+B.TTL;assert.ok(x.bridge.expired());
  const reboot=B.create({storage:x.storage,api:x.api,protectedId:()=>protectedId,uuid:()=>marker});
  x.failDelete=false;await reboot.cleanup();assert.equal(x.f,null);assert.equal(reboot.pending(),null);
 });
 test('wrong Google account and protected table ID never permit deletion or sharing',async()=>{
- const x=fixture();await x.bridge.prepare(list,true);x.account='b@example.invalid';await assert.rejects(x.bridge.cleanup(),/Konto/);assert.ok(x.f);
+ const x=fixture();await x.bridge.prepare(list);x.account='b@example.invalid';await assert.rejects(x.bridge.cleanup(),/Konto/);assert.ok(x.f);
  x.account='a@example.invalid';await x.bridge.cleanup();x.api.bringReserve=async()=>protectedId;
- await assert.rejects(x.bridge.prepare(list,true),/reserviert/);assert.equal(x.f,null);
+ await assert.rejects(x.bridge.prepare(list),/reserviert/);assert.equal(x.f,null);
 });
 test('storage failure blocks file before upload; stale amount blocks real transfer',async()=>{
- const x=fixture();x.storage.setItem=()=>{throw Error('quota');};await assert.rejects(x.bridge.prepare(list,true),/quota/);
+ const x=fixture();x.storage.setItem=()=>{throw Error('quota');};await assert.rejects(x.bridge.prepare(list),/quota/);
  assert.deepEqual(x.sequence,['reserve']);assert.equal(x.f,null);
- const y=fixture();await y.bridge.prepare(list,true);await y.bridge.cleanup(true);
+ const y=fixture();
  await assert.rejects(y.bridge.prepare({...list,items:[{...list.items[0],quantityStale:true}]}),/mengen prüfen/);
+ assert.equal(y.sequence.length,0);
 });
