@@ -27,8 +27,13 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    const weeks=Object.keys(layout.weeks).sort();for(const w of weeks.slice(0,Math.max(0,weeks.length-20)))delete layout.weeks[w];
    try{localStorage.setItem(PREF,JSON.stringify(layout));}catch(e){announce('Reihenfolge konnte nur für diese Sitzung gemerkt werden.',true);}
  }
+ // A deliberate repeat purchase is valid only for this meal and this session.
+ const repeated=new Map();
  function currentList(){
-   const list=Q.calculateRange(getState(),getWeek(),new Date(),selectedDays(getWeek()),horizon);
+   const state=getState(),week=getWeek(),days=selectedDays(week);
+   for(const [d,record] of repeated)if(record!==JSON.stringify(state.plan[d]))repeated.delete(d);
+   const selected=days?.filter(d=>Q.defaultDay(state,d)||repeated.has(d))??null;
+   const list=Q.calculateRange(state,week,new Date(),selected,horizon);
    return {...list,items:F.sort(list.items,layout.mode,x=>x.key,order(list.week,'items')),extras:F.sort(list.extras,layout.mode,x=>x.id,order(list.week,'extras'))};
  }
  function foodIcon(name){const icon=el('span','shop-food-icon',F.classify(name).emoji);icon.setAttribute('aria-hidden','true');return icon;}
@@ -113,19 +118,35 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      const check=el('input');check.type='checkbox';check.checked=list.selectedDays.includes(day);check.disabled=busy||!selectable;check.dataset.shopFocus='day:'+day;check.dataset.day=day;
      const text=el('span','shop-day-label'),dayText=shortDate.format(C.date(day));
      text.append(el('strong','',dayText),el('span','',!p?'⚠️ Noch offen':p.type==='cook'?'🍳 '+(r?.name||'Gericht fehlt')+(!r?.ingredients.length?' · ⚠️ Zutaten fehlen':''):p.type==='baguette'?names.baguette+(p.text&&p.text!=='Baguette'?' · '+p.text:'')+' · '+(C.mealStatus.baguette.options[p.baguetteStatus]||'Kaufstatus offen'):p.type==='warm'?names.warm+(r?' · '+r.name:''):p.type==='out'?names.out+(p.text?' · '+p.text:'')+(p.reservationStatus?' · '+C.mealStatus.out.options[p.reservationStatus]:''):(names[p.type]||'Kein Kochtag')+(p.text?' · '+p.text:'')));
+     if(C.shoppingMeal(p))text.lastChild.textContent+=' · '+C.purchaseLabels[C.purchaseStatus(state,day)];
      check.setAttribute('aria-label',dayText+' '+text.lastChild.textContent);
-     check.addEventListener('change',()=>{const set=new Set(selectedDays(list.week)??list.eligible);if(check.checked)set.add(day);else set.delete(day);chooseDays(list.week,[...set]);});
+     check.addEventListener('change',()=>{
+       const set=new Set(selectedDays(list.week)??list.selectedDays);
+       if(check.checked){
+         set.add(day);
+         if(!Q.defaultDay(state,day))repeated.set(day,JSON.stringify(p));
+       }else{set.delete(day);repeated.delete(day);}
+       chooseDays(list.week,[...set]);
+     });
      label.append(check,text);container.append(label);
    }
-   $('shopAllDays').disabled=busy||!list.eligible.length||selectedDays(list.week)===null;
+   $('shopAllDays').disabled=busy||!list.eligible.length||list.eligible.length===list.selectedDays.length;
    $('shopNoDays').disabled=busy||!list.selectedDays.length;
  }
- $('shopAllDays').addEventListener('click',()=>chooseDays(getWeek(),null));
+ $('shopAllDays').addEventListener('click',()=>{
+   const list=currentList(),state=getState();
+   const extra=list.eligible.filter(d=>!Q.defaultDay(state,d));
+   if(!extra.length){chooseDays(getWeek(),null);return;}
+   for(const d of extra)repeated.set(d,JSON.stringify(state.plan[d]));
+   chooseDays(list.week,list.eligible);
+ });
  $('shopNoDays').addEventListener('click',()=>chooseDays(getWeek(),[]));
  function render(){
    if(drag?.active)suppressGripClick=true;clearDrag();
    $('shopManualHint').hidden=layout.mode!=='manual';
-   lastToday=Q.shoppingStart();
+   const start=Q.shoppingStart();
+   if(start!==lastToday&&$('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');
+   lastToday=start;
    const list=currentList(),active=list.items.filter(x=>!x.excluded),excluded=list.items.length-active.length,unknown=active.filter(x=>x.unknown).length;
    const week=C.isoWeek(list.week),focus=document.activeElement?.dataset.shopFocus;
    $('shopWeekLabel').textContent='KW '+week.week+' · '+week.year;
@@ -165,7 +186,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      if(item.override)info.append(el('span','shop-tag','Angepasst · Original: '+item.originalName));
      if(item.quantityStale)info.append(el('span','shop-tag shop-review','Manuelle Menge prüfen – neu berechnet'));
      if(item.excluded)info.append(el('span','shop-tag','Vorrat reicht'));
-     if(item.changed)info.append(el('span','shop-tag shop-review','Menge geändert – erneut prüfen'));
+     if(item.changed)info.append(el('span','shop-tag shop-review','Auswahl oder Menge geändert – erneut prüfen'));
      const sources=el('span','shop-sources');
      for(const source of item.sources){
        const day=shortDate.format(C.date(source.day)),detail=el('span','shop-source');
@@ -297,9 +318,14 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  });
  function bringMessage(message){$('shopBringMessage').textContent=message;}
  const bridge=()=>getSync()?.bring;
- function bringDays(list){return list.selectedDays.filter(d=>{const p=getState().plan[d];return p&&(p.type==='cook'||p.type==='baguette'&&p.baguetteStatus!=='stock');});}
+ function bringDays(list){return list.selectedDays.filter(d=>C.shoppingMeal(getState().plan[d]));}
  function bringSnapshot(list){return JSON.stringify([root.MealBringCore.ingredientLines(list),list.selectedDays,bringDays(list).map(d=>{const {purchaseStatus,...p}=getState().plan[d];return [d,p];})]);}
- async function markTransferred(list){await save(C.markBringDays(getState(),bringDays(list)));}
+ async function markTransferred(list){
+   const dates=bringDays(list);
+   await save(C.markBringDays(getState(),dates));
+   for(const d of dates)repeated.delete(d);
+   render();
+ }
  function renderBring(){
    const list=currentList(),lines=root.MealBringCore.ingredientLines(list),kw=C.isoWeek(list.week),api=bridge();
    let pending=null,broken=false;
@@ -313,7 +339,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    $('shopBringCleanup').hidden=!pending;$('shopBringCleanup').disabled=bringBusy||!connected;
    $('shopBringPending').hidden=!pending;
    $('shopBringRecovery').hidden=!pending;$('shopBringForgot').disabled=bringBusy||!connected;
-   const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.snapshot===bringSnapshot(list);
+   const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.fileId===pending.id&&bringReady.snapshot===bringSnapshot(list);
    $('shopBringOpen').hidden=!validReady||bringBusy;$('shopBringOpen').href=validReady?bringReady.url:'#';
    if(pending)$('shopBringPending').textContent='Separate Datei: '+root.MealBringCore.filename(pending)+'. Nach der Übernahme bitte löschen. Bei geschlossener App/fehlender Anmeldung ist keine automatische Bereinigung garantiert.';
    if(pending?.test&&!bringBusy&&!$('shopBringMessage').textContent)bringMessage('Eine alte Beispiel-Übergabedatei ist noch offen. Bitte zuerst löschen; danach kannst Du die echten Artikel übergeben.');
@@ -333,7 +359,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    bringMessage('Übergabedatei wird vorbereitet …');bringReady=null;
    await runBring(async()=>{
      const result=await bridge().prepare(list);
-     bringReady={...result,snapshot};
+     bringReady={...result,snapshot,fileId:bridge().pending()?.id};
      bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
    });
  }
@@ -341,12 +367,12 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  $('shopBringConnect').addEventListener('click',()=>runBring(async()=>{await getSync().connect();bringMessage(getSync().bringReady()?'Google verbunden.':'Bitte Google-Anmeldung prüfen.');}));
  $('shopBringPrepare').addEventListener('click',()=>prepareBring());
  $('shopBringOpen').addEventListener('click',e=>{
-   if(bringBusy||!bringReady||!bridge().pending()){e.preventDefault();return;}
+   if(bringBusy||!bringReady||bringReady.fileId!==bridge().pending()?.id||!bringReady.fileId){e.preventDefault();return;}
    const list=currentList();if(bringReady.snapshot!==bringSnapshot(list)){e.preventDefault();renderBring();return;}
    bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
    // Do not immediately revoke the file: Bring!'s backend still needs to read it.
-   const url=bringReady.url;e.preventDefault();const launch=el('a');launch.href=url;launch.target='_blank';launch.rel='noopener noreferrer';launch.click();
-   void runBring(async()=>{await markTransferred(list);bringMessage('Ausgewählte Kochtage sind als bereits bei bring! markiert. Bitte in Bring! prüfen und danach die Datei löschen.');});
+   const url=bringReady.url;e.preventDefault();const launch=el('a');launch.href=url;launch.target='_blank';launch.rel='noopener noreferrer';launch.click();bringReady=null;
+   void runBring(async()=>{await markTransferred(list);bringMessage('Übergabe gestartet. Bitte in Bring! prüfen und danach hier die Datei löschen.');});
  });
  $('shopBringMarkEmpty').addEventListener('click',()=>{const list=currentList();if(root.MealBringCore.ingredientLines(list).length||!bringDays(list).length)return;if(confirm('Es werden keine Artikel übertragen. Ausgewählte Tage trotzdem als bereits bei bring! markieren?'))void runBring(async()=>{await markTransferred(list);bringMessage('Einkaufsstatus gespeichert. Keine Artikel übertragen.');});});
  async function cleanupBring(automatic=false){
@@ -365,7 +391,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{if(bridge()?.expired())cleanupBring(true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
  }
  function refreshDate(){
-   if(lastToday!==Q.shoppingStart()){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');}
+   if(lastToday!==Q.shoppingStart())render();
  }
  root.addEventListener('focus',()=>{refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();}});
  setInterval(()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open&&!bringBusy)renderBring();}},30000);

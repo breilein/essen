@@ -32,11 +32,6 @@ function validateOptions(options){
  if(![null,30,45,60,90].includes(maxMinutes)||typeof leftovers!=='boolean'||!Number.isInteger(variant)||variant<0||variant>1000000)throw Error('Ungültige Vorschlagsoptionen.');
  return {maxMinutes,leftovers,variant};
 }
-function dayRange(week,today){
- if(!C.validDate(week)||C.monday(week)!==week||!C.validDate(today))throw Error('Ungültige Vorschlagswoche.');
- return Array.from({length:7},(_,i)=>C.add(week,i)).filter(d=>d>=today);
-}
-function available(state,d){return !state.plan[d]&&!state.cooked[d];}
 function eligible(r,options){return r.ingredients.length>0&&(options.maxMinutes===null||(r.minutes!==null&&r.minutes<=options.maxMinutes));}
 function distance(a,b){return Math.round((Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/86400000);}
 function recipeKey(r){return normalized(r.name);}
@@ -83,39 +78,6 @@ function rate(r,d,state,ctx,proposed){
  if(!r.notes.trim())why.push('Zubereitung fehlt');
  return {score,why};
 }
-function generate(state,week,today,rawOptions={}){
- const options=validateOptions(rawOptions),dates=dayRange(week,today),end=C.add(week,6),ctx=context(state,week,today),proposed=[],groups=[],covered=new Set();
- const pool=state.recipes.filter(r=>eligible(r,options));
- const open=dates.filter(d=>available(state,d));
- for(const d of open){
-  if(covered.has(d))continue;
-  const next=C.add(d,1),pairPossible=options.leftovers&&next<=end&&available(state,next)&&!covered.has(next);
-  const candidates=pool.filter(r=>!ctx.usedNames.has(recipeKey(r))).map(r=>{const rank=rate(r,d,state,ctx,proposed),warm=pairPossible&&allowRemainder(r);return {r,...rank,warm,score:rank.score+(warm?3:0)};})
-   .sort((a,b)=>b.score-a.score||a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id));
-  if(!candidates.length)continue;
-  // Variant 0 is the highest-ranked candidate; alternatives stay near the top.
-  const rank=candidates[options.variant%Math.min(3,candidates.length)],warmDate=rank.warm?next:null;
-  groups.push({date:d,recipeId:rank.r.id,warmDate,portions:warmDate?4:2,reasons:rank.why});
-  covered.add(d);if(warmDate)covered.add(warmDate);
-  ctx.usedNames.add(recipeKey(rank.r));proposed.push({date:d,recipe:rank.r});
- }
- return {week,today,options,groups,openCount:open.length,unfilled:open.filter(d=>!covered.has(d)),eligibleCount:pool.length,missingIngredients:state.recipes.filter(r=>!r.ingredients.length).length};
-}
-function apply(state,week,today,groups,rawOptions={}){
- const options=validateOptions(rawOptions),allowed=new Set(dayRange(week,today)),ctx=context(state,week,today);
- if(!Array.isArray(groups)||!groups.length||groups.length>7)throw Error('Bitte mindestens einen Vorschlag auswählen.');
- const copy=C.clone(state),byId=new Map(copy.recipes.map(r=>[r.id,r]));
- for(const g of groups){
-  const r=byId.get(g.recipeId);
-  if(!r||!eligible(r,options)||ctx.usedNames.has(recipeKey(r))||!allowed.has(g.date)||!available(copy,g.date))throw Error('Die Planung oder das Gericht hat sich geändert. Bitte Vorschläge neu erstellen.');
-  const warm=g.warmDate!==null;
-  if(g.portions!==(warm?4:2)||warm&&(!options.leftovers||!allowRemainder(r)||g.warmDate!==C.add(g.date,1)||!allowed.has(g.warmDate)||!available(copy,g.warmDate)))throw Error('Der Aufwärmtag ist nicht mehr frei. Bitte Vorschläge neu erstellen.');
-  copy.plan[g.date]={type:'cook',recipeId:r.id,text:'',note:'',portions:g.portions,sourceDate:null};
-  if(warm)copy.plan[g.warmDate]={type:'warm',recipeId:r.id,text:'',note:'',portions:null,sourceDate:g.date};
-  ctx.usedNames.add(recipeKey(r));
- }
- return C.validate(copy);
-}
 function rollingDays(today){if(!C.validDate(today))throw Error('Ungültiger Tag.');return Array.from({length:7},(_,i)=>C.add(today,i));}
 function lockReason(state,d,today){
  if(state.cooked[d])return 'Bereits gekocht';
@@ -132,19 +94,58 @@ function validateSelection(state,today,days){
  }
  return [...chosen].sort();
 }
+// Rank complete plans first. Within a category only the best four distinct
+// names can enter the top three after excluding the first meal's name.
+function ranked(pool,d,state,ctx,first=null){
+ const old=state.plan[d]?.recipeId;
+ const proposed=first?[first]:[];
+ const rows=pool.filter(r=>r.id!==old&&!ctx.usedNames.has(recipeKey(r)))
+   .map(r=>({r,...rate(r,d,state,ctx,proposed)}))
+   .sort((a,b)=>b.score-a.score||a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id));
+ const names=new Set();
+ return rows.filter(({r})=>{
+   const name=recipeKey(r);
+   if(names.has(name))return false;
+   names.add(name);return true;
+ });
+}
+function group(rank,date,warmDate=null){
+ return {date,recipeId:rank.r.id,warmDate,portions:warmDate?4:2,reasons:rank.why};
+}
 function generateSelected(state,today,days,rawOptions={}){
- const selected=validateSelection(state,today,days),options=validateOptions(rawOptions),ctx=context(state,today,today,new Set(selected)),pool=state.recipes.filter(r=>eligible(r,options)),groups=[],covered=new Set(),proposed=[];
- for(const d of selected){
-  if(covered.has(d))continue;
-  const next=C.add(d,1),pair=options.leftovers&&selected.includes(next)&&!covered.has(next);
-  const old=state.plan[d]?.recipeId;
-  const candidates=pool.filter(r=>r.id!==old&&!ctx.usedNames.has(recipeKey(r))).map(r=>{const rank=rate(r,d,state,ctx,proposed),warm=pair&&allowRemainder(r)&&state.plan[next]?.recipeId!==r.id;return {r,...rank,warm,score:rank.score+(warm?3:0)};}).sort((a,b)=>b.score-a.score||a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id));
-  if(!candidates.length)continue;
-  const rank=candidates[options.variant%Math.min(3,candidates.length)],warmDate=rank.warm?next:null;
-  groups.push({date:d,recipeId:rank.r.id,warmDate,portions:warmDate?4:2,reasons:rank.why});covered.add(d);if(warmDate)covered.add(warmDate);
-  ctx.usedNames.add(recipeKey(rank.r));proposed.push({date:d,recipe:rank.r});
+ const selected=validateSelection(state,today,days),options=validateOptions(rawOptions);
+ const ctx=context(state,today,today,new Set(selected)),pool=state.recipes.filter(r=>eligible(r,options));
+ const [a,b]=selected,first=ranked(pool,a,state,ctx),secondByCategory=new Map(),plans=[];
+ const pair=b&&options.leftovers&&b===C.add(a,1);
+ for(const rank of first){
+   if(!b){plans.push({score:rank.score,groups:[group(rank,a)]});continue;}
+   if(pair&&allowRemainder(rank.r)&&state.plan[b]?.recipeId!==rank.r.id){
+     plans.push({score:2*rank.score+6,groups:[group(rank,a,b)]});
+     continue;
+   }
+   const cat=rank.r.category;
+   // Same-recipe candidates are always excluded, so other scores depend
+   // only on the category of the first recipe.
+   if(!secondByCategory.has(cat)){
+     const choices=ranked(pool,b,state,ctx,{date:a,recipe:{category:cat,id:null}});
+     secondByCategory.set(cat,choices.slice(0,4));
+   }
+   const choices=secondByCategory.get(cat).filter(x=>recipeKey(x.r)!==recipeKey(rank.r)).slice(0,3);
+   for(const other of choices)plans.push({score:rank.score+other.score,groups:[group(rank,a),group(other,b)]});
  }
- return {today,selected,options,groups,unfilled:selected.filter(d=>!covered.has(d))};
+ plans.sort((x,y)=>y.score-x.score);
+ // Prefer an alternative that changes the first day as well.
+ const different=[],remaining=[],seen=new Set();
+ for(const plan of plans){
+   const id=plan.groups[0].recipeId;
+   (seen.has(id)?remaining:different).push(plan);
+   seen.add(id);
+ }
+ const alternatives=different.concat(remaining).slice(0,3);
+ const best=alternatives.length?alternatives[options.variant%alternatives.length]:null;
+ const groups=best?.groups||(first.length?[group(first[0],a)]:[]);
+ const unfilled=selected.filter(d=>!groups.some(g=>g.date===d||g.warmDate===d));
+ return {today,selected,options,groups,unfilled,alternativeCount:alternatives.length,eligibleCount:pool.length,missingIngredients:state.recipes.filter(r=>!r.ingredients.length).length};
 }
 function applySelected(state,today,days,groups,rawOptions={}){
  const fresh=generateSelected(state,today,days,rawOptions);
@@ -157,5 +158,5 @@ function applySelected(state,today,days,groups,rawOptions={}){
  }
  return C.validate(next);
 }
-return {generate,apply,seasonal,allowRemainder,rollingDays,lockReason,generateSelected,applySelected};
+return {seasonal,allowRemainder,rollingDays,lockReason,generateSelected,applySelected};
 });

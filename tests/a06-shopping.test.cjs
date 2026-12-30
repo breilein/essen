@@ -78,11 +78,11 @@ test('v4 backup and pending sync metadata migrate without losing imports, plans 
  const oldBase=S.replay([initial]).projection;oldBase.data.version=4;delete oldBase.data.shopping;
  const meta={fileId:'fake-file-1234567',device:'A',base:oldBase,pending:[],count:1,digest:await E.digest([initial]),lastSync:null};
  const raw=JSON.stringify({...v4,sync:meta});let value=raw;const store=Storage.create(()=>({getItem:()=>value,setItem:(k,v)=>{value=v;}}),'test',C,S);
- assert.equal(store.problem,'');assert.equal(store.data.version,9);assert.equal(value,raw);
+ assert.equal(store.problem,'');assert.equal(store.data.version,C.version);assert.equal(value,raw);
  assert.deepEqual(store.data.shopping,{});assert.deepEqual(store.data.imports,state.imports);
  let next=Q.saveExtra(store.data,week,'extra-1',item('Brot',1,'Stück'));
  const updated=E.enqueue(store.sync,next,{id:'extra-e',device:'A',time:new Date().toISOString()});
- store.save(S.project(updated).data,false,updated);assert.equal(JSON.parse(value).version,9);
+ store.save(S.project(updated).data,false,updated);assert.equal(JSON.parse(value).version,C.version);
  assert.equal(JSON.parse(store.backup().content).shopping[week].extras['extra-1'].name,'Brot');
 });
 test('independent extra and stock actions sync across devices; same stock exclusion is idempotent',()=>{

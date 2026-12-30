@@ -177,9 +177,9 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(store.problem||stale)short='Speicher prüfen';
    $('dataShortcut').title='Daten & App – '+short;$('dataShortcut').setAttribute('aria-label',$('dataShortcut').title);$('dataShortcut').dataset.status=short;
    $('syncStatus').textContent=message;
-   const capacity=$('syncCapacity'),used=meta?meta.count+pending:0,near=used>=S.MAX_EVENTS*.8;
+   const capacity=$('syncCapacity'),used=meta?meta.count+pending:0,near=used>=S.WRITE_LIMIT*.8;
    capacity.hidden=!meta;capacity.classList.toggle('error',near);
-   capacity.textContent=meta?'Änderungsprotokoll: '+used.toLocaleString('de-DE')+' / '+S.MAX_EVENTS.toLocaleString('de-DE')+' Einträge (inkl. Vormerkungen).'+(near?' Bitte beide Geräte sichern und rechtzeitig Wartung abstimmen. Keine Tabellenzeilen selbst löschen.':''):'';
+   capacity.textContent=meta?'Änderungsprotokoll: '+used.toLocaleString('de-DE')+' / '+S.WRITE_LIMIT.toLocaleString('de-DE')+' Einträge (inkl. Vormerkungen).'+(near?' Bitte beide Geräte sichern und rechtzeitig Wartung abstimmen. Keine Tabellenzeilen selbst löschen.':''):'';
 
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
@@ -204,13 +204,15 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
        card.append(el('strong','Vorschlag von '+nameFor(c.event.device)+' · '+new Date(c.event.time).toLocaleString('de-DE')),el('p',c.reason));
        const details=el('details');details.append(el('summary','Beide Varianten ansehen'));
        let proposal=base.data;
-       try{const map=S.slots(base.data);for(const ch of c.event.changes)if(ch.after===null)map.delete(ch.key);else map.set(ch.key,ch.after);proposal=S.fromSlots(map);}catch(e){}
-       for(const ch of c.event.changes)details.append(detail(ch.key,slots.get(ch.key)??null,ch.after,proposal,base.data));
+       try{const map=S.slots(base.data);for(const ch of c.event.changes.filter(x=>!S.readGuard(x)))if(ch.after===null)map.delete(ch.key);else map.set(ch.key,ch.after);proposal=S.fromSlots(map);}catch(e){}
+       for(const ch of c.event.changes.filter(x=>!S.readGuard(x)))details.append(detail(ch.key,slots.get(ch.key)??null,ch.after,proposal,base.data));
+       const protectedPlan=S.blockedProposal(base.data,c.event);
+       if(protectedPlan)card.append(el('p','Ein Tag wurde inzwischen gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.'));
        card.append(details);
        const actions=el('div',undefined,'actions');
        for(const [choice,title] of [['online','Gemeinsamen Stand behalten'],['proposal','Vorschlag übernehmen']]){
          const b=el('button',title,choice==='online'?'secondary':'primary');b.type='button';
-         b.disabled=busy||stale||pending>0||!base.conflicts.some(x=>x.event.id===c.event.id)||!canApply();
+         b.disabled=choice==='proposal'&&protectedPlan||busy||stale||pending>0||!base.conflicts.some(x=>x.event.id===c.event.id)||!canApply();
          b.addEventListener('click',()=>run(async()=>{
            if(!confirm(title+'? Die Wahl wird mit beiden Geräten abgeglichen.'))return;
            const m=store.sync;if(!m||m.pending.length||!canApply())throw Error('Bitte zuerst die übrigen Änderungen abgleichen und offene Eingaben schließen.');

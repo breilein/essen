@@ -1,6 +1,7 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealSyncCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C){
 'use strict';
 const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS=40,CHUNK=20000,MAX_EVENTS=12000;
+const WRITE_LIMIT=MAX_EVENTS-20;
 const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
 const empty=()=>({version:C.version,recipes:[],plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{}});
 const blank=()=>({data:empty(),revisions:{},conflicts:[],importTimes:{}});
@@ -91,16 +92,31 @@ function validateEvent(e){
  if(new TextEncoder().encode(JSON.stringify(clean)).length>700000)throw Error('Diese einzelne Änderung ist zu groß. Bitte in kleineren Schritten speichern.');
  return clean;
 }
-function createEvent(projection,next,meta){
+function createEvent(projection,next,meta,protectedDays=[]){
  const changes=diff(projection.data,C.validate(next)).map(ch=>({...ch,base:rev(projection,ch.key)}));
  if(!changes.length)return null;
+ // Suggestions depend on the absence of a cooking confirmation. Record a
+ // read-only condition in the existing event format, including its revision.
+ for(const d of new Set(protectedDays)){
+   if(!C.validDate(d)||projection.data.cooked[d]||next.cooked[d]||C.purchaseStatus(projection.data,d)==='purchased')throw Error('Der Tag ist bereits geschützt.');
+   changes.push({key:'h:'+d,base:rev(projection,'h:'+d),before:null,after:null});
+ }
  return validateEvent({...meta,resolves:null,changes});
+}
+function readGuard(ch){return ['p','h'].includes(ch.key[0])&&eq(ch.before,ch.after);}
+function blockedProposal(data,event){
+ return event.changes.some(ch=>{
+   if(!ch.key.startsWith('h:')||!readGuard(ch))return false;
+   const d=ch.key.slice(2);
+   return !!data.cooked[d]||C.purchaseStatus(data,d)==='purchased';
+ });
 }
 function resolution(projection,conflictId,choice,meta){
  const conflict=projection.conflicts.find(x=>x.event.id===conflictId);
  if(!conflict||!['online','proposal'].includes(choice))throw Error('Dieser Konflikt ist nicht mehr verfügbar.');
+ if(choice==='proposal'&&blockedProposal(projection.data,conflict.event))throw Error('Ein vorgeschlagener Tag ist schon gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.');
  const m=slots(projection.data);
- const changes=conflict.event.changes.map(ch=>({key:ch.key,base:rev(projection,ch.key),before:val(m,ch.key),after:choice==='online'?val(m,ch.key):ch.after}));
+ const changes=conflict.event.changes.map(ch=>({key:ch.key,base:rev(projection,ch.key),before:val(m,ch.key),after:choice==='online'||readGuard(ch)?val(m,ch.key):ch.after}));
  const e=validateEvent({...meta,resolves:conflictId,changes});
  const preview=apply(projection,e);
  if(preview.conflicts.some(x=>x.event.id===conflictId))throw Error('Der Vorschlag ist nicht mit der aktuellen Planung vereinbar. Behalte den gemeinsamen Stand und bearbeite die betroffenen Einträge danach gezielt.');
@@ -197,5 +213,5 @@ function compareInitial(local,online){
  const l=slots(local),o=slots(online);
  return [...l].filter(([k,v])=>o.has(k)&&!eq(v,val(o,k))).map(([key,value])=>({key,local:value,online:val(o,key)}));
 }
-return {TAB,TITLE,HEADER,CHUNKS,MAX_EVENTS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,replay,project,validateMeta,mergeInitial,compareInitial};
+return {readGuard,blockedProposal,TAB,TITLE,HEADER,CHUNKS,MAX_EVENTS,WRITE_LIMIT,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,replay,project,validateMeta,mergeInitial,compareInitial};
 });

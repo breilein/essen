@@ -8,7 +8,7 @@ const confirm=(s,d='2026-12-29',id='demo-1',portions=4,note='')=>C.confirmCook(s
 test('migration never infers cooking from past plan, including linked year crossover',()=>{
  let legacy=C.saveDay(C.initial(),'2025-12-31',cook,true);legacy.version=6;
  delete legacy.wishes;delete legacy.cooked;delete legacy.recipeLinks;
- const next=C.validate(legacy);assert.equal(next.version,9);assert.deepEqual(next.plan,legacy.plan);
+ const next=C.validate(legacy);assert.equal(next.version,C.version);assert.deepEqual(next.plan,legacy.plan);
  assert.deepEqual(next.cooked,{});assert.deepEqual(next.wishes,{});assert.deepEqual(next.recipeLinks,{});
 });
 test('confirmation and correction preserve plan, shopping and historical names; future rejected',()=>{

@@ -1,5 +1,7 @@
 # A10 · Intelligente Wochenvorschläge – v1.0.0
 
+> Versionshistorie. Die aktuellen Ergänzungen zu Einkauf, Planung, Abgleich und Sicherungen stehen in [v1.1.1](V111-WARTUNG.md).
+
 ## Bedienung
 
 Im Wochenplan die gewünschte Kalenderwoche öffnen und auf **💡 Wochenvorschläge** tippen. Vergangene Tage, alle bereits geplanten Mahlzeitentypen sowie Tage mit einer tatsächlichen Kochbestätigung sind geschützt – auch dann, wenn die bestätigte Mahlzeit keinen Planeintrag hat. Die Vorschau zeigt nur Gerichte aus der eigenen Sammlung mit Zutaten. Linkmerker ohne Zutaten werden nicht eingeplant; unbekannte Mengen oder fehlende Zubereitung werden in den Begründungen angezeigt. Inspirationen gelangen ausschließlich wie bisher durch ausdrückliche Übernahme in die Sammlung.

@@ -61,7 +61,9 @@ function calculate(state,week,today=C.key(new Date()),selectedDays=null){
    const amount=large?rounded(total/1000):total,unit=large||row.unit;
    const override=saved.overrides?.[row.key]||null,quantityStale=!!override&&override.basis!==null&&override.basis!==basis;
    const manual=!!override&&override.basis!==null&&!quantityStale;
-   const signature=override?JSON.stringify([total,row.unknown,override]):basis;
+   // Legacy exclusions lack provenance. Keep them readable but request a fresh check.
+   const provenance=row.sources.map(({day})=>[day,state.plan[day].recipeId]);
+   const signature=JSON.stringify([total,row.unknown,override,provenance]);
    return {...row,total,originalName:row.name,originalAmount:amount,originalUnit:unit,originalUnknown:row.unknown,
      name:override?.name||row.name,amount:manual?override.amount:amount,unit:manual?override.unit:unit,
      unknown:manual?(override.amount===null?1:0):row.unknown,basis,override,quantityStale,signature,
@@ -73,12 +75,16 @@ function calculate(state,week,today=C.key(new Date()),selectedDays=null){
 }
 // A rolling period may span two calendar weeks. The source week owns each
 // component and its overrides, so navigation never transfers saved adjustments.
+function defaultDay(state,d){
+ const p=state.plan[d];
+ return !p||C.shoppingMeal(p)&&C.purchaseStatus(state,d)==='notSent';
+}
 function calculateRange(state,week,now=new Date(),selectedDays=null,horizon=7){
  if(!C.validShoppingWeek(week)||![3,5,7].includes(horizon))throw Error('Ungültiger Einkaufszeitraum.');
  const today=C.key(now),start=shoppingStart(now),pastWeek=C.add(week,6)<today;
  const first=week>start?week:start,dates=pastWeek?[]:Array.from({length:horizon},(_,i)=>C.add(first,i));
  const weeks=[...new Set(dates.map(C.monday))],eligible=dates.filter(d=>eligibleDays(state,C.monday(d),start).includes(d));
- const picked=selectedDays===null?eligible:eligible.filter(d=>selectedDays.includes(d));
+ const picked=selectedDays===null?eligible.filter(d=>defaultDay(state,d)):eligible.filter(d=>selectedDays.includes(d));
  const lists=weeks.map(w=>calculate(state,w,start,picked));
  const pendingBaguette=dates.filter(d=>state.plan[d]?.type==='baguette'&&!state.plan[d].baguetteStatus);
  return {week,weeks,dates,eligible,selectedDays:picked,pastWeek,pendingBaguette,
@@ -184,5 +190,5 @@ function bringRows(list,drive=false){
    const prefix=chars.slice(0,max-1).join(''),last=prefix.lastIndexOf(' ');
    return (last>=Math.floor(max*0.6)?prefix.slice(0,last):prefix).trimEnd()+'…';
  }
- return {calculate,calculateRange,shoppingStart,setRangeExcluded,eligibleDays,setExcluded,setGroupExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,groupItems,articleAmounts,articleGroups,articleQuantity,bringRows,bringText,shortRecipeName};
+ return {defaultDay,calculate,calculateRange,shoppingStart,setRangeExcluded,eligibleDays,setExcluded,setGroupExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,groupItems,articleAmounts,articleGroups,articleQuantity,bringRows,bringText,shortRecipeName};
 });

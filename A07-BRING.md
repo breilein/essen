@@ -1,5 +1,7 @@
 # A07 · Bring!-Übergabe und Einkauf ab heute
 
+> Versionshistorie. Die aktuellen Ergänzungen zu Einkauf, Planung, Abgleich und Sicherungen stehen in [v1.1.1](V111-WARTUNG.md).
+
 **Aktuell ab v0.9.3 (30.12.2026):** Der ursprünglich erforderliche Beispielimport pro Gerät entfällt auf ausdrücklichen Nutzerwunsch. Die bestehende Drive-Übergabe wurde zuvor im Projekt praktisch bestätigt. Die App übergibt direkt die ausgewählten Einkaufsartikel, mit unverändertem Datei- und Kontenschutz.
 
 **Nachtrag 29.12.2026:** v0.7.1 (PR #10) ist zusammengeführt; der Nutzer bestätigte die Funktion und gab A08 frei.

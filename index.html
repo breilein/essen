@@ -34,6 +34,7 @@
   </div></header>
   <main id="main">
     <div id="updateHome"><aside id="updateBanner" class="system-banner" hidden aria-live="polite"><p id="updateText"></p><button id="applyUpdate" type="button" class="primary">Jetzt aktualisieren</button></aside></div>
+    <aside id="backupReminder" class="system-banner" hidden role="status"><p>Seit mindestens 30 Tagen wurde hier keine neue Sicherung angefordert. Eure Daten haben sich geändert.</p><button id="backupNow" class="secondary" type="button">JSON sichern</button></aside>
     <aside id="storageBanner" class="system-banner warning" hidden role="alert"></aside>
     <aside id="syncBanner" class="system-banner warning" hidden role="status"><p id="syncBannerText"></p><button id="syncQuickConnect" class="primary" type="button" hidden>Mit Google verbinden</button><button id="syncDetails" class="secondary" type="button">Details</button></aside>
     <aside id="inboxBanner" class="system-banner" hidden aria-live="polite"><p id="inboxBannerText"></p><button id="inboxOpen" class="primary" type="button">Vorschläge prüfen</button></aside>
@@ -77,7 +78,7 @@
     <section id="shoppingView" hidden aria-labelledby="shoppingHeading">
       <div class="section-top"><div><h2 id="shoppingHeading">Einkaufsliste</h2></div><button id="shopToday" class="secondary" type="button">Diese Woche</button></div>
       <div class="week-nav"><button id="shopPrev" class="arrow" type="button" aria-label="Vorherige Einkaufswoche">‹</button><div class="week-title"><strong id="shopWeekLabel"></strong><span id="shopWeekDates"></span></div><button id="shopNext" class="arrow" type="button" aria-label="Nächste Einkaufswoche">›</button></div>
-      <section class="shop-day-panel" aria-labelledby="shopDaysHeading"><div class="shop-range"><h3 id="shopDaysHeading">Für welche Tage einkaufen?</h3><label for="shopHorizon">Zeitraum<select id="shopHorizon"><option value="3">Nächste 3 Tage</option><option value="5">Nächste 5 Tage</option><option value="7" selected>Nächste 7 Tage</option></select></label></div><div class="shop-day-actions"><button type="button" id="shopAllDays" class="secondary">Alle auswählen</button><button type="button" id="shopNoDays" class="secondary">Keine</button></div><div id="shopDays" class="shop-days"></div><p class="hint">Heute bis 13 Uhr. Nur ausgewählte Kochtage und Baguette zum Kaufen werden berechnet. Zusatzartikel gehören weiterhin zur gewählten KW.</p></section>
+      <section class="shop-day-panel" aria-labelledby="shopDaysHeading"><div class="shop-range"><h3 id="shopDaysHeading">Für welche Tage einkaufen?</h3><label for="shopHorizon">Zeitraum<select id="shopHorizon"><option value="3">Nächste 3 Tage</option><option value="5">Nächste 5 Tage</option><option value="7" selected>Nächste 7 Tage</option></select></label></div><div class="shop-day-actions"><button type="button" id="shopAllDays" class="secondary">Alle auswählen</button><button type="button" id="shopNoDays" class="secondary">Keine</button></div><p class="hint">Tage mit erledigtem Einkauf, „bereits bei bring!“ oder „ohne bring!“ kannst Du bei Bedarf erneut auswählen.</p><div id="shopDays" class="shop-days"></div><p class="hint">Heute bis 13 Uhr. Nur ausgewählte Kochtage und Baguette zum Kaufen werden berechnet. Zusatzartikel gehören weiterhin zur gewählten KW.</p></section>
       <div class="summary" id="shopSummary" aria-live="polite"></div>
       <div id="shopWarnings" class="shop-warnings" hidden role="status"></div>
       <div id="bringPendingBanner" class="shop-warnings" hidden role="status">Eine Bring!-Übergabedatei wartet auf Bereinigung. Öffne „An Bring! übergeben“ und lösche sie.</div>
@@ -149,7 +150,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -173,8 +174,7 @@
  </dialog>
  <dialog id="suggestDialog" aria-labelledby="suggestTitle">
     <div class="dialog-heading"><div><h2 id="suggestTitle">Wochenvorschläge</h2><p id="suggestWeek" class="hint"></p></div><button type="button" class="close" data-close="suggestDialog" aria-label="Schließen">×</button></div>
-    <p class="hint">Nur freie Tage ab heute und Gerichte aus Eurer Sammlung mit Zutaten. Bereits geplante Tage und bestätigte Mahlzeiten bleiben unverändert.</p>
-    <p class="hint">Wähle bis zu zwei Tage. Eingekaufte oder bereits gekochte Gerichte bleiben geschützt.</p><div id="suggestDays" class="suggest-days"></div>
+    <p class="hint">Wähle einen oder zwei der nächsten sieben Tage. Vorhandene Pläne ersetzt Du erst nach Bestätigung. Eingekaufte und gekochte Gerichte bleiben geschützt.</p><div id="suggestDays" class="suggest-days"></div>
     <label for="suggestMaxTime">Maximale Gesamtzeit</label>
     <select id="suggestMaxTime"><option value="">Egal (auch unbekannt)</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="90">90 Minuten</option></select>
     <label class="check"><input id="suggestLeftovers" type="checkbox" checked><span>Wenn möglich am Folgetag Reste einplanen (4 Portionen, sonst 2)</span></label>
@@ -307,8 +307,8 @@
 
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
     <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
-    <p>1. Der Auftrag wird automatisch kopiert. 2. ChatGPT öffnen, einfügen und absenden. 3. Die JSON-Kopier-Schaltfläche verwenden und das fertige Rezept importieren.</p>
-    <p class="hint">Dein ChatGPT-Konto bleibt getrennt. Es wird nichts automatisch gesendet oder gespeichert.</p>
+    <p>ChatGPT öffnet sich in einem neuen Tab. Falls der Auftrag dort fehlt, füge ihn aus der Zwischenablage ein. Kopiere anschließend den JSON-Code und importiere ihn hier.</p>
+    <p class="hint">Der öffentliche Rezeptlink wird mit dem Auftrag an ChatGPT übergeben. Du prüfst das Ergebnis vor der Übernahme.</p>
     <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
     <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a id="recipeGptOpen" class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
     <p id="recipeGptStatus" class="hint" role="status"></p><button id="recipeGptImport" type="button" class="secondary">Fertiges Rezept importieren</button>

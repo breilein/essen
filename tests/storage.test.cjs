@@ -17,10 +17,10 @@ test('existing version-1 backup migrates in memory, raw data unchanged until a s
   old.recipes[0].source='Eigenes Kochbuch, S. 34';const raw=JSON.stringify(old);
   const storage=memory(raw),session=create(()=>storage,key,C);
   assert.equal(session.problem,'');assert.equal(storage.raw(),raw);
-  assert.equal(session.data.version,9);assert.deepEqual(session.data.plan,old.plan);
+  assert.equal(session.data.version,C.version);assert.deepEqual(session.data.plan,old.plan);
   assert.equal(session.data.recipes[0].basePortions,4);assert.equal(session.data.recipes[0].source,old.recipes[0].source);
   assert.deepEqual(JSON.parse(session.backup().content),session.data);
-  session.save(session.data);assert.equal(JSON.parse(storage.raw()).version,9);
+  session.save(session.data);assert.equal(JSON.parse(storage.raw()).version,C.version);
   assert.deepEqual(create(()=>storage,key,C).data,session.data);
 });
 test('damaged data is not replaced implicitly; raw recovery is exact',()=>{

@@ -1,5 +1,7 @@
 # A05a – Gemeinsame Wochenplanung (v0.4.0)
 
+> Versionshistorie. Die aktuellen Ergänzungen zu Einkauf, Planung, Abgleich und Sicherungen stehen in [v1.1.1](V111-WARTUNG.md).
+
 Stand: 28.12.2026. A04 wurde vom Nutzer praktisch abgenommen. A05a implementiert die produktive Synchronisation; **echte Google-/Zwei-Geräte-Abnahme steht noch aus**. A05b (Rezeptimport aus Links/Fotos/PDF über ChatGPT) folgt erst nach Freigabe.
 
 ## 1. Vor dem Update und vor der Verbindung

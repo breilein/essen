@@ -38,7 +38,7 @@ test('schema 5 migration retains prior excluded and extras and existing event hi
  let s=fixture();const r=row(s);s=Q.setExcluded(s,week,r.key,true,r.signature,week);
  s=Q.saveExtra(s,week,'brot',{name:'Brot',amount:1,unit:'Stück'});
  const legacy=C.clone(s);legacy.version=5;delete legacy.shopping[week].overrides;
- const migrated=C.validate(legacy);assert.equal(migrated.version,9);assert.deepEqual(migrated,s);assert.equal(legacy.version,5);
+ const migrated=C.validate(legacy);assert.equal(migrated.version,C.version);assert.deepEqual(migrated,s);assert.equal(legacy.version,5);
  const projection=S.replay([event(S.blank(),migrated,'initial')]).projection;
  assert.deepEqual(projection.data.shopping,s.shopping);
 });
