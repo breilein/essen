@@ -79,14 +79,20 @@ function renderWeek(){
    if(p&&C.mealStatus[p.type]){
      const def=C.mealStatus[p.type],group=statusOptions(p.type,'day-status-'+d,p[def.key]);
      group.classList.add('day-status');
-     group.addEventListener('change',async e=>{if(!e.target.checked)return;group.disabled=true;try{await persist(C.setMealStatus(state,d,e.target.value,p.type));announce('Status gespeichert.');}catch(err){announce(err.message,true);renderWeek();}});
+     group.addEventListener('change',async e=>{if(e.target.tagName==='SELECT'?!e.target.value:!e.target.checked)return;group.disabled=true;try{await persist(C.setMealStatus(state,d,e.target.value,p.type));announce('Status gespeichert.');}catch(err){announce(err.message,true);renderWeek();}});
      card.append(group);
    }
    $('days').append(card);
  });
 }
 function statusOptions(type,name,value){
- const def=C.mealStatus[type],group=node('fieldset','meal-status'),legend=node('legend','',(type==='baguette'?'Baguette':'Reservierung')+(value?'':' · Status offen'));group.append(legend);
+ const def=C.mealStatus[type],group=node('fieldset','meal-status'+(type==='out'?' reservation-status':'')),legend=node('legend','',type==='baguette'?'Baguette'+(value?'':' · Status offen'):'Reservierung');group.append(legend);
+ if(type==='out'){
+   const select=node('select');select.name=name;select.setAttribute('aria-label','Reservierung');
+   const placeholder=node('option','','Bitte auswählen');placeholder.value='';placeholder.disabled=true;select.append(placeholder);
+   for(const [key,label] of Object.entries(def.options)){const option=node('option','',label);option.value=key;select.append(option);}
+   select.value=value||'';group.append(select);return group;
+ }
  for(const [key,label] of Object.entries(def.options)){const l=node('label','meal-status-option'),input=node('input');input.type='radio';input.name=name;input.value=key;input.checked=value===key;l.append(input,node('span','',label));group.append(l);}
  return group;
 }
@@ -185,7 +191,7 @@ function updatePlanIngredients(){
 function planFields(){const t=$('mealType').value;$('mealType').dataset.type=t;$('recipeField').hidden=t!=='cook'&&t!=='warm';$('customField').hidden=t==='cook';$('cookField').hidden=t!=='cook';$('planRecipe').required=t==='cook';$('planRecipe').disabled=t!=='cook'&&t!=='warm';$('planText').disabled=t==='cook';$('portions').required=t==='cook';$('portions').disabled=t!=='cook';const d=C.add(selectedDate,1),p=state.plan[d],blocked=!!p&&p.sourceDate!==selectedDate;$('nextWarm').disabled=blocked;if(blocked)$('nextWarm').checked=false;$('nextHint').textContent=blocked?'Der Folgetag ist bereits belegt und bleibt unverändert.':'Folgetag: '+dayFull.format(C.date(d))+' (auch über die Wochengrenze).';updatePlanIngredients()}
 function openPlan(d){selectedDate=d;const p=state.plan[d];$('planTitle').textContent=dayFull.format(C.date(d));$('mealType').value=p?.type||'cook';planStatus($('mealType').value,p?.[C.mealStatus[p?.type]?.key]);fillRecipeSelect(p?.recipeId);$('planText').value=p?.text||'';$('portions').value=p?.portions||4;$('nextWarm').checked=p?C.linkedNext(state.plan,d):true;$('planNote').value=p?.note||'';$('removePlan').hidden=!p;setError('planError');$('planIngredients').open=false;$('planPreparation').open=false;planFields();$('planConfirmCook').hidden=d>C.key(new Date())||(!state.cooked[d]&&p?.type!=='cook');$('planConfirmCook').textContent=state.cooked[d]?'Kochbestätigung ansehen':'Tatsächlich gekocht bestätigen';$('planDialog').showModal()}
 $('mealType').addEventListener('change',()=>{planStatus($('mealType').value);planFields()});$('planRecipe').addEventListener('change',updatePlanIngredients);$('portions').addEventListener('input',updatePlanIngredients);
-$('planForm').addEventListener('submit',async e=>{e.preventDefault();const type=$('mealType').value;let r=type==='cook'||type==='warm'?$('planRecipe').value||null:null;const previous=state.plan[selectedDate];let sourceDate=null;if(type==='warm'&&previous?.sourceDate&&previous.recipeId===r)sourceDate=previous.sourceDate;const entry={type,recipeId:r,text:type==='cook'?'':$('planText').value.trim(),portions:type==='cook'?Number($('portions').value):null,note:$('planNote').value.trim(),sourceDate};const status=$('planStatus').querySelector('input:checked');if(status&&C.mealStatus[type])entry[C.mealStatus[type].key]=status.value;try{await persist(C.saveDay(state,selectedDate,entry,type==='cook'&&$('nextWarm').checked));$('planDialog').close();announce('Wochenplan gespeichert.')}catch(err){setError('planError',err.message)}});
+$('planForm').addEventListener('submit',async e=>{e.preventDefault();const type=$('mealType').value;let r=type==='cook'||type==='warm'?$('planRecipe').value||null:null;const previous=state.plan[selectedDate];let sourceDate=null;if(type==='warm'&&previous?.sourceDate&&previous.recipeId===r)sourceDate=previous.sourceDate;const entry={type,recipeId:r,text:type==='cook'?'':$('planText').value.trim(),portions:type==='cook'?Number($('portions').value):null,note:$('planNote').value.trim(),sourceDate};const status=$('planStatus').querySelector('select,input:checked');if(status?.value&&C.mealStatus[type])entry[C.mealStatus[type].key]=status.value;try{await persist(C.saveDay(state,selectedDate,entry,type==='cook'&&$('nextWarm').checked));$('planDialog').close();announce('Wochenplan gespeichert.')}catch(err){setError('planError',err.message)}});
 $('removePlan').addEventListener('click',async()=>{if(!confirm(C.linkedNext(state.plan,selectedDate)?'Kochtag und verknüpften Aufwärmtag löschen?':'Diesen Eintrag löschen?'))return;try{await persist(C.removeDay(state,selectedDate));$('planDialog').close();announce('Eintrag gelöscht.')}catch(e){setError('planError',e.message)}});
 let ingredientCounter=0;
 let cookEditing=null,historyLimit=40;
@@ -315,8 +321,20 @@ $('recipeUrl').addEventListener('input',updateRecipeLink);
  const url=$('recipeUrl').value.trim();if(!url||!C.safeUrl(url)){setError('recipeError','Bitte zuerst einen gültigen öffentlichen Rezeptlink eintragen.');$('recipeUrl').focus();return;}
  const example={format:'wochenmenue-rezepte-v1',records:[{importId:'recipe-'+id(),name:'',category:'Sonstiges',basePortions:null,minutes:null,activeMinutes:null,source:'',sourceUrl:url,sourcePage:'',ingredients:[{name:'',amount:null,unit:''}],tags:[],notes:'',warnings:[]}]};
  $('recipeGptPrompt').value='Bitte lies dieses öffentlich zugängliche Rezept: '+url+'\nErstelle genau ein JSON-Rezeptpaket für Unser Wochenmenü, nach dem folgenden Schema. Nutze nur belegte Zutaten, Mengen und Basisportionen; unbekannte Zahlen null, unklare Angaben in warnings. Fasse die Zubereitung in eigenen Worten als kurze nummerierte Schritte zusammen, ohne den Originaltext zu kopieren. Wenn der Link nicht zugänglich ist, frage nach dem Rezepttext und erfinde nichts. Kategorien: '+C.categories.join(', ')+'. Gib ausschließlich einen einzigen Markdown-Codeblock mit Sprache json aus (drei Backticks und json, dann das gültige JSON-Objekt, am Ende drei Backticks). Keine zusätzlichen Sätze. Benutze keine HTML-Leerzeichen wie &#x20; und keine Markdown-Zeilenumbrüche mit Backslashes; JSON-Strings korrekt escapen, insbesondere keine Backslashes vor dem Doppelpunkt eines Links. Fülle alle Felder sinnvoll aus, ersetze Beispielwerte und behalte die Import-ID bei.\n'+JSON.stringify(example,null,2);
- $('recipeGptStatus').textContent='';$('recipeGptDialog').showModal();});
- $('recipeGptCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('recipeGptPrompt').value);$('recipeGptStatus').textContent='Kopiert. Öffne ChatGPT und füge den Auftrag dort ein.';}catch(e){$('recipeGptPrompt').focus();$('recipeGptPrompt').select();$('recipeGptStatus').textContent='Bitte den markierten Auftrag manuell kopieren.';}});
+ $('recipeGptCopy').textContent='Auftrag kopieren';$('recipeGptStatus').textContent='Auftrag wird kopiert …';$('recipeGptDialog').showModal();
+ // Invoke clipboard writing directly from the user gesture, without a second
+ // click or background access. If the browser denies it, keep manual copying.
+ copyRecipePrompt(true);});
+ async function copyRecipePrompt(automatic=false){
+   const field=$('recipeGptPrompt'),value=field.value,current=()=>$('recipeGptDialog').open&&field.value===value;
+   try{
+     await navigator.clipboard.writeText(value);
+     if(current()){$('recipeGptCopy').textContent='Erneut kopieren';$('recipeGptStatus').textContent=(automatic?'Automatisch kopiert.':'Kopiert.')+' Öffne ChatGPT und füge den Auftrag dort ein.';}
+   }catch(e){
+     if(current()){field.focus();field.select();$('recipeGptCopy').textContent='Auftrag kopieren';$('recipeGptStatus').textContent='Kopieren nicht erlaubt. Versuche „Auftrag kopieren“ oder kopiere den markierten Text manuell.';}
+   }
+ }
+ $('recipeGptCopy').addEventListener('click',()=>copyRecipePrompt());
  $('recipeGptImport').addEventListener('click',()=>{if(!mayCloseRecipe())return;$('recipeGptDialog').close();$('recipeDialog').close();showView('recipe');recipeImporter.openClipboard();});
 $('removeRecipe').addEventListener('click',async()=>{if(Object.values(state.plan).some(p=>p.recipeId===selectedRecipe)){setError('recipeError','Das Gericht wird noch im Wochenplan verwendet. Entferne zuerst die zugehörigen Einträge.');return}if(!confirm('Dieses Gericht löschen?'))return;try{let next=C.clone(state);next.recipes=next.recipes.filter(r=>r.id!==selectedRecipe);delete next.wishes[selectedRecipe];await persist(C.validate(next));$('recipeDialog').close();announce('Gericht gelöscht.')}catch(e){setError('recipeError',e.message)}});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.close!=='recipeDialog'||mayCloseRecipe())$(b.dataset.close).close();}));document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));$('newRecipe').addEventListener('click',()=>{showRecipeTab(false);openRecipe(null,false)});$('addFromPlan').addEventListener('click',()=>openRecipe(null,true));$('recipeSearch').addEventListener('input',renderRecipes);$('recipeFilter').addEventListener('change',renderRecipes);$('recipeUseFilter').addEventListener('change',renderRecipes);

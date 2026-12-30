@@ -238,3 +238,14 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #recipeGptDialog textarea{width:100%;resize:vertical}
 @media(min-width:650px){.day-head{grid-template-columns:64px minmax(0,1fr);padding:14px 16px}.day-head .day-main{grid-template-columns:minmax(0,1fr) 30px}}
 @media(max-width:350px){.day-head{grid-template-columns:52px minmax(0,1fr);gap:9px;padding:10px}.day-head .day-main{grid-template-columns:minmax(0,1fr) 18px;gap:9px}.datebox strong{font-size:.92rem}.day-status{margin-inline:9px}}
+
+/* v0.9.4: compact reservation dropdown and visible import decision. */
+.reservation-status{display:block;padding:3px 8px 7px}
+.reservation-status select{width:100%;min-width:0;min-height:44px;margin:0;padding:7px 30px 7px 8px;font-size:.85rem;color:var(--ink)}
+.import-warning-title{font-size:.88rem;margin:10px 0 4px;color:#8a4c10}
+#recipeImportDialog .import-actions{position:sticky;bottom:-22px;background:#fff;padding:10px 0 12px;margin:14px 0 -12px;border-top:1px solid var(--line);z-index:2;gap:6px;align-items:center}
+#importSelectionStatus,#importActionError{flex-basis:100%;margin:0;overflow-wrap:anywhere;white-space:normal}
+#importSelectionStatus.import-blocked{color:#913b2e;font-weight:600}
+#importActionError{padding:7px 8px}
+#recipeImportDialog .import-actions button{font-size:.85rem;padding:8px 10px;min-width:0}
+@media(max-width:350px){.reservation-status select{font-size:.8rem}#recipeImportDialog .import-actions button{font-size:.8rem;padding:8px}}
