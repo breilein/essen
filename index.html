@@ -77,7 +77,7 @@
     <section id="shoppingView" hidden aria-labelledby="shoppingHeading">
       <div class="section-top"><div><h2 id="shoppingHeading">Einkaufsliste</h2></div><button id="shopToday" class="secondary" type="button">Diese Woche</button></div>
       <div class="week-nav"><button id="shopPrev" class="arrow" type="button" aria-label="Vorherige Einkaufswoche">‹</button><div class="week-title"><strong id="shopWeekLabel"></strong><span id="shopWeekDates"></span></div><button id="shopNext" class="arrow" type="button" aria-label="Nächste Einkaufswoche">›</button></div>
-      <section class="shop-day-panel" aria-labelledby="shopDaysHeading"><h3 id="shopDaysHeading">Für welche Tage einkaufen?</h3><div class="shop-day-actions"><button type="button" id="shopAllDays" class="secondary">Alle auswählen</button><button type="button" id="shopNoDays" class="secondary">Keine</button></div><div id="shopDays" class="shop-days"></div><p class="hint">Auswahl nur auf diesem Gerät. Nur ausgewählte Kochtage werden berechnet; Zusatzartikel bleiben erhalten.</p></section>
+      <section class="shop-day-panel" aria-labelledby="shopDaysHeading"><div class="shop-range"><h3 id="shopDaysHeading">Für welche Tage einkaufen?</h3><label for="shopHorizon">Zeitraum<select id="shopHorizon"><option value="3">Nächste 3 Tage</option><option value="5">Nächste 5 Tage</option><option value="7" selected>Nächste 7 Tage</option></select></label></div><div class="shop-day-actions"><button type="button" id="shopAllDays" class="secondary">Alle auswählen</button><button type="button" id="shopNoDays" class="secondary">Keine</button></div><div id="shopDays" class="shop-days"></div><p class="hint">Heute bis 13 Uhr. Nur ausgewählte Kochtage und Baguette zum Kaufen werden berechnet. Zusatzartikel gehören weiterhin zur gewählten KW.</p></section>
       <div class="summary" id="shopSummary" aria-live="polite"></div>
       <div id="shopWarnings" class="shop-warnings" hidden role="status"></div>
       <div id="bringPendingBanner" class="shop-warnings" hidden role="status">Eine Bring!-Übergabedatei wartet auf Bereinigung. Öffne „An Bring! übergeben“ und lösche sie.</div>
@@ -148,7 +148,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.9.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.9.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -176,6 +176,7 @@
       <div class="dialog-heading"><div><p class="eyebrow">Mittagsplanung</p><h2 id="planTitle">Tag planen</h2></div><button type="button" class="close" data-close="planDialog" aria-label="Schließen">×</button></div>
       <label for="mealType">Art der Mahlzeit</label>
       <select id="mealType" class="meal-select"><option value="cook" class="meal-cook">🍳 Kochen</option><option value="warm" class="meal-warm">♨️ Aufwärmen / Reste</option><option value="out" class="meal-out">🍽️ Auswärts essen</option><option value="baguette" class="meal-baguette">🥖 Baguette</option><option value="free" class="meal-free">➖ Keine eigene Zubereitung</option></select>
+      <div id="planStatus"></div>
       <div id="recipeField"><label for="planRecipe">Gericht</label><select id="planRecipe"></select><button type="button" class="text-button" id="addFromPlan">+ Neues Gericht anlegen</button></div>
       <div id="customField" hidden><label for="planText">Bezeichnung (optional)</label><input id="planText" maxlength="160" placeholder="z. B. Einladung"></div>
       <div id="cookField"><label for="portions">Portionen</label><input id="portions" type="number" min="1" max="24" step="1" inputmode="numeric" value="4"><label class="check"><input id="nextWarm" type="checkbox" checked><span>Folgetag automatisch zum Aufwärmen einplanen</span></label><p class="hint" id="nextHint"></p><details class="ingredient-preview" id="planIngredients" hidden><summary>Zutaten für geplante Portionen</summary><ul id="planIngredientList" class="scale-list"></ul></details></div>
@@ -190,6 +191,7 @@
     <form id="recipeForm">
       <div class="dialog-heading"><h2 id="recipeTitle">Neues Gericht</h2><button type="button" class="close" data-close="recipeDialog" aria-label="Schließen">×</button></div>
       <p id="recipeIdeaHint" class="hint" hidden>Dieser Verweis enthält noch keine Zutaten oder Zeiten. Du kannst sie ergänzen; ohne Zutaten wird keine automatische Einkaufsmenge berechnet.</p>
+      <fieldset class="recipe-section"><legend>Rezeptlink (optional)</legend><label for="recipeUrl">Link zur Rezeptseite</label><input id="recipeUrl" inputmode="url" maxlength="1000" placeholder="https://…"><a id="openRecipeUrl" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Rezeptlink öffnen</a><button type="button" id="recipeGpt" class="secondary">Mit ChatGPT aufbereiten</button></fieldset>
       <label for="recipeName">Name *</label><input id="recipeName" required maxlength="120">
       <div class="field-grid">
         <div><label for="recipeCategory">Kategorie</label><select id="recipeCategory"></select></div>
@@ -226,7 +228,6 @@
         <label for="recipeTags">Stichwörter</label><input id="recipeTags" maxlength="850" placeholder="z. B. schnell, mediterran, vegetarisch">
         <label for="recipeSource">Quelle / Kochbuch</label><input id="recipeSource" maxlength="500" placeholder="z. B. Kochbuch, S. 34">
         <label for="recipePage">Seite / Fundstelle</label><input id="recipePage" maxlength="80" placeholder="z. B. 72–73">
-        <label for="recipeUrl">Rezeptlink</label><input id="recipeUrl" inputmode="url" maxlength="1000" placeholder="https://…"><a id="openRecipeUrl" class="recipe-link" target="_blank" rel="noopener noreferrer" hidden>Rezeptlink öffnen</a>
       </fieldset></details>
       <p class="error" id="recipeError" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" id="removeRecipe" class="danger" hidden>Gericht löschen</button><button type="submit" class="primary">Speichern</button></div>
@@ -285,6 +286,14 @@
     <label for="ideaLinkText">Rezeptlink</label><textarea id="ideaLinkText" rows="3" readonly></textarea>
     <p id="ideaLinkStatus" class="hint" role="status"></p>
     <div class="dialog-actions"><button type="button" class="primary" id="ideaCopyLink">Link kopieren</button></div>
+  </dialog>
+  <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
+    <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
+    <p>1. Auftrag kopieren. 2. ChatGPT öffnen, einfügen und absenden. 3. Das fertige JSON kopieren und über die Rezeptvorschau importieren.</p>
+    <p class="hint">Dein ChatGPT-Konto bleibt getrennt. Es wird nichts automatisch gesendet oder gespeichert.</p>
+    <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
+    <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
+    <p id="recipeGptStatus" class="hint" role="status"></p><button id="recipeGptImport" type="button" class="secondary">Fertiges Rezept importieren</button>
   </dialog>
   <dialog id="recipeImportDialog" aria-labelledby="importTitle">
     <div class="dialog-heading"><h2 id="importTitle">Rezepte importieren</h2><button type="button" class="close" data-close="recipeImportDialog" aria-label="Schließen">×</button></div>

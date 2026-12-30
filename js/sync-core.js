@@ -74,7 +74,7 @@ function checkValue(k,v){
  else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
  else if(t==='a'||t==='b'){if(!C.ratingValue(v))throw Error('Ungültige Bewertung.');}
  else{
-   if(!obj(v)||!['cook','warm','out','free','baguette'].includes(v.type)||!(v.recipeId===null||typeof v.recipeId==='string'&&v.recipeId.length<=150)||!(v.sourceDate===null||typeof v.sourceDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.sourceDate))||typeof v.text!=='string'||v.text.length>160||typeof v.note!=='string'||v.note.length>500||!(v.portions===null||Number.isInteger(v.portions)&&v.portions>=1&&v.portions<=24)||Object.keys(v).sort().join(',')!=='note,portions,recipeId,sourceDate,text,type')throw Error('Ungültiger Planungseintrag im Protokoll.');
+   if(!obj(v)||!['cook','warm','out','free','baguette'].includes(v.type)||!(v.recipeId===null||typeof v.recipeId==='string'&&v.recipeId.length<=150)||!(v.sourceDate===null||typeof v.sourceDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.sourceDate))||typeof v.text!=='string'||v.text.length>160||typeof v.note!=='string'||v.note.length>500||!(v.portions===null||Number.isInteger(v.portions)&&v.portions>=1&&v.portions<=24)||Object.keys(v).sort().join(',')!==['note','portions','recipeId','sourceDate','text','type',...Object.keys(C.statusFields(v))].sort().join(','))throw Error('Ungültiger Planungseintrag im Protokoll.');
  }
 }
 function validateEvent(e){

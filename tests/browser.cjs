@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.1'","VERSION='0.9.2-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.2'","VERSION='0.9.3-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -72,12 +72,47 @@ async function importFile(page,name,content,accept=true){
     assert.ok(!(await page.locator('#cookField').isVisible()));
     await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(4).innerText(),/Baguette/);
+    const baguette=page.locator('.day[data-date="2027-01-01"]');
+    await baguette.getByRole('radio',{name:'noch kaufen'}).check();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2027-01-01'].baguetteStatus==='buy');
+    assert.equal(await baguette.locator('.datebox').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(120, 69, 34)');
+    await nav(page,'shopping');await waitText(page,'#shopItems','Baguette');
+    assert.match(await page.locator('#shopDays').innerText(),/noch kaufen/);
+    await page.locator('#shopHorizon').selectOption('3');assert.equal(await page.locator('#shopDays input').count(),3);
+    await page.locator('#shopHorizon').selectOption('7');
+    await nav(page,'week');await baguette.getByRole('radio',{name:'vorhanden'}).check();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2027-01-01'].baguetteStatus==='stock');
+    await nav(page,'shopping');assert.doesNotMatch(await page.locator('#shopItems').innerText(),/Baguette/);
+    await nav(page,'week');await page.locator('.day-main[data-date="2026-12-30"]').click();
+    await page.locator('#mealType').selectOption('out');await page.locator('#planStatus').getByRole('radio',{name:'noch nicht reserviert'}).check();
+    await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    const out=page.locator('.day[data-date="2026-12-30"]');
+    await out.getByRole('radio',{name:'reserviert',exact:true}).check();
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2026-12-30'].reservationStatus==='booked');
+    assert.equal(await out.getByRole('radio',{name:'noch nicht reserviert'}).isChecked(),false);
+    await out.locator('.day-main').click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    await page.locator('#today').click();
     await page.clock.setFixedTime(new Date('2027-01-02T12:00:00+01:00'));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.locator('.day.past').count(),0);assert.equal(await page.locator('.day').count(),2);
+    await nav(page,'shopping');assert.equal(await page.locator('#shopDays input').count(),7);
+    assert.equal(await page.locator('#shopDays input').first().getAttribute('data-day'),'2027-01-02');
+    await page.clock.setFixedTime(new Date('2027-01-02T13:00:00+01:00'));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert.equal(await page.locator('#shopDays input').first().getAttribute('data-day'),'2027-01-03');
+    assert.equal(await page.locator('#shopDays input').last().getAttribute('data-day'),'2027-01-09');await fits(page);
+    await nav(page,'week');await page.locator('#prev').click();await page.locator('#next').click();
     assert.equal(await page.locator('.day.past').count(),5);
     assert.match(await page.locator('.day').nth(4).innerText(),/Vergangen · geplant/);
     assert.match(await page.locator('.day').first().innerText(),/Vergangen · offen/);
     await fixed(page);await page.locator('.day-main').nth(4).click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    await nav(page,'recipe');await page.locator('#newRecipe').click();
+    await page.locator('#recipeUrl').fill('https://example.org/rezept');
+    await page.locator('#recipeGpt').click();await page.locator('#recipeGptDialog').waitFor({state:'visible'});
+    const prompt=await page.locator('#recipeGptPrompt').inputValue();
+    assert.match(prompt,/https:\/\/example\.org\/rezept/);assert.match(prompt,/wochenmenue-rezepte-v1/);assert.doesNotMatch(prompt,/sourceUrl": true/);
+    await fits(page);await page.locator('[data-close=recipeGptDialog]').click();
+    page.once('dialog',d=>d.accept());await page.locator('[data-close=recipeDialog]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
+    await nav(page,'week');
     // Add a new recipe directly from the plan and update its paired leftovers.
     await page.locator('.day-main').first().click();await page.locator('#addFromPlan').click();
     await page.locator('#recipeName').fill('Kartoffelgratin Test');
@@ -194,7 +229,7 @@ async function importFile(page,name,content,accept=true){
     // Keep the dialog open across midnight. No Monday ingredients remain; undated extras remain through Sunday.
     const beforeDayChange=await page.evaluate(key=>localStorage.getItem(key),storageKey);
     await page.clock.setFixedTime(new Date('2026-12-29T00:01:00+01:00'));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await waitText(page,'#shopBringMessage','Tageswechsel');
+    await waitText(page,'#shopBringMessage','Einkaufstage wurden aktualisiert');
     assert.doesNotMatch(await page.locator('#shopBringText').inputValue(),/Kartoffeln/);
     assert.match(await page.locator('#shopBringText').inputValue(),/Baguette Test/);
     await page.locator('[data-close=shopBringDialog]').click();
@@ -233,7 +268,7 @@ async function importFile(page,name,content,accept=true){
     await nav(page,'data');
     const backup=await download(page),data=JSON.parse(backup.content);
     assert.ok(backup.name.endsWith('.json'));assert.equal(data.recipes.length,5);assert.equal(Object.keys(data.plan).length,4);
-    assert.equal(data.version,7);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
+    assert.equal(data.version,8);assert.equal(Object.values(data.shopping['2026-12-28'].extras)[0].amount,3);assert.equal(data.recipes[0].source,'Altes Kochbuch, S. 7');
     const gratin=data.recipes.find(r=>r.name==='Kartoffelgratin Test');
     assert.deepEqual(gratin.ingredients.map(i=>i.amount),[400,0.5,null]);assert.equal(gratin.basePortions,2);assert.ok(gratin.favorite);assert.equal(gratin.ratingA,9);assert.equal(gratin.ratingB,8);
 
@@ -291,7 +326,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.2-test'))&&!keys.some(k=>k.endsWith(':0.9.1'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.3-test'))&&!keys.some(k=>k.endsWith(':0.9.2'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -413,7 +448,7 @@ async function importFile(page,name,content,accept=true){
     await dp.locator('#saveCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
     await nav(dp,'recipe');await dp.locator('#recipeSearch').fill('Spaghetti Bolognese');await dp.locator('.recipe-card').click();await dp.locator('#recipeWishB').check();await dp.locator('#recipeForm button[type=submit]').click();await dp.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(dp,'data');const desktopBackup=await download(dp);const restored=JSON.parse(desktopBackup.content);
-    assert.equal(restored.version,7);assert.equal(restored.cooked['2026-12-28'].note,'Desktop Test');assert.equal(restored.wishes['demo-2'].B,true);
+    assert.equal(restored.version,8);assert.equal(restored.cooked['2026-12-28'].note,'Desktop Test');assert.equal(restored.wishes['demo-2'].B,true);
     await nav(dp,'history');await dp.locator('.history-card').click();dp.once('dialog',d=>d.accept());await dp.locator('#removeCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
     await nav(dp,'data');await importFile(dp,'a09-copy.json',desktopBackup.content,true);await waitText(dp,'#notice','Sicherung importiert');
     await nav(dp,'history');assert.match(await dp.locator('.history-card').innerText(),/Desktop Test/);await fits(dp);

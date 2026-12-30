@@ -5,12 +5,14 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const dateFmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',year:'numeric'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
- let busy=false,editId=null,editWeek=null,lastToday=C.key(new Date()),ingredientEdit=null,bringBusy=false,bringReady=null,bringOpened=false;
+ let busy=false,editId=null,editWeek=null,lastToday=Q.shoppingStart(),ingredientEdit=null,bringBusy=false,bringReady=null,bringOpened=false;
  const PREF='wochenmenue-shopping-layout-v1';
  let layout={mode:'group',weeks:{}},drag=null,moveChoice=null,suppressGripClick=false;
  const DAYS_PREF='wochenmenue-shopping-days-v1';
  let selection={};const expandedGroups=new Set();
- try{const raw=JSON.parse(localStorage.getItem(DAYS_PREF)||'null');if(raw&&typeof raw==='object'&&!Array.isArray(raw))selection=Object.fromEntries(Object.entries(raw).filter(([w,v])=>C.validShoppingWeek(w)&&Array.isArray(v)).slice(-20).map(([w,v])=>[w,[...new Set(v.filter(x=>typeof x==='string'&&Array.from({length:7},(_,i)=>C.add(w,i)).includes(x)))]]));}catch(e){}
+ try{const raw=JSON.parse(localStorage.getItem(DAYS_PREF)||'null');if(raw&&typeof raw==='object'&&!Array.isArray(raw))selection=Object.fromEntries(Object.entries(raw).filter(([w,v])=>C.validShoppingWeek(w)&&Array.isArray(v)).slice(-20).map(([w,v])=>[w,[...new Set(v.filter(x=>typeof x==='string'&&Array.from({length:13},(_,i)=>C.add(w,i)).includes(x)))]]));}catch(e){}
+ let horizon=7;try{const n=Number(localStorage.getItem('wochenmenue-shopping-horizon-v1'));if([3,5,7].includes(n))horizon=n;}catch(e){}
+ $('shopHorizon').value=String(horizon);$('shopHorizon').addEventListener('change',()=>{horizon=Number($('shopHorizon').value);try{localStorage.setItem('wochenmenue-shopping-horizon-v1',String(horizon));}catch(e){}render();});
  const selectedDays=week=>Object.hasOwn(selection,week)?selection[week]:null;
  function chooseDays(week,days){
    if(days===null)delete selection[week];else selection[week]=days;
@@ -26,7 +28,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{localStorage.setItem(PREF,JSON.stringify(layout));}catch(e){announce('Reihenfolge konnte nur für diese Sitzung gemerkt werden.',true);}
  }
  function currentList(){
-   const list=Q.calculate(getState(),getWeek(),C.key(new Date()),selectedDays(getWeek()));
+   const list=Q.calculateRange(getState(),getWeek(),new Date(),selectedDays(getWeek()),horizon);
    return {...list,items:F.sort(list.items,layout.mode,x=>x.key,order(list.week,'items')),extras:F.sort(list.extras,layout.mode,x=>x.id,order(list.week,'extras'))};
  }
  function foodIcon(name){const icon=el('span','shop-food-icon',F.classify(name).emoji);icon.setAttribute('aria-hidden','true');return icon;}
@@ -103,16 +105,16 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  const error=message=>{$('shopExtraError').textContent=message;$('shopExtraError').hidden=!message;};
  function renderDaySelection(list){
    const container=$('shopDays');container.replaceChildren();
-   const today=C.key(new Date()),names={cook:'🍳',warm:'♨️ Aufwärmen',out:'🍽️ Auswärts',baguette:'🥖 Baguette',free:'➖ Kein Kochtag'};
+   const names={cook:'🍳',warm:'♨️ Aufwärmen',out:'🍽️ Auswärts',baguette:'🥖 Baguette',free:'➖ Kein Kochtag'};
    const state=getState();
-   for(let i=0;i<7;i++){
-     const day=C.add(list.week,i),p=state.plan[day],r=p?.recipeId&&state.recipes.find(x=>x.id===p.recipeId);
+   for(const day of list.dates){
+     const p=state.plan[day],r=p?.recipeId&&state.recipes.find(x=>x.id===p.recipeId);
      const selectable=list.eligible.includes(day),label=el('label','shop-day'+(!selectable?' unavailable':''));
      const check=el('input');check.type='checkbox';check.checked=list.selectedDays.includes(day);check.disabled=busy||!selectable;check.dataset.shopFocus='day:'+day;check.dataset.day=day;
      const text=el('span','shop-day-label'),dayText=shortDate.format(C.date(day));
-     text.append(el('strong','',dayText),el('span','',day<today?'Vergangen':!p?'⚠️ Noch offen':p.type==='cook'?'🍳 '+(r?.name||'Gericht fehlt')+(!r?.ingredients.length?' · ⚠️ Zutaten fehlen':''):names[p.type]||'Kein Kochtag'));
+     text.append(el('strong','',dayText),el('span','',!p?'⚠️ Noch offen':p.type==='cook'?'🍳 '+(r?.name||'Gericht fehlt')+(!r?.ingredients.length?' · ⚠️ Zutaten fehlen':''):p.type==='baguette'?names.baguette+(p.text&&p.text!=='Baguette'?' · '+p.text:'')+' · '+(C.mealStatus.baguette.options[p.baguetteStatus]||'Kaufstatus offen'):p.type==='warm'?names.warm+(r?' · '+r.name:''):p.type==='out'?names.out+(p.text?' · '+p.text:'')+(p.reservationStatus?' · '+C.mealStatus.out.options[p.reservationStatus]:''):(names[p.type]||'Kein Kochtag')+(p.text?' · '+p.text:'')));
      check.setAttribute('aria-label',dayText+' '+text.lastChild.textContent);
-     check.addEventListener('change',()=>{const set=new Set(list.selectedDays);if(check.checked)set.add(day);else set.delete(day);chooseDays(list.week,[...set]);});
+     check.addEventListener('change',()=>{const set=new Set(selectedDays(list.week)??list.eligible);if(check.checked)set.add(day);else set.delete(day);chooseDays(list.week,[...set]);});
      label.append(check,text);container.append(label);
    }
    $('shopAllDays').disabled=busy||!list.eligible.length||selectedDays(list.week)===null;
@@ -123,15 +125,16 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  function render(){
    if(drag?.active)suppressGripClick=true;clearDrag();
    $('shopManualHint').hidden=layout.mode!=='manual';
-   lastToday=C.key(new Date());
+   lastToday=Q.shoppingStart();
    const list=currentList(),active=list.items.filter(x=>!x.excluded),excluded=list.items.length-active.length,unknown=active.filter(x=>x.unknown).length;
    const week=C.isoWeek(list.week),focus=document.activeElement?.dataset.shopFocus;
    $('shopWeekLabel').textContent='KW '+week.week+' · '+week.year;
-   $('shopWeekDates').textContent=dateFmt.format(C.date(list.week))+' – '+dateFmt.format(C.date(C.add(list.week,6)));
+   $('shopWeekDates').textContent=list.dates.length?dateFmt.format(C.date(list.dates[0]))+' – '+dateFmt.format(C.date(list.dates.at(-1))):'Vergangene Woche';
    renderDaySelection(list);
    $('shopSummary').replaceChildren(el('strong','',Q.articleGroups(list).length+' Artikel zum Einkauf'),el('span','',list.cooks+' '+(list.cooks===1?'Kochtag':'Kochtage')+' ausgewählt'));
    const warnings=$('shopWarnings');warnings.replaceChildren();
    if(list.pastWeek)warnings.append(el('p','','Diese Woche ist vergangen. Ihre Einkäufe werden nicht mehr angezeigt. Der Wochenplan bleibt erhalten.'));
+   if(list.pendingBaguette.length)warnings.append(el('p','','Baguette-Kaufstatus offen: '+list.pendingBaguette.map(d=>shortDate.format(C.date(d))).join(', ')+'. Bitte im Wochenplan auswählen.'));
    if(list.open.length)warnings.append(el('p','','Ausgewählte Tage noch offen: '+list.open.map(day=>shortDate.format(C.date(day))).join(', ')+'. Die Liste kann unvollständig sein.'));
    if(list.missing.length){
      warnings.append(el('p','','Für diese Kochtage fehlen Zutaten:'));
@@ -144,12 +147,12 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    let pending=false;try{pending=!!getSync()?.bring.pending();}catch(e){pending=true;}
    $('bringPendingBanner').hidden=!pending;$('shopBring').disabled=busy||list.pastWeek&&!pending;
    $('shopExtraAdd').disabled=busy||list.pastWeek||list.extras.length>=100;
-   $('shopExtraAddBottom').disabled=$('shopExtraAdd').disabled;$('shopBringBottom').disabled=$('shopBring').disabled;$('shopSort').disabled=busy;
+   $('shopExtraAddBottom').disabled=$('shopExtraAdd').disabled;$('shopBringBottom').disabled=$('shopBring').disabled;$('shopSort').disabled=busy;$('shopHorizon').disabled=busy;
    for(const name of ['shopPrev','shopNext','shopToday'])$(name).disabled=busy;
-   $('shopReset').hidden=list.pastWeek||!Object.keys(getState().shopping[list.week]?.excluded||{}).length;
+   $('shopReset').hidden=list.pastWeek||!list.weeks.some(w=>Object.keys(getState().shopping[w]?.excluded||{}).length);
    $('shopReset').disabled=busy;
    const items=$('shopItems');items.replaceChildren();
-   if(!list.items.length)items.append(el('p','empty-state',list.cooks?'Noch keine berechenbaren Zutaten. Ergänze sie in den Gerichten.':'Keine Kochtage ausgewählt.'));
+   if(!list.items.length)items.append(el('p','empty-state',list.cooks?'Noch keine berechenbaren Zutaten. Ergänze sie in den Gerichten.':'Keine Einkaufszutaten für die ausgewählten Tage.'));
    // Active rows first; hidden-by-stock rows remain visible and can be restored.
    let priorGroup=null,stockHeader=false;
    function renderItem(item,parent,component=false){
@@ -175,7 +178,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      edit.addEventListener('click',()=>openIngredient(item.key));
      info.addEventListener('click',()=>{if(!busy)check.click();});
      label.append(check);if(!component)label.append(foodIcon(item.name));label.append(info,edit);if(!component&&layout.mode==='manual')label.append(grip(label,item.excluded?'stock':'active',item.key,item.name));parent.append(label);
-     check.addEventListener('change',()=>mutate(()=>Q.setExcluded(getState(),list.week,item.key,!check.checked,item.signature,C.key(new Date()),list.selectedDays)));
+     check.addEventListener('change',()=>mutate(()=>Q.setRangeExcluded(getState(),list,[item],!check.checked)));
    }
    const groups=Q.groupItems(list.items).map(g=>({...g,stock:g.items.every(x=>x.excluded)}));
    for(const group of [...groups.filter(g=>!g.stock),...groups.filter(g=>g.stock)]){
@@ -195,7 +198,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      details.open=expandedGroups.has(expandKey);details.addEventListener('toggle',()=>{if(!details.isConnected)return;if(details.open)expandedGroups.add(expandKey);else expandedGroups.delete(expandKey);});
      details.append(summary);for(const item of group.items)renderItem(item,details,true);
      box.append(top,details);items.append(box);
-     check.addEventListener('change',()=>mutate(()=>Q.setGroupExcluded(getState(),list.week,group.items,!check.checked,C.key(new Date()),list.selectedDays)));
+     check.addEventListener('change',()=>mutate(()=>Q.setRangeExcluded(getState(),list,group.items,!check.checked)));
    }
    if(excluded)items.append(el('p','hint',excluded+' '+(excluded===1?'Zutat als Vorrat markiert':'Zutaten als Vorrat markiert')+'.'));
    const extras=$('shopExtras');extras.replaceChildren();
@@ -226,7 +229,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  function editAmount(v){return v===null?'':new Intl.NumberFormat('de-DE',{maximumFractionDigits:6,useGrouping:false}).format(v);}
  function openIngredient(key){
    const list=currentList(),item=list.items.find(x=>x.key===key);if(!item)return;
-   ingredientEdit={week:list.week,key,signature:item.signature,basis:item.basis,days:list.selectedDays};
+   ingredientEdit={week:item.sourceWeek,key:item.sourceKey,signature:item.signature,basis:item.basis,days:list.selectedDays};
    $('shopEditOriginal').textContent='Aus dem Wochenplan: '+item.originalName+' · '+Q.quantity(item.originalAmount,item.originalUnit,item.originalUnknown);
    $('shopEditName').value=item.name;
    $('shopEditAuto').checked=!item.override||item.override.basis===null||item.quantityStale;
@@ -239,13 +242,13 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{
      const {week,key,signature,basis,days}=ingredientEdit,auto=$('shopEditAuto').checked;
      const item=C.validateOverride({name:$('shopEditName').value,amount:auto?null:C.parseAmount($('shopEditAmount').value),unit:auto?'':$('shopEditUnit').value,basis:auto?null:basis});
-     if(await mutate(()=>Q.setOverride(getState(),week,key,signature,item,C.key(new Date()),days))){$('shopEditDialog').close();announce('Einkaufsartikel angepasst.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen und prüfen.');
+     if(await mutate(()=>Q.setOverride(getState(),week,key,signature,item,Q.shoppingStart(),days))){$('shopEditDialog').close();announce('Einkaufsartikel angepasst.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen und prüfen.');
    }catch(e){editError(e.message);}
  });
  $('shopEditReset').addEventListener('click',async()=>{
    if(!ingredientEdit||busy)return;
    const {week,key,signature,days}=ingredientEdit;
-   if(await mutate(()=>Q.setOverride(getState(),week,key,signature,null,C.key(new Date()),days))){$('shopEditDialog').close();announce('Original wiederhergestellt.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen.');
+   if(await mutate(()=>Q.setOverride(getState(),week,key,signature,null,Q.shoppingStart(),days))){$('shopEditDialog').close();announce('Original wiederhergestellt.');}else editError('Änderung nicht gespeichert. Bitte erneut öffnen.');
  });
  $('shopEditDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  function openExtra(itemId){
@@ -278,8 +281,8 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  });
  $('shopExtraDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  $('shopReset').addEventListener('click',async()=>{
-   if(!confirm('Alle Vorratsmarkierungen dieser Woche zurücksetzen? Die Zutaten stehen anschließend wieder auf der Einkaufsliste.'))return;
-   await mutate(()=>Q.clearExcluded(getState(),getWeek()));
+   if(!confirm('Alle Vorratsmarkierungen der angezeigten Einkaufswochen zurücksetzen? Die Zutaten stehen anschließend wieder auf der Einkaufsliste.'))return;
+   await mutate(()=>currentList().weeks.reduce((state,w)=>Q.clearExcluded(state,w),getState()));
  });
  $('shopPrev').addEventListener('click',()=>changeWeek(-7));
  $('shopNext').addEventListener('click',()=>changeWeek(7));
@@ -360,7 +363,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{if(bridge()?.expired())cleanupBring(false,true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
  }
  function refreshDate(){
-   if(lastToday!==C.key(new Date())){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Tageswechsel: Liste wurde aktualisiert.');}
+   if(lastToday!==Q.shoppingStart()){render();if($('shopBringDialog').open&&!bringReady)bringMessage('Einkaufstage wurden aktualisiert.');}
  }
  root.addEventListener('focus',()=>{refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();}});
  setInterval(()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open&&!bringBusy)renderBring();}},30000);

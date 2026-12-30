@@ -2,7 +2,7 @@
 'use strict';
 const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Vegan','Nudeln','Reis & Getreide','Kartoffeln','Suppen & Eintöpfe','Auflauf','Salat'];
 const units=['g','kg','ml','l','Stück','EL','TL','Prise','Bund','Dose','Packung','Becher','Zehe','Scheibe'];
-const version=7;
+const version=8;
 const types=['cook','warm','out','free','baguette'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 function key(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -193,8 +193,23 @@ function confirmCook(state,d,recipeId,portions,note='',today=key(new Date())){
   return validate(next);
 }
 function removeCook(state,d){const next=clone(state);delete next.cooked[d];return validate(next);}
+const mealStatus={baguette:{key:'baguetteStatus',options:{buy:'noch kaufen',stock:'vorhanden'}},out:{key:'reservationStatus',options:{booked:'reserviert',pending:'noch nicht reserviert',none:'keine Reservierung erforderlich'}}};
+function statusFields(p){
+  const result={};
+  for(const [type,def] of Object.entries(mealStatus)){
+    if(!Object.hasOwn(p,def.key))continue;
+    if(p.type!==type||typeof p[def.key]!=='string'||!Object.hasOwn(def.options,p[def.key]))throw Error('Ungültiger Mahlzeitenstatus.');
+    result[def.key]=p[def.key];
+  }
+  return result;
+}
+function setMealStatus(state,d,value,expectedType){
+  const p=state.plan[d],def=mealStatus[p?.type];
+  if(!def||p.type!==expectedType||typeof value!=='string'||!Object.hasOwn(def.options,value))throw Error('Der Mahlzeitentyp hat sich geändert. Bitte erneut prüfen.');
+  const next=clone(state);next.plan[d][def.key]=value;return validate(next);
+}
 function validate(data){
-  if(!plain(data)||![1,2,3,4,5,6,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
+  if(!plain(data)||![1,2,3,4,5,6,7,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
   if(data.recipes.length>10000||Object.keys(data.plan).length>60000)throw new Error('Die Sicherung ist zu groß.');
   const ids=new Set();
   const recipes=data.recipes.map(r=>{
@@ -209,7 +224,7 @@ function validate(data){
     if(p.type!=='cook'&&p.portions!==null)throw new Error('Ungültige Portionsangabe.');
     if((['out','free','baguette'].includes(p.type))&&(p.recipeId!==null||p.sourceDate!==null))throw new Error('Ungültiger Mahlzeitentyp.');
     if(p.sourceDate!==null&&(p.type!=='warm'||!p.recipeId))throw new Error('Ungültige Resteverknüpfung.');
-    plan[d]={type:p.type,recipeId:p.recipeId,text:p.text,portions:p.portions,note:p.note,sourceDate:p.sourceDate};
+    plan[d]={type:p.type,recipeId:p.recipeId,text:p.text,portions:p.portions,note:p.note,sourceDate:p.sourceDate,...statusFields(p)};
   }
   for(const [d,p] of Object.entries(plan)){
     if(p.sourceDate!==null){
@@ -234,5 +249,5 @@ function saveDay(state,d,entry,withNext){
   if(entry.type==='cook'&&withNext)copy.plan[next]={type:'warm',recipeId:entry.recipeId,portions:null,text:'',note:'',sourceDate:d};
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook};
+return {key,date,add,monday,isoWeek,initial,validate,clone,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus};
 });
