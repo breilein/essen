@@ -15,7 +15,7 @@ test('legacy migration preserves all fields and linked plan entries',()=>{
   const initial=C.initial();const current=C.saveDay(initial,'2027-01-03',{type:'cook',recipeId:'demo-1',portions:6,text:'',note:'Notiz',sourceDate:null},true);
   const old={version:1,recipes:current.recipes.map(({id,name,category,minutes,source})=>({id,name,category,minutes,source})),plan:current.plan};
   old.recipes[1].source='Buch, Seite 42';const migrated=C.validate(old);
-  assert.equal(migrated.version,8);assert.deepEqual(migrated.plan,old.plan);
+  assert.equal(migrated.version,9);assert.deepEqual(migrated.plan,old.plan);
   for(let i=0;i<old.recipes.length;i++)assert.deepEqual(migrated.recipes[i],{...old.recipes[i],...C.recipeDefaults()});
   assert.deepEqual(C.validate(migrated),migrated);
 });

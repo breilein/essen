@@ -128,8 +128,8 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    }catch(e){actionError(e.message);}
    finally{busy=false;controls();}
  }
- function open(clipboardOnly=false){showRecipes();reset();dialog.showModal();if(clipboardOnly){$('clipboardImport').open=true;message('Füge das aus ChatGPT kopierte Rezeptpaket ein und öffne die Vorschau.');}else if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');}
- $('openRecipeImport').addEventListener('click',()=>open());$('inboxOpen').addEventListener('click',()=>open());
+ function open(clipboardOnly=false){showRecipes();reset();$('googleImportActions').hidden=clipboardOnly;$('importIntro').textContent=clipboardOnly?'Füge das fertige JSON-Rezeptpaket ein. Prüfe die Vorschau und übernimm das Rezept.':'Hier werden Vorschläge aus dem privaten Google-Rezepteingang zur Übernahme angezeigt.';$('clipboardImport').open=clipboardOnly;dialog.showModal();if(clipboardOnly){$('clipboardImport').open=true;message('Füge das aus ChatGPT kopierte Rezeptpaket ein und öffne die Vorschau.');}else if(sync.inboxReady())inbox();else message('Mit Google verbinden oder Rezeptpaket aus der Zwischenablage einfügen.');}
+ $('openRecipeImport').addEventListener('click',()=>{$('newRecipeDialog').close();open();});$('inboxOpen').addEventListener('click',()=>open());
  $('inboxRead').addEventListener('click',()=>inbox());
  $('inboxCreate').addEventListener('click',()=>inbox(true));
  $('importConnect').addEventListener('click',async()=>{
@@ -139,7 +139,7 @@ function create({getState,sync,save,showData,showRecipes,announce}){
    finally{busy=false;controls();}
  });
  $('importPreview').addEventListener('click',()=>load(()=>I.parse($('importText').value.trim()),true));
- $('importPaste').addEventListener('click',async()=>{try{$('importText').value=await navigator.clipboard.readText();}catch(e){message('Bitte halte das Textfeld gedrückt und wähle Einfügen.',true);$('importText').focus();}});
+ $('importPaste').addEventListener('click',async()=>{try{$('importText').value=await navigator.clipboard.readText();$('importPreview').click();}catch(e){message('Bitte halte das Textfeld gedrückt und wähle Einfügen.',true);$('importText').focus();}});
  $('importAccept').addEventListener('click',()=>decide('accepted'));
  $('importDismiss').addEventListener('click',()=>decide('dismissed'));
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});

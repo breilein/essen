@@ -1,4 +1,4 @@
-# Unser Wochenmenü – v1.0.0
+# Unser Wochenmenü – v1.1.0
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -109,3 +109,8 @@ Restaurant-Reservierung als kompaktes Dropdown. Gültige JSON-Vorschläge werden
 ## A10 · Intelligente Wochenvorschläge (v1.0.0)
 
 Wochenplan → **💡 Wochenvorschläge**: aus der eigenen Sammlung mit Zutaten werden freie Tage ab heute anhand von Wünschen beider Personen, Favoriten, Bewertungen, tatsächlicher Kochhistorie, Zeit, Kategorien und Saison-Hinweisen vorgeschlagen. Zeitlimit und Restetage sind wählbar, Gründe aufklappbar, Alternativen und selektive Übernahme möglich. Bereits geplante oder als gekocht bestätigte Tage werden nie überschrieben. Kein KI-Dienst, kein neues Schema (8), keine neue Google-Datei; die Übernahme nutzt dieselbe lokale Speicherung und gemeinsame Konfliktlogik. Vor Update auf beiden Geräten abgleichen und sichern. Daten & App zeigt auch die bekannte Protokollauslastung. [Regeln, Grenzen, Quellen und Abnahme](A10-WOCHENVORSCHLAEGE.md). Abschließender Alltagstest und Gerätefreigabe nach Merge/Pages.
+
+## v1.1.0 · Wochenplan, Einkauf und Rezeptkomfort
+- Sieben rollierende Tage, bis zu zwei ausgewählte Tage, Vorschau/Bestätigung bei Ersatz, Schutz eingekaufter/gekochter Tage und verknüpfter Reste.
+- Einkaufsstatus im Wochenplan (Datenmodell 9, alte Planungsereignisse unverändert). Gelb bedeutet gestartete/ausdrücklich markierte Übergabe, nicht bestätigten Bring!-Import.
+- Ein Einstieg für neue Gerichte; Online-Inspiration startet direkt ChatGPT mit kopiertem Auftrag. Wenn ChatGPT die URL-Vorbelegung nicht akzeptiert, Auftrag einfügen. Google-Rezepteingang bleibt optional.

@@ -297,6 +297,9 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  });
  function bringMessage(message){$('shopBringMessage').textContent=message;}
  const bridge=()=>getSync()?.bring;
+ function bringDays(list){return list.selectedDays.filter(d=>{const p=getState().plan[d];return p&&(p.type==='cook'||p.type==='baguette'&&p.baguetteStatus!=='stock');});}
+ function bringSnapshot(list){return JSON.stringify([root.MealBringCore.ingredientLines(list),list.selectedDays,bringDays(list).map(d=>{const {purchaseStatus,...p}=getState().plan[d];return [d,p];})]);}
+ async function markTransferred(list){await save(C.markBringDays(getState(),bringDays(list)));}
  function renderBring(){
    const list=currentList(),lines=root.MealBringCore.ingredientLines(list),kw=C.isoWeek(list.week),api=bridge();
    let pending=null,broken=false;
@@ -306,10 +309,11 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    $('shopBringInfo').textContent=lines.length+' benötigte Artikel · KW '+kw.week+' · '+kw.year+(list.items.some(x=>!x.excluded&&x.unknown)||list.extras.some(x=>x.amount===null)?' · Offene Mengen bitte in Bring! prüfen.':'')+(Q.articleGroups(list).some(g=>g.parts.length>1)?' · Zusammengesetzte Mengen und Einheiten in Bring! besonders prüfen.':'');
    $('shopBringConnect').hidden=connected;$('shopBringConnect').disabled=bringBusy;
    $('shopBringPrepare').hidden=!!pending;$('shopBringPrepare').disabled=bringBusy||!connected||!lines.length||stale||broken;
+   $('shopBringMarkEmpty').hidden=!!pending||!!lines.length||!bringDays(list).some(d=>!['purchased','sent'].includes(C.purchaseStatus(getState(),d)));$('shopBringMarkEmpty').disabled=bringBusy;
    $('shopBringCleanup').hidden=!pending;$('shopBringCleanup').disabled=bringBusy||!connected;
    $('shopBringPending').hidden=!pending;
    $('shopBringRecovery').hidden=!pending;$('shopBringForgot').disabled=bringBusy||!connected;
-   const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.snapshot===lines.join('\n');
+   const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.snapshot===bringSnapshot(list);
    $('shopBringOpen').hidden=!validReady||bringBusy;$('shopBringOpen').href=validReady?bringReady.url:'#';
    if(pending)$('shopBringPending').textContent='Separate Datei: '+root.MealBringCore.filename(pending)+'. Nach der Übernahme bitte löschen. Bei geschlossener App/fehlender Anmeldung ist keine automatische Bereinigung garantiert.';
    if(pending?.test&&!bringBusy&&!$('shopBringMessage').textContent)bringMessage('Eine alte Beispiel-Übergabedatei ist noch offen. Bitte zuerst löschen; danach kannst Du die echten Artikel übergeben.');
@@ -323,13 +327,13 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{await fn();}catch(e){bringMessage(e.message);}finally{bringBusy=false;renderBring();}
  }
  async function prepareBring(){
-   const list=currentList(),lines=root.MealBringCore.ingredientLines(list);
+   const list=currentList(),lines=root.MealBringCore.ingredientLines(list),snapshot=bringSnapshot(list);
    if(!lines.length)return;
    if(!confirm(('Die '+lines.length+' ausgewählten Einkaufsartikel')+' als separate Drive-Datei mit Linkfreigabe bereitstellen? Personen mit dem Link können die Datei bis zum Löschen abrufen. Eure gemeinsame Tabelle bleibt privat.'))return;
    bringMessage('Übergabedatei wird vorbereitet …');bringReady=null;
    await runBring(async()=>{
      const result=await bridge().prepare(list);
-     bringReady={...result,snapshot:lines.join('\n')};
+     bringReady={...result,snapshot};
      bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
    });
  }
@@ -338,11 +342,13 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  $('shopBringPrepare').addEventListener('click',()=>prepareBring());
  $('shopBringOpen').addEventListener('click',e=>{
    if(bringBusy||!bringReady||!bridge().pending()){e.preventDefault();return;}
-   if(bringReady.snapshot!==root.MealBringCore.ingredientLines(currentList()).join('\n')){e.preventDefault();renderBring();return;}
+   const list=currentList();if(bringReady.snapshot!==bringSnapshot(list)){e.preventDefault();renderBring();return;}
    bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
    // Do not immediately revoke the file: Bring!'s backend still needs to read it.
-   setTimeout(renderBring,0);
+   const url=bringReady.url;e.preventDefault();const launch=el('a');launch.href=url;launch.target='_blank';launch.rel='noopener noreferrer';launch.click();
+   void runBring(async()=>{await markTransferred(list);bringMessage('Ausgewählte Kochtage sind als bereits bei bring! markiert. Bitte in Bring! prüfen und danach die Datei löschen.');});
  });
+ $('shopBringMarkEmpty').addEventListener('click',()=>{const list=currentList();if(root.MealBringCore.ingredientLines(list).length||!bringDays(list).length)return;if(confirm('Es werden keine Artikel übertragen. Ausgewählte Tage trotzdem als bereits bei bring! markieren?'))void runBring(async()=>{await markTransferred(list);bringMessage('Einkaufsstatus gespeichert. Keine Artikel übertragen.');});});
  async function cleanupBring(automatic=false){
    await runBring(async()=>{
      bringMessage('Übergabedatei wird gelöscht …');

@@ -45,20 +45,19 @@
       <div id="days" class="days"></div>
     </section>
     <section id="recipeView" hidden aria-labelledby="recipeHeading">
-      <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Gericht</button></div>
+      <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Neues Gericht</button></div>
       <div class="idea-tabs" role="group" aria-label="Gerichte-Ansicht">
         <button id="ownTab" type="button" aria-controls="recipeOwnPanel" aria-pressed="true">Meine Gerichte</button>
         <button id="ideaTab" type="button" aria-controls="recipeIdeasPanel" aria-pressed="false">Inspiration (80)</button>
       </div>
       <div id="recipeOwnPanel">
-      <button id="openRecipeImport" class="secondary import-open" type="button">Rezepte importieren</button>
       <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
       <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option><option value="wishA" id="wishFilterA">Wünsche Person 1</option><option value="wishB" id="wishFilterB">Wünsche Person 2</option><option value="wishAny">Alle Wünsche</option></select></div></div>
       <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
       </div>
       <div id="recipeIdeasPanel" hidden>
-        <p class="hint">📋 Mit Zutaten: direkt übernehmen. 🔗 Webseiten: Link für den GPT-Import kopieren oder Zutaten selbst ergänzen. Merken allein speichert keine Zutaten.</p>
+        <p class="hint">Direkt übernehmbar: fertige Rezepte in Eure Sammlung aufnehmen. Online-Rezepte: direkt mit ChatGPT aufbereiten oder Original öffnen.</p>
         <label class="sr-only" for="ideaSearch">Rezeptideen suchen</label>
         <input id="ideaSearch" type="search" placeholder="Rezeptidee suchen …">
         <div class="filter-row">
@@ -67,13 +66,12 @@
         </div>
         <div class="idea-tabs idea-types" role="group" aria-label="Art der Inspiration">
           <button type="button" id="ideaAll" aria-pressed="true">Alle (80)</button>
-          <button type="button" id="ideaComplete" aria-pressed="false">Mit Zutaten (30)</button>
-          <button type="button" id="ideaWeb" aria-pressed="false">Webseiten (50)</button>
+          <button type="button" id="ideaComplete" aria-pressed="false">Direkt übernehmbar (30)</button>
+          <button type="button" id="ideaWeb" aria-pressed="false">Online-Rezepte (50)</button>
         </div>
         <label class="check"><input id="ideaOnlyNew" type="checkbox"><span>Nur noch nicht gespeicherte Ideen</span></label>
         <p class="hint" id="ideaCount" aria-live="polite"></p>
         <div id="ideas"></div>
-        <button class="secondary import-open" id="ideaImport" type="button">Rezepte importieren</button>
       </div>
     </section>
     <section id="shoppingView" hidden aria-labelledby="shoppingHeading">
@@ -151,7 +149,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.0.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -162,13 +160,25 @@
   <button type="button" data-view="history"><span class="nav-icon" aria-hidden="true">✓</span>Historie</button>
   </nav>
 
-  <dialog id="suggestDialog" aria-labelledby="suggestTitle">
+  <dialog id="purchaseDialog" aria-labelledby="purchaseTitle">
+ <div class="dialog-heading"><h2 id="purchaseTitle">Einkaufsstatus</h2><button type="button" class="close" data-close="purchaseDialog" aria-label="Schließen">×</button></div>
+ <p id="purchaseDay" class="hint"></p><form id="purchaseForm"><label for="purchaseValue">Status auswählen</label><select id="purchaseValue"><option value="notSent">Nicht bei bring!</option><option value="sent">Bereits bei bring!</option><option value="without">Ohne bring!</option><option value="purchased">Eingekauft</option></select><p class="hint">Bei verknüpften Aufwärmtagen gilt der Status des Kochtags. Bring! meldet den Einkauf nicht automatisch zurück.</p><button class="primary" type="submit">Speichern</button></form>
+ </dialog>
+ <dialog id="newRecipeDialog" aria-labelledby="newRecipeTitle">
+ <div class="dialog-heading"><h2 id="newRecipeTitle">Neues Gericht</h2><button type="button" class="close" data-close="newRecipeDialog" aria-label="Schließen">×</button></div>
+ <label for="newRecipeUrl">Rezeptlink</label><input id="newRecipeUrl" inputmode="url" maxlength="1000" placeholder="https://…"><button id="newRecipeGpt" type="button" class="primary entry-action">Mit ChatGPT aufbereiten</button><p id="newRecipeError" class="error" hidden></p>
+ <button id="newRecipePaste" type="button" class="secondary entry-action">Fertiges Rezept einfügen (JSON)</button>
+ <button id="newRecipeManual" type="button" class="secondary entry-action">Gericht selbst erstellen</button>
+ <details><summary>Weitere Importmöglichkeiten</summary><p class="hint">Der Google-Rezepteingang ist ein separates Blatt Eurer gemeinsamen privaten Tabelle. Dort abgelegte Vorschläge können von beiden Geräten geprüft und übernommen werden.</p><button id="openRecipeImport" type="button" class="secondary entry-action">Google-Rezepteingang öffnen</button></details>
+ </dialog>
+ <dialog id="suggestDialog" aria-labelledby="suggestTitle">
     <div class="dialog-heading"><div><h2 id="suggestTitle">Wochenvorschläge</h2><p id="suggestWeek" class="hint"></p></div><button type="button" class="close" data-close="suggestDialog" aria-label="Schließen">×</button></div>
     <p class="hint">Nur freie Tage ab heute und Gerichte aus Eurer Sammlung mit Zutaten. Bereits geplante Tage und bestätigte Mahlzeiten bleiben unverändert.</p>
+    <p class="hint">Wähle bis zu zwei Tage. Eingekaufte oder bereits gekochte Gerichte bleiben geschützt.</p><div id="suggestDays" class="suggest-days"></div>
     <label for="suggestMaxTime">Maximale Gesamtzeit</label>
     <select id="suggestMaxTime"><option value="">Egal (auch unbekannt)</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="90">90 Minuten</option></select>
     <label class="check"><input id="suggestLeftovers" type="checkbox" checked><span>Wenn möglich am Folgetag Reste einplanen (4 Portionen, sonst 2)</span></label>
-    <div class="suggest-controls"><button id="suggestGenerate" type="button" class="secondary">Neu berechnen</button><button id="suggestAlternative" type="button" class="secondary">Andere Vorschläge</button></div>
+    <div class="suggest-controls"><button id="suggestGenerate" type="button" class="secondary">Vorschläge berechnen</button><button id="suggestAlternative" type="button" class="secondary">Andere Vorschläge</button></div>
     <p id="suggestSummary" class="hint" role="status"></p>
     <div id="suggestRows" class="suggest-rows"></div>
     <details class="suggest-explain"><summary>Wie wird ausgewählt?</summary><p class="hint">Wünsche beider Personen, Favoriten, Bewertungen, Zeit, bestätigtes Kochen, Kategorien in nahen Plänen und Saison-Hinweise bestimmen die Reihenfolge. Unbekannte Angaben bleiben unbekannt. Kein KI-Dienst. Saison-Hinweise aus Stichwörtern oder ausgewählten Zutaten sind nur Orientierung. Stichwörter wie „Nur frisch“ oder „Nicht aufwärmen“ verhindern automatische Restetage.</p></details>
@@ -282,7 +292,7 @@
       <button id="shopBringConnect" type="button" class="secondary">Mit Google verbinden</button>
       <button id="shopBringPrepare" type="button" class="primary">Einkaufsliste für Bring! bereitstellen</button>
       <a id="shopBringOpen" class="primary bring-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Bring!-Rezeptimport öffnen</a>
-      <button id="shopBringCleanup" type="button" class="secondary" hidden>Übergabedatei löschen / Import beenden</button>
+      <button id="shopBringMarkEmpty" type="button" class="secondary" hidden>Ausgewählte Tage als „bereits bei bring!“ markieren</button><button id="shopBringCleanup" type="button" class="secondary" hidden>Übergabedatei löschen / Import beenden</button>
     </div>
     <p id="shopBringPending" class="hint" hidden></p>
     <details id="shopBringRecovery" hidden><summary>Datei manuell bereinigen</summary><p class="hint">Falls das Löschen über die App scheitert, suche die oben genannte Datei in Google Drive, entferne ihre Linkfreigabe und lösche sie endgültig. Bestätige erst danach.</p><a class="recipe-link" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer">Google Drive öffnen</a><button type="button" id="shopBringForgot" class="secondary">Datei manuell bereinigt</button></details>
@@ -294,26 +304,20 @@
     <label for="shopCopyText">Einkaufsliste</label><textarea id="shopCopyText" rows="10" readonly></textarea>
     <button id="shopSelectText" type="button" class="secondary">Alles markieren</button>
   </dialog>
-  <dialog id="ideaLinkDialog" aria-labelledby="ideaLinkTitle">
-    <div class="dialog-heading"><h2 id="ideaLinkTitle">Rezeptlink kopieren</h2><button type="button" class="close" data-close="ideaLinkDialog" aria-label="Schließen">×</button></div>
-    <p class="hint">Kopiere den Link und sende ihn im Chat zur Rezeptaufbereitung. Über den Rezeptimport kannst Du anschließend Zutaten und Mengen übernehmen.</p>
-    <label for="ideaLinkText">Rezeptlink</label><textarea id="ideaLinkText" rows="3" readonly></textarea>
-    <p id="ideaLinkStatus" class="hint" role="status"></p>
-    <div class="dialog-actions"><button type="button" class="primary" id="ideaCopyLink">Link kopieren</button></div>
-  </dialog>
+  
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
     <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
     <p>1. Der Auftrag wird automatisch kopiert. 2. ChatGPT öffnen, einfügen und absenden. 3. Die JSON-Kopier-Schaltfläche verwenden und das fertige Rezept importieren.</p>
     <p class="hint">Dein ChatGPT-Konto bleibt getrennt. Es wird nichts automatisch gesendet oder gespeichert.</p>
     <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
-    <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
+    <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a id="recipeGptOpen" class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
     <p id="recipeGptStatus" class="hint" role="status"></p><button id="recipeGptImport" type="button" class="secondary">Fertiges Rezept importieren</button>
   </dialog>
   <dialog id="recipeImportDialog" aria-labelledby="importTitle">
     <div class="dialog-heading"><h2 id="importTitle">Rezepte importieren</h2><button type="button" class="close" data-close="recipeImportDialog" aria-label="Schließen">×</button></div>
-    <p class="hint">Sende ChatGPT einen Rezeptlink, ein Foto oder PDF mit der Bitte, es in Euren Rezepteingang einzutragen. Neue Vorschläge werden nach der Google-Anmeldung automatisch angezeigt. Hier prüfst Du sie und übernimmst sie in Eure Sammlung.</p>
-    <div class="actions"><button id="inboxRead" class="primary" type="button">Google-Rezepteingang abrufen</button><button id="inboxCreate" class="secondary" type="button" hidden>Rezepteingang einrichten</button><button id="importConnect" class="secondary" type="button">Mit Google verbinden</button></div>
-    <details id="clipboardImport"><summary>Alternativ Rezeptdaten einfügen (auch offline)</summary>
+    <p class="hint" id="importIntro">Füge das fertige JSON-Rezeptpaket ein. Prüfe die Vorschau und übernimm das Rezept.</p>
+    <div id="googleImportActions" class="actions"><button id="inboxRead" class="primary" type="button">Google-Rezepteingang abrufen</button><button id="inboxCreate" class="secondary" type="button" hidden>Rezepteingang einrichten</button><button id="importConnect" class="secondary" type="button">Mit Google verbinden</button></div>
+    <details id="clipboardImport"><summary>Rezeptdaten einfügen (auch offline)</summary>
       <label for="importText">Rezeptpaket aus ChatGPT (JSON)</label><textarea id="importText" rows="4" spellcheck="false" maxlength="1000000" placeholder="JSON oder vollständigen JSON-Codeblock hier einfügen"></textarea>
       <div class="actions"><button id="importPaste" class="secondary" type="button">Aus Zwischenablage einfügen</button><button id="importPreview" class="secondary" type="button">Vorschau</button></div>
     </details>

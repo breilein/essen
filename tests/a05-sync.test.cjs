@@ -24,7 +24,7 @@ test('v2 migration drops obsolete flags, preserves ingredients, plan and makes r
  const old=C.saveDay(C.initial(),'2026-12-31',meal('demo-1'),true);
  old.version=2;old.recipes=old.recipes.map(({favorite,ratingA,ratingB,...r})=>({...r,makeAhead:true,freezable:false}));
  old.recipes[0].ingredients=[{name:'Öl',amount:0.5,unit:'EL'}];
- const m=C.validate(old);assert.equal(m.version,8);assert.deepEqual(m.plan,old.plan);
+ const m=C.validate(old);assert.equal(m.version,9);assert.deepEqual(m.plan,old.plan);
  assert.deepEqual(m.recipes[0].ingredients,old.recipes[0].ingredients);assert.equal(m.recipes[0].favorite,false);assert.equal(m.recipes[0].ratingA,null);assert.ok(!('makeAhead'in m.recipes[0]));
  assert.equal(C.averageRating({...m.recipes[0],ratingA:9,ratingB:8}),8.5);assert.equal(C.averageRating(m.recipes[0]),null);
  for(const ratingA of [0,11,2.5,'5',undefined])assert.throws(()=>C.validateRecipe({...m.recipes[0],ratingA}));

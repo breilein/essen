@@ -6,7 +6,7 @@ const at=(y,m,d,h,min=0)=>new Date(y,m-1,d,h,min);
 test('v7 migration keeps legacy plan entries unchanged and status choices are exclusive and validated',()=>{
  let s=C.saveDay(C.initial(),fri,entry('baguette'),false);
  const old={...s,version:7};s=C.validate(old);
- assert.equal(s.version,8);assert.deepEqual(s.plan,old.plan);
+ assert.equal(s.version,9);assert.deepEqual(s.plan,old.plan);
  s=C.setMealStatus(s,fri,'buy','baguette');assert.equal(s.plan[fri].baguetteStatus,'buy');
  s=C.setMealStatus(s,fri,'stock','baguette');assert.equal(s.plan[fri].baguetteStatus,'stock');
  assert.throws(()=>C.setMealStatus(s,fri,'pending','baguette'),/geändert/);
