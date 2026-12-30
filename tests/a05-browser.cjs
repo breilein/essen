@@ -130,7 +130,7 @@ async function edit(page,field,value){
      await page.waitForFunction(src=>document.getElementById('headerPhoto').getAttribute('src')===src&&document.getElementById('headerPhoto').naturalWidth===12,testPhoto);
      assert.equal(await page.evaluate(key=>localStorage.getItem(key).includes('data:image/jpeg'),key),false);
      assert.equal(await page.locator('#dataShortcut').innerText(),'⚙️');
-     assert.equal(await page.locator('.bottom-nav button').count(),3);
+     assert.equal(await page.locator('.bottom-nav button').count(),4);
    }
    // Both edit from the same base while offline; independent ratings must converge.
    await a.setOffline(true);await b.setOffline(true);
@@ -282,6 +282,20 @@ async function edit(page,field,value){
    await nav(q,'data');await q.locator('#profileSettings summary').click();await q.locator('#profileReadNames').click();await waitText(q,'#profileNamesStatus','Private Namen geladen');
    assert.equal(await q.locator('#profileNameA').inputValue(),'Alex Test');assert.match(await q.locator('#ratingLabelB').textContent(),/Robin Test/);
    await b.setOffline(true);await q.reload();await nav(q,'data');assert.match(await q.locator('#syncStatus').textContent(),/Robin Test/);
+   // A09: two offline wishes for the same recipe converge separately, and cooking is explicit.
+   await a.setOffline(true);
+   for(const [page,field] of [[p,'recipeWishA'],[q,'recipeWishB']]){
+     await nav(page,'recipe');await page.locator('#recipeUseFilter').selectOption('alpha');await page.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');await page.locator('.recipe-card').click();
+     await page.locator('#'+field).check();await page.locator('#recipeForm button[type=submit]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
+   }
+   await nav(p,'history');assert.match(await p.locator('#historySummary').innerText(),/0 bestätigte/);await p.locator('#newCook').click();
+   await p.locator('#cookRecipe').selectOption('demo-1');await p.locator('#cookNote').fill('Gemeinsamer Kochtest');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
+   await a.setOffline(false);await sync(p);await b.setOffline(false);await nav(q,'week');await q.locator('#syncQuickConnect').click();await q.locator('#syncQuickConnect').waitFor({state:'hidden'});await sync(q);await sync(p);
+   for(const page of [p,q]){
+     await page.waitForFunction(key=>{const d=JSON.parse(localStorage.getItem(key));return d.wishes['demo-1']?.A&&d.wishes['demo-1']?.B&&Object.values(d.cooked).some(c=>c.note==='Gemeinsamer Kochtest');},key);
+     await nav(page,'history');assert.equal(await page.locator('.history-card').count(),1);
+   }
+   await state(p,'conflict',0);await state(q,'conflict',0);
    assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));

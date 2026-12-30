@@ -84,11 +84,13 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  function labelKey(k,local,online){
    const id=k.slice(2);
    if(k[0]==='p')return 'Plan '+id;
+   if(k[0]==='h')return 'Kochbestätigung '+id;
+   if(k[0]==='l')return 'Historische Rezeptverknüpfung '+id;
    if(k[0]==='i')return 'Rezeptimport '+id;
    if(k[0]==='x'||k[0]==='o'){const [name,unit]=JSON.parse(k.slice(13));return (k[0]==='o'?'Zutatenanpassung ':'Vorrat ')+k.slice(2,12)+' · '+name+(unit?' ('+unit.replace(/^custom:/,'')+')':'');}
    if(k[0]==='s')return 'Zusatzartikel · Woche ab '+k.slice(2,12);
    const name=local.recipes.find(r=>r.id===id)?.name||online.recipes.find(r=>r.id===id)?.name||id;
-   return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung '+nameFor('A'),b:' – Bewertung '+nameFor('B')}[k[0]]||'');
+   return name+({r:' – Rezept',f:' – Favorit',a:' – Bewertung '+nameFor('A'),b:' – Bewertung '+nameFor('B'),u:' – Wunsch '+nameFor('A'),v:' – Wunsch '+nameFor('B')}[k[0]]||'');
  }
  function describe(k,v,source){
    if(v===null)return k[0]==='x'?'Keine Vorratsmarkierung':k[0]==='a'||k[0]==='b'?'Noch nicht bewertet':'Nicht vorhanden';
@@ -96,6 +98,9 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(k[0]==='o')return v.name+' · '+(v.basis===null?'automatische Menge':root.MealShoppingCore.quantity(v.amount,v.unit));
    if(k[0]==='s')return v.name+' · '+root.MealShoppingCore.quantity(v.amount,v.unit);
    if(k[0]==='i')return v.status==='accepted'?'Übernommen ('+v.basePortions+' Portionen)':'Verworfen';
+   if(k[0]==='h')return [v.name,v.portions+' Portionen',v.note].filter(Boolean).join(' · ');
+   if(k[0]==='l')return source.recipes.find(r=>r.id===v)?.name||v;
+   if(k[0]==='u'||k[0]==='v')return 'Gewünscht';
    if(k[0]==='f')return v?'❤️ Favorit':'Kein Favorit';
    if(k[0]==='a'||k[0]==='b')return v+' / 10';
    if(k[0]==='p'){

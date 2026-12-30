@@ -40,7 +40,7 @@ test('catalog does not mutate personal data; seed is a normal schema-6 recipe',(
  I.filter({onlyNew:true},state.recipes);I.seed(idea);
  assert.equal(JSON.stringify(state),before);
  const copy=C.clone(state);copy.recipes.push(I.seed(idea));
- assert.equal(C.validate(copy).version,6);assert.equal(copy.recipes.length,state.recipes.length+1);
+ assert.equal(C.validate(copy).version,7);assert.equal(copy.recipes.length,state.recipes.length+1);
  assert.equal(I.filter({onlyNew:true},copy.recipes).length,79);
 });
 
