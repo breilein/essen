@@ -1,6 +1,6 @@
 // One complete, versioned app shell per GitHub Pages project scope.
 // Increment VERSION whenever the precached files change.
-const VERSION='0.9.1';
+const VERSION='0.9.2';
 const SCOPE=self.registration.scope;
 const PREFIX='wochenmenue-shell:'+SCOPE+':';
 const CACHE=PREFIX+VERSION;

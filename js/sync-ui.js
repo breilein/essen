@@ -106,7 +106,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(k[0]==='p'){
      const type={cook:'Kochen',warm:'Aufwärmen',out:'Auswärts',free:'Kein Kochtag',baguette:'Baguette'}[v.type];
      const name=source.recipes.find(r=>r.id===v.recipeId)?.name||v.recipeId||v.text||'';
-     return [type,name,v.portions?v.portions+' Portionen':'',v.sourceDate?'vom '+v.sourceDate:'',v.note].filter(Boolean).join(' · ');
+     return [type,name,v.portions?v.portions+' Portionen':'',v.sourceDate?'vom '+v.sourceDate:'',C.mealStatus[v.type]?.options[v[C.mealStatus[v.type]?.key]]||'',v.note].filter(Boolean).join(' · ');
    }
    return [v.name,v.category,v.basePortions+' Basisportionen',v.minutes===null?'':v.minutes+' Min. gesamt',v.activeMinutes===null?'':v.activeMinutes+' Min. aktiv',...v.ingredients.map(i=>[i.amount??'',i.unit,i.name].filter(x=>x!=='').join(' ')),v.tags.join(', '),v.source,v.sourcePage,v.sourceUrl,v.notes].filter(Boolean).join('\n');
  }

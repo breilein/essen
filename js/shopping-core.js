@@ -24,8 +24,9 @@ function quantity(amount,unit,unknown=0){
  return [num(amount),unit].filter(Boolean).join(' ')+(unknown?' + Menge offen':'');
 }
 function eligibleDays(state,week,today=C.key(new Date())){
- return Array.from({length:7},(_,i)=>C.add(week,i)).filter(day=>day>=today&&(!state.plan[day]||state.plan[day].type==='cook'));
+ return Array.from({length:7},(_,i)=>C.add(week,i)).filter(day=>day>=today&&(!state.plan[day]||state.plan[day].type==='cook'||state.plan[day].type==='baguette'&&state.plan[day].baguetteStatus!=='stock'));
 }
+function shoppingStart(now=new Date()){return C.add(C.key(now),now.getHours()>=13?1:0);}
 function calculate(state,week,today=C.key(new Date()),selectedDays=null){
  if(!C.validShoppingWeek(week)||!/^\d{4}-\d{2}-\d{2}$/.test(today)||C.key(C.date(today))!==today)throw Error('Ungültige Einkaufswoche oder Tagesangabe.');
  const pastWeek=C.add(week,6)<today;
@@ -36,6 +37,11 @@ function calculate(state,week,today=C.key(new Date()),selectedDays=null){
    const day=C.add(week,i);if(day<today){pastDays++;continue;}const p=state.plan[day];
    if(!selected.has(day))continue;
    if(!p){open.push(day);continue;}
+   if(p.type==='baguette'){
+     if(p.baguetteStatus!=='buy')continue;
+     const key=JSON.stringify(['baguette',unitInfo('Stück').key]),row=groups.get(key)||{key,name:'Baguette',unit:'Stück',total:null,unknown:0,sources:[]};
+     row.unknown++;row.sources.push({day,name:'Baguette (noch kaufen)'});groups.set(key,row);continue;
+   }
    if(p.type!=='cook')continue;
    cooks++;
    const r=recipes.get(p.recipeId);
@@ -64,6 +70,31 @@ function calculate(state,week,today=C.key(new Date()),selectedDays=null){
  }).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.unit.localeCompare(b.unit,'de')||a.key.localeCompare(b.key));
  const extras=Object.entries(pastWeek?{}:saved.extras).map(([id,v])=>({id,...v})).sort((a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id));
  return {week,items,extras,missing,open,cooks,pastDays,pastWeek,eligible,selectedDays:[...selected]};
+}
+// A rolling period may span two calendar weeks. The source week owns each
+// component and its overrides, so navigation never transfers saved adjustments.
+function calculateRange(state,week,now=new Date(),selectedDays=null,horizon=7){
+ if(!C.validShoppingWeek(week)||![3,5,7].includes(horizon))throw Error('Ungültiger Einkaufszeitraum.');
+ const today=C.key(now),start=shoppingStart(now),pastWeek=C.add(week,6)<today;
+ const first=week>start?week:start,dates=pastWeek?[]:Array.from({length:horizon},(_,i)=>C.add(first,i));
+ const weeks=[...new Set(dates.map(C.monday))],eligible=dates.filter(d=>eligibleDays(state,C.monday(d),start).includes(d));
+ const picked=selectedDays===null?eligible:eligible.filter(d=>selectedDays.includes(d));
+ const lists=weeks.map(w=>calculate(state,w,start,picked));
+ const pendingBaguette=dates.filter(d=>state.plan[d]?.type==='baguette'&&!state.plan[d].baguetteStatus);
+ return {week,weeks,dates,eligible,selectedDays:picked,pastWeek,pendingBaguette,
+   items:lists.flatMap(l=>l.items.map(x=>({...x,sourceWeek:l.week,sourceKey:x.key,key:l.week===week?x.key:l.week+':'+x.key}))),
+   missing:lists.flatMap(l=>l.missing),open:lists.flatMap(l=>l.open),cooks:lists.reduce((n,l)=>n+l.cooks,0),
+   extras:calculate(state,week,today,[]).extras};
+}
+function setRangeExcluded(state,list,entries,exclude,now=new Date()){
+ const fresh=calculateRange(state,list.week,now,list.selectedDays,list.dates.length||7);
+ let next=state;
+ for(const entry of entries){
+   const row=fresh.items.find(x=>x.key===entry.key);
+   if(!row||row.signature!==entry.signature||row.quantityStale)throw Error('Die Zutatenmenge hat sich geändert. Bitte die Einkaufsliste erneut prüfen.');
+   next=setExcluded(next,row.sourceWeek,row.sourceKey,exclude,row.signature,shoppingStart(now),fresh.selectedDays);
+ }
+ return next;
 }
 function setExcluded(state,week,key,exclude,expected,today=C.key(new Date()),selectedDays=null){
  const item=calculate(state,week,today,selectedDays).items.find(x=>x.key===key);
@@ -153,5 +184,5 @@ function bringRows(list,drive=false){
    const prefix=chars.slice(0,max-1).join(''),last=prefix.lastIndexOf(' ');
    return (last>=Math.floor(max*0.6)?prefix.slice(0,last):prefix).trimEnd()+'…';
  }
- return {calculate,eligibleDays,setExcluded,setGroupExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,groupItems,articleAmounts,articleGroups,articleQuantity,bringRows,bringText,shortRecipeName};
+ return {calculate,calculateRange,shoppingStart,setRangeExcluded,eligibleDays,setExcluded,setGroupExcluded,setOverride,clearExcluded,saveExtra,quantity,exportText,unitInfo,groupItems,articleAmounts,articleGroups,articleQuantity,bringRows,bringText,shortRecipeName};
 });
