@@ -116,42 +116,68 @@ const suggestions=window.MealSuggestions;
 let proposal=null,proposalGeneration=-1,proposalBusy=false,proposalVariant=0;
 const selectedSuggestionDays=()=>[...$('suggestDays').querySelectorAll('input:checked')].map(e=>e.value);
 function existingMeal(d){const p=state.plan[d];return p?(recipe(p.recipeId)?.name||p.text||mealTypes[p.type]):'Noch offen';}
-function renderSuggestionDays(){
+function renderSuggestionDays(keep=[]){
  const today=C.key(new Date()),last=C.add(today,6);$('suggestWeek').textContent=df.format(C.date(today))+' – '+df.format(C.date(last));
  $('suggestDays').replaceChildren();
  for(const d of suggestions.rollingDays(today)){
   const label=node('label','suggest-day check'),check=node('input'),body=node('span'),lock=suggestions.lockReason(state,d,today);
-  check.type='checkbox';check.value=d;check.dataset.date=d;check.disabled=!!lock;body.append(node('strong','',dayFull.format(C.date(d))),node('span','',existingMeal(d)),node('span','hint',lock||(state.plan[d]?C.purchaseLabels[C.purchaseStatus(state,d)]:'Frei')));
+  const dependency=!lock&&C.linkedNext(state.plan,d)?' · Aufwärmtag '+dayFull.format(C.date(C.add(d,1)))+' mit auswählen':'';
+  check.type='checkbox';check.value=d;check.dataset.date=d;check.disabled=!!lock;check.checked=!lock&&keep.includes(d);
+  body.append(node('strong','',dayFull.format(C.date(d))),node('span','',existingMeal(d)),node('span','hint',(lock||(state.plan[d]?C.purchaseLabels[C.purchaseStatus(state,d)]:'Frei'))+dependency));
   label.append(check,body);$('suggestDays').append(label);
  }
 }
 function suggestionSelection(){
- const chosen=selectedSuggestionDays();$('suggestSelection').textContent=chosen.length+' von maximal 2 Tagen ausgewählt';
- for(const e of $('suggestDays').querySelectorAll('input'))e.disabled=proposalBusy||!!suggestions.lockReason(state,e.value,C.key(new Date()))||(!e.checked&&chosen.length>=2);
- $('suggestGenerate').disabled=proposalBusy||!chosen.length;$('suggestApply').disabled=proposalBusy||!proposal||!!proposal.unfilled.length;
- $('suggestAlternative').disabled=proposalBusy||!proposal||proposal.alternativeCount<2;
- return chosen;
+ const chosen=selectedSuggestionDays(),today=C.key(new Date());
+ // Checked days must remain deselectable, even if a change made them invalid.
+ for(const e of $('suggestDays').querySelectorAll('input'))e.disabled=proposalBusy||(!e.checked&&(!!suggestions.lockReason(state,e.value,today)||chosen.length>=2));
+ const current=!!proposal&&proposalGeneration===generation&&proposal.today===today&&JSON.stringify(proposal.selected)===JSON.stringify(chosen);
+ let status=chosen.length+' von maximal 2 Tagen ausgewählt';
+ if(current)status+=proposal.unfilled.length?' · '+(chosen.length-proposal.unfilled.length)+' von '+chosen.length+' Tagen befüllbar. Auswahl oder Zeitlimit ändern.':' · Vorschläge bereit.';
+ $('suggestSelection').textContent=status;
+ $('suggestMaxTime').disabled=proposalBusy;$('suggestLeftovers').disabled=proposalBusy;
+ document.querySelector('[data-close="suggestDialog"]').disabled=proposalBusy;
+ $('suggestGenerate').disabled=proposalBusy||!chosen.length;
+ $('suggestApply').disabled=proposalBusy||!current||!!proposal.unfilled.length;
+ $('suggestAlternative').disabled=proposalBusy||!current||proposal.alternativeCount<2;
 }
-function invalidateProposal(){proposal=null;$('suggestRows').replaceChildren();$('suggestSummary').textContent='Wähle einen oder zwei Tage und berechne Vorschläge.';setError('suggestError');suggestionSelection();}
 function renderSuggestions(){
+ if(proposalBusy)return;
  setError('suggestError');proposal=null;$('suggestRows').replaceChildren();
+ const today=C.key(new Date()),chosen=selectedSuggestionDays();
+ if(!chosen.length){$('suggestSummary').textContent='Wähle einen oder zwei Tage. Die Vorschläge erscheinen automatisch.';suggestionSelection();return;}
  try{
- const today=C.key(new Date());proposal=suggestions.generateSelected(state,today,selectedSuggestionDays(),{maxMinutes:Number($('suggestMaxTime').value)||null,leftovers:$('suggestLeftovers').checked,variant:proposalVariant});proposalGeneration=generation;
- $('suggestSummary').textContent=proposal.unfilled.length?'Nicht für alle gewählten Tage ein anderes passendes Gericht gefunden. Bitte Auswahl oder Zeitlimit ändern.':'Prüfe die Vorschläge und bestätige die Änderungen.';
- for(const g of proposal.groups){
+ const draft=suggestions.generateSelected(state,today,chosen,{maxMinutes:Number($('suggestMaxTime').value)||null,leftovers:$('suggestLeftovers').checked,variant:proposalVariant});
+ $('suggestSummary').textContent=draft.unfilled.length
+   ?(draft.eligibleCount?'Nicht für alle gewählten Tage ein anderes passendes Gericht gefunden. Ändere die Tage oder das Zeitlimit.':'Keine Gerichte mit Zutaten'+(draft.options.maxMinutes?' innerhalb des gewählten Zeitlimits':'')+' gefunden. '+(draft.options.maxMinutes?'Ändere das Zeitlimit.':'Ergänze Zutaten in der Sammlung.'))
+   :'Prüfe die Vorschläge und bestätige die Änderungen.';
+ for(const g of draft.groups){
   const r=recipe(g.recipeId),row=node('article','suggest-row');
   row.append(node('span','suggest-date',dayFull.format(C.date(g.date))),node('p','hint','Bisher: '+existingMeal(g.date)),node('strong','','Neu: '+r.name),node('span','hint',categoryIcons[r.category]+' '+r.category+' · '+g.portions+' Portionen'));
   if(g.warmDate)row.append(node('p','hint',dayFull.format(C.date(g.warmDate))+' · Bisher: '+existingMeal(g.warmDate)+' · Neu: ♨️ Aufwärmen / Reste'));
   const details=node('details'),reason=node('ul');details.append(node('summary','','Warum dieses Gericht?'));for(const t of g.reasons)reason.append(node('li','',t));details.append(reason);row.append(details);$('suggestRows').append(row);
  }
- }catch(e){setError('suggestError',e.message);$('suggestSummary').textContent='';}
+ proposal=draft;proposalGeneration=generation;
+ }catch(e){$('suggestRows').replaceChildren();setError('suggestError',e.message);$('suggestSummary').textContent='Die Auswahl kann noch nicht vollständig geplant werden.';}
  suggestionSelection();
 }
-$('weekSuggestions').addEventListener('click',()=>{proposalVariant=0;renderSuggestionDays();invalidateProposal();$('suggestDialog').showModal();});
-$('suggestGenerate').addEventListener('click',()=>{proposalVariant=0;renderSuggestions();});
-$('suggestAlternative').addEventListener('click',()=>{proposalVariant=(proposalVariant+1)%proposal.alternativeCount;renderSuggestions();});
-for(const key of ['suggestMaxTime','suggestLeftovers'])$(key).addEventListener('change',()=>{proposalVariant=0;invalidateProposal();});
-$('suggestDays').addEventListener('change',invalidateProposal);
+function resetSuggestionVariant(){proposalVariant=0;renderSuggestions();}
+function refreshOpenSuggestions(){
+ if(!$('suggestDialog').open||proposalBusy)return;
+ const chosen=selectedSuggestionDays();
+ renderSuggestionDays(chosen);
+ if(selectedSuggestionDays().length!==chosen.length){
+  // Never silently reduce a two-day draft to a one-day proposal after midnight
+  // or after a newly protected day appears.
+  renderSuggestionDays();resetSuggestionVariant();
+  setError('suggestError','Datum oder Planung haben sich geändert. Bitte wähle die Tage erneut aus.');
+ }else resetSuggestionVariant();
+}
+$('weekSuggestions').addEventListener('click',()=>{if(proposalBusy)return;renderSuggestionDays();resetSuggestionVariant();$('suggestDialog').showModal();$('suggestDialog').scrollTop=0;});
+$('suggestGenerate').addEventListener('click',resetSuggestionVariant);
+$('suggestAlternative').addEventListener('click',()=>{if(proposalBusy||!proposal||proposal.alternativeCount<2)return;proposalVariant=(proposalVariant+1)%proposal.alternativeCount;renderSuggestions();});
+for(const key of ['suggestMaxTime','suggestLeftovers'])$(key).addEventListener('change',resetSuggestionVariant);
+$('suggestDays').addEventListener('change',resetSuggestionVariant);
 $('suggestApply').addEventListener('click',async()=>{
  if(proposalBusy||!proposal)return;setError('suggestError');
  try{
@@ -242,7 +268,7 @@ for(const [field,values] of [['ideaGroup',I.groups],['ideaSource',I.sources]])fo
 $('ideaTab').textContent='Inspiration ('+I.catalog.length+')';
 $('ideaAll').textContent='Alle ('+I.catalog.length+')';$('ideaComplete').textContent='Direkt übernehmbar ('+I.catalog.filter(x=>x.complete).length+')';$('ideaWeb').textContent='Online-Rezepte ('+I.catalog.filter(x=>!x.complete).length+')';
 for(const [id,type] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(id).addEventListener('click',()=>{ideaType=type;for(const [key,value] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(key).setAttribute('aria-pressed',String(value===type));renderIdeas();});
-function renderAll(){renderWeek();renderRecipes();renderIdeas();renderHistory();shopping?.render()}
+function renderAll(){renderWeek();renderRecipes();renderIdeas();renderHistory();shopping?.render();refreshOpenSuggestions()}
 let calendarDay=C.key(new Date());
 function refreshCalendar(){
  const today=C.key(new Date());

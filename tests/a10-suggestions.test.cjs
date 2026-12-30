@@ -70,3 +70,37 @@ test('revalidation rejects changed plans, removed recipe, stale date and invalid
  assert.throws(()=>P.applySelected({...s,recipes:s.recipes.filter(r=>r.id!==g.recipeId)},today,pair,[g],p.options),/geändert/);
  assert.equal(JSON.stringify(s),JSON.stringify(base()));
 });
+test('two separate dishes from a large collection, changed selections never affect existing plans',()=>{
+ const s=base();
+ s.recipes=Array.from({length:350},(_,i)=>recipe('large-'+i,'Gericht '+i,C.categories[i%C.categories.length],{minutes:i%4===0?null:30}));
+ const a=C.add(today,1),b=C.add(today,3);
+ s.plan[a]=entry('cook','large-0');s.plan[b]=entry('cook','large-1');s.plan[C.add(today,2)]=entry('cook','large-2');
+ const before=JSON.stringify(s);
+ for(const dates of [[a,b],[b,a],[today,b]]){
+  const p=P.generateSelected(s,today,dates,{maxMinutes:30,leftovers:false});
+  assert.equal(p.groups.length,2);assert.equal(p.unfilled.length,0);
+  assert.notEqual(p.groups[0].recipeId,p.groups[1].recipeId);
+  assert.ok(p.groups.every(g=>g.portions===2&&g.warmDate===null&&g.recipeId!==s.plan[g.date]?.recipeId));
+  const next=P.applySelected(s,today,dates,p.groups,p.options);
+  assert.deepEqual(next.plan[C.add(today,2)],s.plan[C.add(today,2)]);
+  assert.equal(JSON.stringify(s),before);
+ }
+});
+test('linked cook requires its own warm day, unrelated two-day choice cannot silently delete it',()=>{
+ let s=C.saveDay(base(),today,entry('cook','a'),true);
+ const before=JSON.stringify(s);
+ assert.throws(()=>P.generateSelected(s,today,[today,later]),/Aufwärmtag am Donnerstag.*abwählen/);
+ for(const leftovers of [true,false]){
+  const p=P.generateSelected(s,today,pair,{leftovers});
+  assert.equal(p.unfilled.length,0);assert.equal(p.groups.length,leftovers?1:2);
+  assert.equal(JSON.stringify(s),before);
+ }
+ s=C.setPurchaseStatus(s,pair[1],'purchased');
+ assert.ok(P.lockReason(s,pair[0],today));assert.ok(P.lockReason(s,pair[1],today));
+});
+test('incomplete draft shows a candidate on the second day when the first day has no replacement',()=>{
+ const s=base();s.recipes=s.recipes.slice(0,1);s.plan[today]=entry('cook','a');
+ const p=P.generateSelected(s,today,[today,later],{leftovers:false});
+ assert.deepEqual(p.groups.map(g=>g.date),[later]);assert.deepEqual(p.unfilled,[today]);
+ assert.throws(()=>P.applySelected(s,today,[today,later],p.groups,p.options),/Nicht alle Tage/);
+});

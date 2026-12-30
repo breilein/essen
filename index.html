@@ -150,7 +150,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.1</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.2</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -174,16 +174,15 @@
  </dialog>
  <dialog id="suggestDialog" aria-labelledby="suggestTitle">
     <div class="dialog-heading"><div><h2 id="suggestTitle">Wochenvorschläge</h2><p id="suggestWeek" class="hint"></p></div><button type="button" class="close" data-close="suggestDialog" aria-label="Schließen">×</button></div>
-    <p class="hint">Wähle einen oder zwei der nächsten sieben Tage. Vorhandene Pläne ersetzt Du erst nach Bestätigung. Eingekaufte und gekochte Gerichte bleiben geschützt.</p><div id="suggestDays" class="suggest-days"></div>
+    <p class="hint">Wähle einen oder zwei der nächsten sieben Tage. Die Vorschläge erscheinen automatisch. Vorhandene Pläne ersetzt Du erst nach Bestätigung. Eingekaufte und gekochte Gerichte bleiben geschützt.</p><div id="suggestDays" class="suggest-days"></div>
     <label for="suggestMaxTime">Maximale Gesamtzeit</label>
     <select id="suggestMaxTime"><option value="">Egal (auch unbekannt)</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="90">90 Minuten</option></select>
-    <label class="check"><input id="suggestLeftovers" type="checkbox" checked><span>Wenn möglich am Folgetag Reste einplanen (4 Portionen, sonst 2)</span></label>
-    <div class="suggest-controls"><button id="suggestGenerate" type="button" class="secondary">Vorschläge berechnen</button><button id="suggestAlternative" type="button" class="secondary">Andere Vorschläge</button></div>
+    <label class="check"><input id="suggestLeftovers" type="checkbox" checked><span>Bei zwei aufeinanderfolgenden Tagen ein Gericht mit 4 Portionen und Restetag vorschlagen</span></label>
+    <div class="suggest-controls"><button id="suggestGenerate" type="button" class="secondary">Neu berechnen</button><button id="suggestAlternative" type="button" class="secondary">Andere Vorschläge</button></div>
     <p id="suggestSummary" class="hint" role="status"></p>
     <div id="suggestRows" class="suggest-rows"></div>
     <details class="suggest-explain"><summary>Wie wird ausgewählt?</summary><p class="hint">Wünsche beider Personen, Favoriten, Bewertungen, Zeit, bestätigtes Kochen, Kategorien in nahen Plänen und Saison-Hinweise bestimmen die Reihenfolge. Unbekannte Angaben bleiben unbekannt. Kein KI-Dienst. Saison-Hinweise aus Stichwörtern oder ausgewählten Zutaten sind nur Orientierung. Stichwörter wie „Nur frisch“ oder „Nicht aufwärmen“ verhindern automatische Restetage.</p></details>
-    <p id="suggestError" class="error" role="alert" hidden></p>
-    <div class="dialog-actions suggest-actions"><p id="suggestSelection" class="hint" role="status"></p><button id="suggestApply" type="button" class="primary" disabled>Ausgewählte einplanen</button></div>
+    <div class="dialog-actions suggest-actions"><p id="suggestSelection" class="hint" role="status"></p><p id="suggestError" class="error" role="alert" hidden></p><button id="suggestApply" type="button" class="primary" disabled>Ausgewählte einplanen</button></div>
   </dialog>
   <dialog id="cookDialog">
     <form id="cookForm">
