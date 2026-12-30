@@ -13,7 +13,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  try{const raw=JSON.parse(localStorage.getItem(DAYS_PREF)||'null');if(raw&&typeof raw==='object'&&!Array.isArray(raw))selection=Object.fromEntries(Object.entries(raw).filter(([w,v])=>C.validShoppingWeek(w)&&Array.isArray(v)).slice(-20).map(([w,v])=>[w,[...new Set(v.filter(x=>typeof x==='string'&&Array.from({length:7},(_,i)=>C.add(w,i)).includes(x)))]]));}catch(e){}
  const selectedDays=week=>Object.hasOwn(selection,week)?selection[week]:null;
  function chooseDays(week,days){
-   selection[week]=days;
+   if(days===null)delete selection[week];else selection[week]=days;
    const keys=Object.keys(selection).sort();for(const key of keys.slice(0,Math.max(0,keys.length-20)))delete selection[key];
    try{localStorage.setItem(DAYS_PREF,JSON.stringify(selection));}catch(e){announce('Tagesauswahl konnte nur für diese Sitzung gemerkt werden.',true);}
    render();
@@ -115,10 +115,10 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      check.addEventListener('change',()=>{const set=new Set(list.selectedDays);if(check.checked)set.add(day);else set.delete(day);chooseDays(list.week,[...set]);});
      label.append(check,text);container.append(label);
    }
-   $('shopAllDays').disabled=busy||!list.eligible.length||list.selectedDays.length===list.eligible.length;
+   $('shopAllDays').disabled=busy||!list.eligible.length||selectedDays(list.week)===null;
    $('shopNoDays').disabled=busy||!list.selectedDays.length;
  }
- $('shopAllDays').addEventListener('click',()=>{const list=currentList();chooseDays(list.week,list.eligible);});
+ $('shopAllDays').addEventListener('click',()=>chooseDays(getWeek(),null));
  $('shopNoDays').addEventListener('click',()=>chooseDays(getWeek(),[]));
  function render(){
    if(drag?.active)suppressGripClick=true;clearDrag();

@@ -131,7 +131,7 @@ async function importFile(page,name,content,accept=true){
     await page.locator('#recipeEditText').click();await page.locator('#recipeNotes').fill(Array.from({length:35},(_,i)=>(i+1)+'. Ein längerer Testschritt für den Rezepteditor.').join('\n'));
     assert.ok(await page.locator('#recipeNotes').evaluate(el=>el.scrollHeight<=el.clientHeight+3),'recipe textarea must not have a second scrollbar');
     page.once('dialog',d=>d.dismiss());await page.locator('[data-close=recipeDialog]').click();assert.ok(await page.locator('#recipeDialog').isVisible());
-    page.once('dialog',d=>d.accept());await page.locator('[data-close=recipeDialog]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});assert.ok(await page.locator('#weekView').isVisible());
+    page.once('dialog',d=>d.accept());await page.locator('[data-close=recipeDialog]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});await page.locator('#weekView').waitFor({state:'visible'});
     // A06: calculate, exclude stock, edit extras, copy, and invalidate stock after a portion change.
     await nav(page,'shopping');await fits(page);
     assert.match(await page.locator('#shopWeekLabel').innerText(),/KW 53/);
