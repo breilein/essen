@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script defer src="js/core.js"></script>
+  <script defer src="js/suggestions-core.js"></script>
   <script defer src="js/inspiration-core.js"></script>
   <script defer src="js/shopping-core.js"></script>
   <script defer src="js/food-core.js"></script>
@@ -40,6 +41,7 @@
       <div class="section-top"><div><p class="eyebrow">Mittagsplanung</p><h2 id="weekHeading">Wochenplan</h2></div><button id="today" class="secondary" type="button">Heute</button></div>
       <div class="week-nav"><button id="prev" class="arrow" type="button" aria-label="Vorherige Woche">‹</button><div class="week-title"><strong id="weekLabel"></strong><span id="weekDates"></span></div><button id="next" class="arrow" type="button" aria-label="Nächste Woche">›</button></div>
       <div class="summary" id="weekSummary" aria-live="polite"></div>
+      <button id="weekSuggestions" type="button" class="secondary week-suggestions">💡 Wochenvorschläge</button>
       <div id="days" class="days"></div>
     </section>
     <section id="recipeView" hidden aria-labelledby="recipeHeading">
@@ -108,6 +110,7 @@
         <div class="actions"><button id="syncConnect" class="primary" type="button">Mit Google verbinden</button><button id="syncChooseAccount" class="secondary" type="button" hidden>Konto auswählen</button><button id="syncNow" class="secondary" type="button" hidden aria-describedby="syncNowHelp">🔄 Jetzt abgleichen</button><button id="syncSignOut" class="secondary" type="button" hidden>Google trennen</button></div>
         <p id="syncNowHelp" class="hint">„Jetzt abgleichen“ sendet Deine gespeicherten Änderungen an Eure gemeinsame Google-Tabelle und lädt neue Änderungen des anderen Geräts. So seid Ihr auf demselben Stand. Das geschieht auch automatisch, wenn die App geöffnet, mit Google verbunden und online ist. Bei unterschiedlichen Änderungen fragt die App nach; nichts wird still überschrieben.</p>
         <p id="syncAccount" class="hint" hidden></p>
+        <p id="syncCapacity" class="hint" hidden role="status"></p>
         <details id="profileSettings" class="sync-settings">
           <summary>Persönliche Namen</summary>
           <p class="hint">Einmalig in der gemeinsamen privaten Google-Tabelle speichern. Die Zuordnung zu den beiden Geräten bleibt erhalten.</p>
@@ -148,7 +151,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.9.4</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.0.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -159,6 +162,19 @@
   <button type="button" data-view="history"><span class="nav-icon" aria-hidden="true">✓</span>Historie</button>
   </nav>
 
+  <dialog id="suggestDialog" aria-labelledby="suggestTitle">
+    <div class="dialog-heading"><div><h2 id="suggestTitle">Wochenvorschläge</h2><p id="suggestWeek" class="hint"></p></div><button type="button" class="close" data-close="suggestDialog" aria-label="Schließen">×</button></div>
+    <p class="hint">Nur freie Tage ab heute und Gerichte aus Eurer Sammlung mit Zutaten. Bereits geplante Tage und bestätigte Mahlzeiten bleiben unverändert.</p>
+    <label for="suggestMaxTime">Maximale Gesamtzeit</label>
+    <select id="suggestMaxTime"><option value="">Egal (auch unbekannt)</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option><option value="90">90 Minuten</option></select>
+    <label class="check"><input id="suggestLeftovers" type="checkbox" checked><span>Wenn möglich am Folgetag Reste einplanen (4 Portionen, sonst 2)</span></label>
+    <div class="suggest-controls"><button id="suggestGenerate" type="button" class="secondary">Neu berechnen</button><button id="suggestAlternative" type="button" class="secondary">Andere Vorschläge</button></div>
+    <p id="suggestSummary" class="hint" role="status"></p>
+    <div id="suggestRows" class="suggest-rows"></div>
+    <details class="suggest-explain"><summary>Wie wird ausgewählt?</summary><p class="hint">Wünsche beider Personen, Favoriten, Bewertungen, Zeit, bestätigtes Kochen, Kategorien in nahen Plänen und Saison-Hinweise bestimmen die Reihenfolge. Unbekannte Angaben bleiben unbekannt. Kein KI-Dienst. Saison-Hinweise aus Stichwörtern oder ausgewählten Zutaten sind nur Orientierung. Stichwörter wie „Nur frisch“ oder „Nicht aufwärmen“ verhindern automatische Restetage.</p></details>
+    <p id="suggestError" class="error" role="alert" hidden></p>
+    <div class="dialog-actions suggest-actions"><p id="suggestSelection" class="hint" role="status"></p><button id="suggestApply" type="button" class="primary" disabled>Ausgewählte einplanen</button></div>
+  </dialog>
   <dialog id="cookDialog">
     <form id="cookForm">
       <div class="dialog-heading"><div><p class="eyebrow">Kochhistorie</p><h2 id="cookTitle">Kochen bestätigen</h2></div><button type="button" class="close" data-close="cookDialog" aria-label="Schließen">×</button></div>

@@ -177,6 +177,10 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(store.problem||stale)short='Speicher prüfen';
    $('dataShortcut').title='Daten & App – '+short;$('dataShortcut').setAttribute('aria-label',$('dataShortcut').title);$('dataShortcut').dataset.status=short;
    $('syncStatus').textContent=message;
+   const capacity=$('syncCapacity'),used=meta?meta.count+pending:0,near=used>=S.MAX_EVENTS*.8;
+   capacity.hidden=!meta;capacity.classList.toggle('error',near);
+   capacity.textContent=meta?'Änderungsprotokoll: '+used.toLocaleString('de-DE')+' / '+S.MAX_EVENTS.toLocaleString('de-DE')+' Einträge (inkl. Vormerkungen).'+(near?' Bitte beide Geräte sichern und rechtzeitig Wartung abstimmen. Keine Tabellenzeilen selbst löschen.':''):'';
+
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
    $('syncBannerText').textContent=n?n+' Synchronisationskonflikt(e). Bitte prüfen.':!auth&&!offline?'Für den Abgleich erneut mit Google verbinden.':error?'Abgleich nicht möglich. Lokale Daten bleiben erhalten.':pending?pending+' Änderung(en) lokal gespeichert, noch nicht bestätigt.':'Für den Abgleich erneut mit Google verbinden.';
