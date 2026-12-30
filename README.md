@@ -1,6 +1,6 @@
-# Unser Wochenmenü – v1.1.2
+# Unser Wochenmenü – v1.1.3
 
-**Aktueller Stand** · [Korrektur der Wochenvorschläge (v1.1.2)](V112-WOCHENVORSCHLAEGE.md) und [Wartungsupdate, Migration auf Schema 10 und Geräteprüfung (v1.1.1)](V111-WARTUNG.md). Die versionsbezogenen Abschnitte unten dokumentieren die Entwicklung.
+**Aktueller Stand** · [Bring!-Zusatzartikel (v1.1.3)](V113-BRING-ZUSATZARTIKEL.md), [Korrektur der Wochenvorschläge (v1.1.2)](V112-WOCHENVORSCHLAEGE.md) und [Wartungsupdate, Migration auf Schema 10 und Geräteprüfung (v1.1.1)](V111-WARTUNG.md). Die versionsbezogenen Abschnitte unten dokumentieren die Entwicklung.
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -24,7 +24,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-v1.1.0 ist in der Praxis bestätigt. Nach v1.1.2 folgen Geräteprüfung und Alltagstest. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+v1.1.0 ist in der Praxis bestätigt. Nach v1.1.3 folgen Geräteprüfung und Alltagstest. Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 

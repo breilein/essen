@@ -319,7 +319,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
  function bringMessage(message){$('shopBringMessage').textContent=message;}
  const bridge=()=>getSync()?.bring;
  function bringDays(list){return list.selectedDays.filter(d=>C.shoppingMeal(getState().plan[d]));}
- function bringSnapshot(list){return JSON.stringify([root.MealBringCore.ingredientLines(list),list.selectedDays,bringDays(list).map(d=>{const {purchaseStatus,...p}=getState().plan[d];return [d,p];})]);}
+ function bringSnapshot(list){return JSON.stringify([list.week,list.extras,root.MealBringCore.ingredientLines(list),list.selectedDays,bringDays(list).map(d=>{const {purchaseStatus,...p}=getState().plan[d];return [d,p];})]);}
  async function markTransferred(list){
    const dates=bringDays(list);
    await save(C.markBringDays(getState(),dates));
@@ -336,7 +336,10 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    $('shopBringConnect').hidden=connected;$('shopBringConnect').disabled=bringBusy;
    $('shopBringPrepare').hidden=!!pending;$('shopBringPrepare').disabled=bringBusy||!connected||!lines.length||stale||broken;
    $('shopBringMarkEmpty').hidden=!!pending||!!lines.length||!bringDays(list).some(d=>!['purchased','sent'].includes(C.purchaseStatus(getState(),d)));$('shopBringMarkEmpty').disabled=bringBusy;
+   const finishable=!!pending?.extraTransfer?.opened&&!pending.test;
+   $('shopBringComplete').hidden=!finishable;$('shopBringComplete').disabled=bringBusy||!connected;
    $('shopBringCleanup').hidden=!pending;$('shopBringCleanup').disabled=bringBusy||!connected;
+   $('shopBringCleanup').textContent=finishable?'Import abbrechen / Datei löschen (Zusatzartikel behalten)':'Übergabedatei löschen';
    $('shopBringPending').hidden=!pending;
    $('shopBringRecovery').hidden=!pending;$('shopBringForgot').disabled=bringBusy||!connected;
    const validReady=!!pending&&!pending.test&&!!bringReady&&bringReady.fileId===pending.id&&bringReady.snapshot===bringSnapshot(list);
@@ -360,7 +363,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    await runBring(async()=>{
      const result=await bridge().prepare(list);
      bringReady={...result,snapshot,fileId:bridge().pending()?.id};
-     bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Datei löschen.');
+     bringMessage('Datei vorbereitet. Öffne den Bring!-Rezeptimport und prüfe die Zutaten. Danach zurückkehren und Import abschließen.');
    });
  }
  for(const id of ['shopBring','shopBringBottom'])$(id).addEventListener('click',()=>{bringMessage('');renderBring();$('shopBringDialog').showModal();});
@@ -371,8 +374,12 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    const list=currentList();if(bringReady.snapshot!==bringSnapshot(list)){e.preventDefault();renderBring();return;}
    bringMessage('Bring! öffnet sich, falls der Import akzeptiert wird. Dort Artikel prüfen und hinzufügen. Danach hier die Datei löschen.');
    // Do not immediately revoke the file: Bring!'s backend still needs to read it.
-   const url=bringReady.url;e.preventDefault();const launch=el('a');launch.href=url;launch.target='_blank';launch.rel='noopener noreferrer';launch.click();bringReady=null;
-   void runBring(async()=>{await markTransferred(list);bringMessage('Übergabe gestartet. Bitte in Bring! prüfen und danach hier die Datei löschen.');});
+   const {url,fileId}=bringReady;e.preventDefault();const launch=el('a');launch.href=url;launch.target='_blank';launch.rel='noopener noreferrer';launch.click();bringReady=null;
+   void runBring(async()=>{
+     await bridge().markOpened(fileId);
+     await markTransferred(list);
+     bringMessage(list.extras.length?'Übergabe gestartet. Füge die Artikel in Bring! hinzu und bestätige anschließend hier den erfolgreichen Import.':'Übergabe gestartet. Bitte in Bring! prüfen und danach hier die Datei löschen.');
+   });
  });
  $('shopBringMarkEmpty').addEventListener('click',()=>{const list=currentList();if(root.MealBringCore.ingredientLines(list).length||!bringDays(list).length)return;if(confirm('Es werden keine Artikel übertragen. Ausgewählte Tage trotzdem als bereits bei bring! markieren?'))void runBring(async()=>{await markTransferred(list);bringMessage('Einkaufsstatus gespeichert. Keine Artikel übertragen.');});});
  async function cleanupBring(automatic=false){
@@ -380,9 +387,22 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
      bringMessage('Übergabedatei wird gelöscht …');
      await bridge().cleanup();
      bringReady=null;
-     bringMessage(automatic?'Alte Übergabedatei wurde bereinigt.':'Übergabedatei wurde bereinigt. Eine neue Übergabe ist möglich.');
+     bringMessage(automatic?'Alte Übergabedatei wurde bereinigt. Nicht bestätigte Zusatzartikel bleiben erhalten.':'Übergabedatei wurde bereinigt. Zusatzartikel bleiben erhalten.');
    });
  }
+ $('shopBringComplete').addEventListener('click',()=>runBring(async()=>{
+   const pending=bridge().pending();
+   if(!pending?.extraTransfer?.opened)return;
+   bringMessage('Bestätigte Zusatzartikel werden entfernt und die Übergabedatei gelöscht …');
+   const result=await bridge().finish(pending.id,async receipt=>{
+     const {state,removed,changed}=root.MealBringCore.removeTransferredExtras(getState(),receipt);
+     if(removed)await save(state);
+     return {removed,changed};
+   });
+   bringReady=null;
+   bringMessage('Import abgeschlossen. '+result.removed+' Zusatzartikel entfernt.'+(result.changed?' '+result.changed+' inzwischen geänderte Zusatzartikel bleiben erhalten.':''));
+   render();
+ }));
  $('shopBringCleanup').addEventListener('click',()=>cleanupBring());
  $('shopBringForgot').addEventListener('click',()=>{if(confirm('Hast Du diese separate Datei in Google Drive überprüft, die Linkfreigabe entfernt und sie endgültig gelöscht?'))runBring(async()=>{await bridge().forgetAfterManual();bringReady=null;bringMessage('Manuelle Bereinigung bestätigt.');});});
  $('shopBringDialog').addEventListener('cancel',e=>{if(bringBusy)e.preventDefault();});
