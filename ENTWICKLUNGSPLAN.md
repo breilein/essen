@@ -74,3 +74,5 @@ Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit ein
 - v1.1.0 · Freigegebene Komfortphase nach A10: rollierende Vorschläge mit gezielter Auswahl und Schutz, synchronisierter Einkaufsstatus (Schema 9), vereinheitlichter Rezepteinstieg und direkter ChatGPT-Link. Geräte-/Google-/Bring!-Abnahme nach Merge separat.
 
 - v1.1.1 · Wartung nach bestätigtem Praxistest v1.1.0. Herkunft von Vorratsmarkierungen (Schema 10), Einkaufsstatus, Erhalt von Aufwärmnotizen, kombinierte Wochenvorschläge, Tageswechsel, Konflikt- und Kapazitätsschutz, lokale Sicherungserinnerung. [Änderungen und Geräteabnahme](V111-WARTUNG.md). Beschleunigung und Archivierung bleiben gesonderte spätere Aufgaben.
+
+- v1.1.2 · Fehlerkorrektur Wochenvorschläge: Sofortberechnung bei Tages- und Filterwahl; verständliche Hinweise zu verknüpften Tagen und nicht vollständig befüllbaren Vorschlägen. Schutz, Schema 10 und private Google-Datei unverändert. [Details und Geräteabnahme](V112-WOCHENVORSCHLAEGE.md).

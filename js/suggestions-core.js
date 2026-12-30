@@ -90,7 +90,10 @@ function validateSelection(state,today,days){
  const allowed=rollingDays(today),chosen=new Set(days);
  for(const d of days){
   if(!allowed.includes(d)||lockReason(state,d,today))throw Error('Ein ausgewählter Tag ist geschützt oder liegt außerhalb der nächsten 7 Tage.');
-  if(C.linkedNext(state.plan,d)&&!chosen.has(C.add(d,1)))throw Error('Bitte auch den verknüpften Aufwärmtag auswählen; sonst bleibt der Kochtag unverändert.');
+  if(C.linkedNext(state.plan,d)&&!chosen.has(C.add(d,1))){
+   const next=C.add(d,1),label=new Intl.DateTimeFormat('de-DE',{weekday:'long',day:'numeric',month:'numeric'}).format(C.date(next));
+   throw Error('Bitte auch den verknüpften Aufwärmtag am '+label+' auswählen oder den Kochtag abwählen. Die bisherige Planung bleibt erhalten.');
+  }
  }
  return [...chosen].sort();
 }
@@ -143,7 +146,10 @@ function generateSelected(state,today,days,rawOptions={}){
  }
  const alternatives=different.concat(remaining).slice(0,3);
  const best=alternatives.length?alternatives[options.variant%alternatives.length]:null;
- const groups=best?.groups||(first.length?[group(first[0],a)]:[]);
+ // An incomplete draft is read-only. If only the second day is feasible,
+ // show that candidate too, rather than misleadingly reporting zero available days.
+ const secondOnly=!best&&!first.length&&b?ranked(pool,b,state,ctx)[0]:null;
+ const groups=best?.groups||(first.length?[group(first[0],a)]:secondOnly?[group(secondOnly,b)]:[]);
  const unfilled=selected.filter(d=>!groups.some(g=>g.date===d||g.warmDate===d));
  return {today,selected,options,groups,unfilled,alternativeCount:alternatives.length,eligibleCount:pool.length,missingIngredients:state.recipes.filter(r=>!r.ingredients.length).length};
 }
