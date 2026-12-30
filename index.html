@@ -148,7 +148,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 0.9.3</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 0.9.4</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche und bestätigte Kochhistorie.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -287,7 +287,7 @@
   </dialog>
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
     <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
-    <p>1. Auftrag kopieren. 2. ChatGPT öffnen, einfügen und absenden. 3. Im JSON-Codeblock die Kopier-Schaltfläche verwenden und über die Rezeptvorschau importieren.</p>
+    <p>1. Der Auftrag wird automatisch kopiert. 2. ChatGPT öffnen, einfügen und absenden. 3. Die JSON-Kopier-Schaltfläche verwenden und das fertige Rezept importieren.</p>
     <p class="hint">Dein ChatGPT-Konto bleibt getrennt. Es wird nichts automatisch gesendet oder gespeichert.</p>
     <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
     <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
@@ -303,7 +303,7 @@
     </details>
     <p id="importStatus" role="status" class="hint"></p><p id="importError" class="error" role="alert" hidden></p>
     <div id="importList" class="import-list"></div>
-    <div class="dialog-actions import-actions"><button id="importDismiss" type="button" class="danger" disabled>Ausgewählte verwerfen</button><button id="importAccept" type="button" class="primary" disabled>Ausgewählte übernehmen</button></div>
+    <div class="dialog-actions import-actions"><p id="importSelectionStatus" class="hint" role="status" aria-live="polite"></p><p id="importActionError" class="error" role="alert" hidden></p><button id="importDismiss" type="button" class="danger" disabled>Verwerfen</button><button id="importAccept" type="button" class="primary" disabled>Übernehmen</button></div>
   </dialog>
 </body>
 </html>

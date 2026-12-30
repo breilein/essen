@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.3'","VERSION='0.9.4-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='0.9.4'","VERSION='0.9.5-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -84,12 +84,18 @@ async function importFile(page,name,content,accept=true){
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2027-01-01'].baguetteStatus==='stock');
     await nav(page,'shopping');assert.doesNotMatch(await page.locator('#shopItems').innerText(),/Baguette/);
     await nav(page,'week');await page.locator('.day-main[data-date="2026-12-30"]').click();
-    await page.locator('#mealType').selectOption('out');await page.locator('#planStatus').getByRole('radio',{name:'noch nicht reserviert'}).check();
+    await page.locator('#mealType').selectOption('out');await page.locator('#planStatus').getByRole('combobox',{name:'Reservierung'}).selectOption('pending');
     await page.locator('#planForm button[type=submit]').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     const out=page.locator('.day[data-date="2026-12-30"]');
-    await out.getByRole('radio',{name:'reserviert',exact:true}).check();
+    const reservation=out.getByRole('combobox',{name:'Reservierung'});
+    assert.equal(await reservation.locator('option:not(:disabled)').count(),3);
+    assert.equal(await reservation.inputValue(),'pending');
+    assert.equal(await out.getByRole('radio').count(),0);
+    await reservation.selectOption('booked');
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2026-12-30'].reservationStatus==='booked');
-    assert.equal(await out.getByRole('radio',{name:'noch nicht reserviert'}).isChecked(),false);
+    assert.equal(await reservation.inputValue(),'booked');
+    await reservation.selectOption('none');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('unser-wochenmenue-v1')).plan['2026-12-30'].reservationStatus==='none');
     await out.locator('.day-main').click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
     await page.locator('#today').click();
     await page.clock.setFixedTime(new Date('2027-01-02T12:00:00+01:00'));
@@ -105,19 +111,44 @@ async function importFile(page,name,content,accept=true){
     assert.match(await page.locator('.day').nth(4).innerText(),/Vergangen · geplant/);
     assert.match(await page.locator('.day').first().innerText(),/Vergangen · offen/);
     await fixed(page);await page.locator('.day-main').nth(4).click();page.once('dialog',d=>d.accept());await page.locator('#removePlan').click();await page.locator('#planDialog').waitFor({state:'hidden'});
+    await context.grantPermissions(['clipboard-read','clipboard-write']);
     await nav(page,'recipe');await page.locator('#newRecipe').click();
     await page.locator('#recipeUrl').fill('https://example.org/rezept');
     await page.locator('#recipeGpt').click();await page.locator('#recipeGptDialog').waitFor({state:'visible'});
     const prompt=await page.locator('#recipeGptPrompt').inputValue();
     assert.match(prompt,/https:\/\/example\.org\/rezept/);assert.match(prompt,/wochenmenue-rezepte-v1/);assert.doesNotMatch(prompt,/sourceUrl": true/);
-    assert.match(prompt,/Markdown-Codeblock/);await fits(page);
+    assert.match(prompt,/Markdown-Codeblock/);await waitText(page,'#recipeGptStatus','Automatisch kopiert');
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),prompt);
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied');}}}));
+    await page.locator('#recipeGptCopy').click();await waitText(page,'#recipeGptStatus','Kopieren nicht erlaubt');
+    await page.evaluate(()=>delete navigator.clipboard);await page.locator('#recipeGptCopy').click();await waitText(page,'#recipeGptStatus','Kopiert.');
+    await fits(page);
     page.once('dialog',d=>d.accept());await page.locator('#recipeGptImport').click();
     await page.locator('#recipeImportDialog').waitFor({state:'visible'});assert.ok(await page.locator('#clipboardImport').evaluate(n=>n.open));
-    const example={format:'wochenmenue-rezepte-v1',records:[{importId:'clipboard-test-01',name:'Kopierformat Test',category:'Vegetarisch',basePortions:4,minutes:20,source:'Test',sourceUrl:'https://example.org/rezept',ingredients:[{name:'Paprika',amount:2,unit:'Stück'}],notes:'1. Waschen.\n2. Schneiden.'}]};
+    const example={format:'wochenmenue-rezepte-v1',records:[{importId:'clipboard-test-01',name:'Kopierformat Test',category:'Vegetarisch',basePortions:4,minutes:45,activeMinutes:null,source:'Test',sourceUrl:'https://example.org/rezept',ingredients:Array.from({length:17},(_,i)=>({name:'Testzutat '+(i+1),amount:i===16?null:i===0?2.5:i+1,unit:i===16?'':'g'})),notes:'1. Waschen.\n2. Schneiden.',warnings:['Aktivzeit unbekannt.','Eine Menge ist offen.','Gesamtzeit prüfen.','Beilage nicht enthalten.']}]};
     const rich=JSON.stringify(example,null,2).replace('https://','https\\://').split('\n').map((line,i,all)=>line.replace(/^ +/,m=>'&#x20; '+m.slice(1))+(i===all.length-1?'':'\\')).join('\n');
     await page.locator('#importText').fill(rich);await page.locator('#importPreview').click();await waitText(page,'#importStatus','ChatGPT-Kopierformat erkannt');
     assert.equal(await page.locator('.import-card').count(),1);assert.match(await page.locator('.import-card').innerText(),/Kopierformat Test/);
+    const imported=page.locator('.import-card').first(),selected=imported.getByRole('checkbox',{name:'Kopierformat Test auswählen'}),accept=page.locator('#importAccept');
+    assert.ok(await selected.isChecked());assert.ok(await accept.isEnabled());assert.match(await page.locator('#importSelectionStatus').innerText(),/4 Prüfhinweise/);
+    assert.equal(await imported.locator('.import-edit').evaluate(n=>n.open),false);
+    await selected.uncheck();assert.ok(await accept.isDisabled());assert.match(await page.locator('#importSelectionStatus').innerText(),/auswählen/);
+    await selected.check();await imported.getByLabel('Basisportionen laut Vorlage').fill('');assert.ok(await accept.isDisabled());assert.match(await page.locator('#importSelectionStatus').innerText(),/Basisportionen/);
+    await imported.getByLabel('Basisportionen laut Vorlage').fill('4');assert.ok(await accept.isEnabled());
+    await imported.locator('.import-edit summary').click();await imported.getByLabel('Menge',{exact:true}).first().fill('-1');
+    await accept.click();await waitText(page,'#importActionError','positive Menge');assert.ok(await page.locator('#recipeImportDialog').isVisible());
+    await imported.getByLabel('Menge',{exact:true}).first().fill('2,5');
+    await accept.click();await page.locator('#recipeImportDialog').waitFor({state:'hidden'});
+    assert.ok(await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('unser-wochenmenue-v1')),r=d.recipes.find(x=>x.id==='import-clipboard-test-01');return r?.ingredients.length===17&&r.ingredients[0].amount===2.5&&r.ingredients[16].amount===null&&r.activeMinutes===null;}));
+    // Same URL/name with a different ID still requires explicit duplicate approval.
+    await page.locator('#openRecipeImport').click();
+    await page.locator('#clipboardImport').evaluate(n=>n.open=true);
+    example.records[0].importId='clipboard-test-02';
+    await page.locator('#importText').fill(JSON.stringify(example));await page.locator('#importPreview').click();await waitText(page,'#importStatus','1 neue Vorschläge');
+    assert.ok(await accept.isDisabled());assert.match(await page.locator('#importSelectionStatus').innerText(),/vorhandenen Verweis ergänzen oder neues Gericht ausdrücklich bestätigen/);
     await fits(page);await page.locator('[data-close=recipeImportDialog]').click();
+    await page.locator('#recipeSearch').fill('Kopierformat Test');await page.locator('.recipe-card').click();
+    page.once('dialog',d=>d.accept());await page.locator('#removeRecipe').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});await page.locator('#recipeSearch').fill('');
     await nav(page,'week');
     // Add a new recipe directly from the plan and update its paired leftovers.
     await page.locator('.day-main').first().click();await page.locator('#addFromPlan').click();
@@ -336,7 +367,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.4-test'))&&!keys.some(k=>k.endsWith(':0.9.3'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':0.9.5-test'))&&!keys.some(k=>k.endsWith(':0.9.4'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();

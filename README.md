@@ -100,3 +100,7 @@ Im Wochenplan werden ältere Tage beim Start und über Heute ausgeblendet. Über
 ### Komfortkorrektur v0.9.3
 
 Datumsfeld vollständig als Gerichte-Editor-Link (falls ein Gericht hinterlegt ist), größere Wochentagskürzel. ChatGPT-Codeblock und bekanntes kopiertes Markdown-/HTML-Leerzeichenformat werden vor der unveränderten Importvalidierung erkannt; Vorschau bleibt verpflichtend. Bring! übergibt die tatsächliche Liste direkt nach Zustimmung, ohne Beispieltest; alte offene Übergabedateien müssen weiterhin bereinigt werden. Datenmodell 8 unverändert. [Details und Abnahme](A093-KOMFORT.md).
+
+### Komfortkorrektur v0.9.4
+
+Restaurant-Reservierung als kompaktes Dropdown. Gültige JSON-Vorschläge werden nach der Vorschau automatisch ausgewählt, auch mit informativen Prüfhinweisen; fehlende Basisportionen, Dubletten oder belegte IDs bleiben gesondert prüfpflichtig. Der Fußbereich zeigt Auswahl, Prüfhinweise und konkrete Sperrgründe. Rezept-Editor bleibt zunächst zugeklappt. Der Klick auf Mit ChatGPT aufbereiten versucht zugleich, den vorbereiteten Prompt in die Zwischenablage zu schreiben; bei Ablehnung ist manuelles Kopieren möglich. Keine automatische ChatGPT-Übertragung oder Speicherung. Schema 8 unverändert. [Details](A094-KOMFORT.md).
