@@ -427,6 +427,7 @@ async function importFile(page,name,content,accept=true){
     await nav(dp,'shopping');const cream=dp.locator('.shop-food-group').filter({has:dp.locator('.shop-name',{hasText:'Schlagsahne'})});
     assert.equal(await cream.count(),1);assert.match(await cream.locator('.shop-quantity').innerText(),/100 g/);assert.match(await cream.locator('.shop-quantity').innerText(),/200 ml/);
     await cream.locator('summary').click();assert.equal(await cream.locator('.shop-component').count(),2);await cream.locator('.shop-component-check').first().uncheck();
+    await cream.getByText('Teilmenge als Vorrat markiert',{exact:true}).waitFor({state:'visible'});
     assert.ok(await cream.locator('.shop-check').evaluate(x=>x.indeterminate));assert.match(await cream.innerText(),/Teilmenge als Vorrat markiert/);await fits(dp);
     await dp.locator('#shopNoDays').click();await dp.locator('#shopDays input[data-day="2026-12-28"]').check();
     await dp.reload();await nav(dp,'shopping');assert.ok(await dp.locator('#shopDays input[data-day="2026-12-28"]').isChecked());assert.equal(await dp.locator('#shopDays input[data-day="2026-12-30"]').isChecked(),false);await fits(dp);
