@@ -67,3 +67,18 @@ test('30 complete original proposals have editable four-portion ingredients, ins
  const draft=I.seed(quick[0]),original=quick[0].ingredients[0].name;
  draft.ingredients[0].name='Angepasst';assert.equal(quick[0].ingredients[0].name,original);
 });
+
+test('online view excludes all original recipes and hides already usable canonical links, but retains empty references',()=>{
+ const quick=I.catalog.filter(x=>x.complete).map(I.seed),idea=I.catalog[0],stored=I.seed(idea);
+ const enriched={...stored,id:'import-test-online',sourceUrl:idea.url+'?utm_source=app#zutaten',ingredients:[{name:'Test',amount:1,unit:'g'}]};
+ assert.equal(I.onlineCandidates([]).length,50);
+ assert.equal(I.onlineCandidates(quick).length,50);
+ assert.equal(I.onlineCandidates([stored]).find(x=>x.idea===idea).existing,stored);
+ assert.equal(I.onlineCandidates([stored,enriched]).length,49);
+ assert.equal(I.onlineCandidates([enriched,stored]).length,49);
+ assert.equal(I.onlineCandidates([{...enriched,id:I.recipeId(idea),sourceUrl:''}]).length,49);
+ assert.ok(!I.onlineSources.includes('GPT-Rezeptvorschlag'));
+ assert.equal(I.filterOnline(I.onlineCandidates([]),{group:'Cookit',source:'Cookit-Kitchen'}).length,6);
+ assert.equal(I.filterOnline(I.onlineCandidates([{...stored,name:'Eigener Suchname'}]),{query:'Eigener Suchname'}).length,1);
+ assert.equal(I.onlineCandidates(I.catalog.filter(x=>!x.complete).map(x=>({...I.seed(x),ingredients:enriched.ingredients}))).length,0);
+});
