@@ -9,7 +9,8 @@ async function compare(baselineRoot,days=365,repeats=3){
  const oldS=require(path.join(baselineRoot,'js/sync-core.js')),oldE=require(path.join(baselineRoot,'js/sync-engine.js'));
  assert.equal(oldS.MAX_EVENTS,12000);assert.equal(oldE.seal,undefined,'must use A11.1 baseline');
  const {f,meta,rows}=await prepare(days,500),api={read:async()=>clone(rows)};
- const oldMeta=oldS.validateMeta(meta);
+ const {cookArchive,cookSkipped,archiveBefore,...legacyData}=meta.base.data;
+ const oldMeta=oldS.validateMeta({...meta,base:{...meta.base,data:{...legacyData,version:10}}});
  // Same prefix and one new event for both versions; both read identical rows.
  const revised=C.clone(f.data);revised.recipes[0].favorite=!revised.recipes[0].favorite;
  rows.push(S.row(S.createEvent(meta.base,revised,{id:'a115-one-new-edit',device:'B',time:f.today+'T13:00:00.000Z'})));
@@ -18,7 +19,7 @@ async function compare(baselineRoot,days=365,repeats=3){
   const order=i%2?['current','old']:['old','current'];
   for(const name of order){
    const result=await measured(()=>name==='old'?oldE.inspect(api,FILE,oldMeta):E.inspect(api,FILE,meta));
-   assert.deepEqual(result.value.base.data,revised);assert.equal(result.value.count,rows.length-1);
+   assert.deepEqual(C.validate(result.value.base.data),revised);assert.equal(result.value.count,rows.length-1);
    if(name==='current')assert.equal(result.value.replayed,1);
    results[name].push(result.ms);
   }
@@ -51,15 +52,10 @@ async function legacyRisk(baselineRoot){
  const projection=S.replay([edit,...cleanup.meta.pending],online.base).projection;
  const conflict=projection.conflicts.find(c=>S.isRetention(c.event));assert.ok(conflict);
  assert.throws(()=>S.resolution(projection,conflict.event.id,'proposal',event('a115-new-version-resolution')),/veraltet/);
- const legacyAllowed=!oldS.blockedProposal(projection.data,conflict.event);
- // This deliberately exposes an unsupported mixed-version case, not a feature guarantee.
- // No production data is involved: the old client can actively force the stale cleanup.
- assert.ok(legacyAllowed);
- const oldResolution=oldS.resolution(projection,conflict.event.id,'proposal',event('a115-old-version-resolution'));
- const acceptedByCurrent=S.replay([oldResolution],projection).projection;
- const oldResolutionRemovesNewerNote=acceptedByCurrent.data.cooked[day]===undefined;
- // A later protocol upgrade may safely reject this event. Do not require the vulnerability.
- return {currentBlocksStaleCleanup:true,legacyAllowsStaleCleanup:legacyAllowed,oldResolutionRemovesNewerNote,mitigation:'Update both devices before sync or conflict resolution; no mixed-version maintenance.'};
+ // Schema 11 archive transactions have new keys; old clients must reject
+ // rather than interpret or force a partial archive.
+ assert.throws(()=>oldS.validateEvent(conflict.event),/Ungültig/);
+ return {currentBlocksStaleCleanup:true,legacyRejectsNewArchive:true,mitigation:'Update both devices before sync; no mixed-version maintenance.'};
 }
 if(require.main===module)(async()=>{
  const baseline=process.env.PERF_BASELINE_ROOT;if(!baseline)throw Error('PERF_BASELINE_ROOT is required (verified A11.1 source tree)');

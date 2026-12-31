@@ -337,7 +337,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
      const today=C.key(new Date()),meta=await checkedRetention(store.sync,today),p=R.preview(meta.base.data,today),c=p.counts;
      retentionPlan={fileId:meta.fileId,count:meta.count,digest:meta.digest,today,counts:c};
      const date=d=>C.date(d).toLocaleDateString('de-DE');
-     $('retentionSummary').textContent='Kochhistorie vor '+date(p.cutoffs.history)+': '+c.history+' · Planung vor '+date(p.cutoffs.plan)+': '+c.plan+' Tage · abgeschlossene Einkaufswochen (Ende vor '+date(p.cutoffs.shopping)+'): '+c.shopping+' ('+c.shoppingItems+' Artikelanpassungen/Vorratsmarkierungen). Geschützt bleiben '+c.protectedWeeks+' alte Einkaufswochen und '+c.protectedPlans+' alte Planungstage.';
+     $('retentionSummary').textContent='Kochhistorie zusammenfassen vor '+date(p.cutoffs.history)+': '+c.history+' · Planung vor '+date(p.cutoffs.plan)+': '+c.plan+' Tage · abgeschlossene Einkaufswochen (Ende vor '+date(p.cutoffs.shopping)+'): '+c.shopping+' ('+c.shoppingItems+' Artikelanpassungen/Vorratsmarkierungen). Geschützt bleiben '+c.protectedWeeks+' alte Einkaufswochen und '+c.protectedPlans+' alte Planungstage.';
      $('retentionResult').hidden=false;
      $('retentionStatus').textContent=retentionCount(c)?'Vorschau bereit. Es wurde noch nichts entfernt.':'Keine zu bereinigenden Einträge vorhanden.';
    }catch(e){$('retentionStatus').textContent=e.message;throw e;}
@@ -346,7 +346,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    const before=store.sync;
    if(!retentionMatches(before)||!$('retentionBackedUp').checked||!retentionCount(retentionPlan.counts))throw Error('Bitte zuerst die aktuelle Vorschau und Sicherung bestätigen.');
    const p=retentionPlan,c=p.counts;
-   if(!confirm('Geprüfte Einträge aus dem aktiven gemeinsamen Bestand entfernen? Kochhistorie: '+c.history+', Planungstage: '+c.plan+', Einkaufswochen: '+c.shopping+'. Rezepte und offene Zusatzartikel bleiben erhalten. Die Statistik bezieht sich danach auf den verbleibenden Verlauf.'))return;
+   if(!confirm('Geprüfte Einträge aus dem aktiven gemeinsamen Bestand entfernen? Kochhistorie: '+c.history+', Planungstage: '+c.plan+', Einkaufswochen: '+c.shopping+'. Rezepte und offene Zusatzartikel bleiben erhalten. Kochhäufigkeit und letztes Kochdatum bleiben als dauerhafte Statistik erhalten. Archivierte Einzeltage sind nicht mehr korrigierbar.'))return;
    let staged=false,confirmed=false;
    $('retentionStatus').textContent='Vorschau erneut prüfen …';
    try{

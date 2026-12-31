@@ -4,7 +4,7 @@ const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS
 const WRITE_LIMIT=MAX_EVENTS-20,MAX_TOTAL_EVENTS=80000;
 const CHECKPOINT_TAB='Wochenmenue_Checkpoint',CHECKPOINT_MARKER='WOCHENMENUE-CHECKPOINT-1',CHECKPOINT_ROWS=401;
 const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
-const empty=()=>({version:C.version,recipes:[],plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{}});
+const empty=()=>({version:C.version,recipes:[],plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{},cookSkipped:{},cookArchive:{},archiveBefore:null});
 const blank=()=>({data:empty(),revisions:{},conflicts:[],importTimes:{}});
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=C.clone;
@@ -13,7 +13,7 @@ const eventId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v)&&!['__pro
 const shoppingKey=k=>['x:','s:','o:'].includes(k.slice(0,2));
 const keyValid=k=>typeof k==='string'&&(shoppingKey(k)
   ?k[12]===':'&&C.validShoppingWeek(k.slice(2,12))&&(k[0]!=='s'?C.validShoppingKey(k.slice(13)):C.validExtraId(k.slice(13)))
-  :/^[rfabpiuvhl]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='i'||C.validImportId(k.slice(2)))&&(!['p','h'].includes(k[0])||C.validDate(k.slice(2))));
+  :/^[rfabpiuvhlnjz]:.+$/s.test(k)&&k.length<=152&&(k[0]!=='i'||C.validImportId(k.slice(2)))&&(!['p','h','n'].includes(k[0])||C.validDate(k.slice(2)))&&(k[0]!=='z'||k==='z:archive'));
 const val=(m,k)=>m.get(k)??null;
 const rev=(p,k)=>Object.hasOwn(p.revisions,k)?p.revisions[k]:null;
 function fileId(raw){
@@ -26,6 +26,9 @@ function slots(data){
  for(const r of data.recipes){const {favorite,ratingA,ratingB,...content}=r;m.set('r:'+r.id,content);m.set('f:'+r.id,favorite);m.set('a:'+r.id,ratingA);m.set('b:'+r.id,ratingB);}
  for(const [id,w] of Object.entries(data.wishes||{})){if(w.A)m.set('u:'+id,true);if(w.B)m.set('v:'+id,true);}
  for(const [d,c] of Object.entries(data.cooked||{}))m.set('h:'+d,c);
+ for(const d of Object.keys(data.cookSkipped||{}))m.set('n:'+d,true);
+ for(const [id,v] of Object.entries(data.cookArchive||{}))m.set('j:'+id,v);
+ if(data.archiveBefore)m.set('z:archive',data.archiveBefore);
  for(const [id,target] of Object.entries(data.recipeLinks||{}))m.set('l:'+id,target);
  for(const [id,r] of Object.entries(data.imports||{}))m.set('i:'+id,r);
  for(const [d,p] of Object.entries(data.plan))m.set('p:'+d,p);
@@ -39,7 +42,7 @@ function slots(data){
 function fromSlots(m){
  const data=empty();
  for(const [k,v] of m){if(v===null)continue;const id=k.slice(2);if(k.startsWith('r:'))data.recipes.push({...v,favorite:val(m,'f:'+id)??false,ratingA:val(m,'a:'+id),ratingB:val(m,'b:'+id)});else if(k.startsWith('p:'))data.plan[id]=v;else if(k.startsWith('i:'))data.imports[id]=v;
- else if(k.startsWith('h:'))data.cooked[id]=v;else if(k.startsWith('l:'))data.recipeLinks[id]=v;else if(k.startsWith('u:')||k.startsWith('v:')){if(!m.get('r:'+id))throw Error('Das zugehörige Wunschgericht fehlt.');if(!Object.hasOwn(data.wishes,id))Object.defineProperty(data.wishes,id,{value:{A:false,B:false},enumerable:true});data.wishes[id][k[0]==='u'?'A':'B']=v;}
+ else if(k.startsWith('h:'))data.cooked[id]=v;else if(k.startsWith('n:'))data.cookSkipped[id]=v;else if(k.startsWith('j:'))Object.defineProperty(data.cookArchive,id,{value:v,enumerable:true});else if(k==='z:archive')data.archiveBefore=v;else if(k.startsWith('l:'))data.recipeLinks[id]=v;else if(k.startsWith('u:')||k.startsWith('v:')){if(!m.get('r:'+id))throw Error('Das zugehörige Wunschgericht fehlt.');if(!Object.hasOwn(data.wishes,id))Object.defineProperty(data.wishes,id,{value:{A:false,B:false},enumerable:true});data.wishes[id][k[0]==='u'?'A':'B']=v;}
  else if(shoppingKey(k)){
    const week=k.slice(2,12),item=k.slice(13);
    if(!keyValid(k))throw Error('Ungültiger Einkaufsbezug.');
@@ -74,6 +77,9 @@ function checkValue(k,v){
  else if(t==='o'){if(!eq(v,C.validateOverride(v)))throw Error('Ungültige Zutatenanpassung im Protokoll.');}
  else if(t==='s'){if(!eq(v,C.validateExtra(v)))throw Error('Ungültiger Zusatzartikel im Protokoll.');}
  else if(t==='h'){if(!eq(v,C.validateCooked(v)))throw Error('Ungültige Kochbestätigung im Protokoll.');}
+ else if(t==='n'){if(v!==true)throw Error('Ungültiger ausgeschlossener Kochtag.');}
+ else if(t==='j'){if(!eq(v,C.validateArchiveEntry(v)))throw Error('Ungültige Kochstatistik.');}
+ else if(t==='z'){if(!C.validDate(v))throw Error('Ungültiger Archivstichtag.');}
  else if(t==='l'){if(!C.validLink(id,v))throw Error('Ungültige historische Rezeptverknüpfung.');}
  else if(t==='u'||t==='v'){if(v!==true)throw Error('Ungültiger Wunsch.');}
  else if(t==='f'){if(typeof v!=='boolean')throw Error('Ungültiger Favorit.');}
@@ -104,7 +110,7 @@ function createEvent(projection,next,meta,protectedDays=[]){
  }
  return validateEvent({...meta,resolves:null,changes});
 }
-function readGuard(ch){return ['p','h'].includes(ch.key[0])&&eq(ch.before,ch.after);}
+function readGuard(ch){return ['p','h','n','z'].includes(ch.key[0])&&eq(ch.before,ch.after);}
 const isRetention=event=>typeof event?.id==='string'&&event.id.startsWith('retention-');
 function blockedProposal(data,event){
  if(isRetention(event))return true;
@@ -146,8 +152,17 @@ function apply(p,e){
    ))return p;
  }
  // The identical result of a single concurrent pantry/extra action needs no conflict.
- if(!e.resolves&&e.changes.length===1&&(shoppingKey(e.changes[0].key)||['u','v','h'].includes(e.changes[0].key[0]))&&eq(val(m,e.changes[0].key),e.changes[0].after))return p;
+ if(!e.resolves&&e.changes.length===1&&(shoppingKey(e.changes[0].key)||['u','v','h','n'].includes(e.changes[0].key[0]))&&eq(val(m,e.changes[0].key),e.changes[0].after))return p;
  for(const ch of e.changes){if(rev(p,ch.key)!==ch.base||!eq(val(m,ch.key),ch.before))return reject('Ein betroffener Eintrag wurde inzwischen geändert.');}
+ if(!e.resolves&&isRetention(e)&&e.changes.some(ch=>ch.key==='z:archive'&&!readGuard(ch))){
+   try{
+     const cutoff=e.changes.find(ch=>ch.key==='z:archive').after;
+     const expected=diff(p.data,C.archiveUntil(p.data,cutoff));
+     const actual=e.changes.filter(ch=>!readGuard(ch)).map(({key,before,after})=>({key,before,after})).sort((a,b)=>a.key.localeCompare(b.key));
+     const ordered=expected.sort((a,b)=>a.key.localeCompare(b.key));
+     if(!eq(actual,ordered))return reject('Die zu archivierenden Kochtage wurden inzwischen geändert.');
+   }catch(err){return reject('Die Kochstatistik wurde inzwischen geändert.');}
+ }
  for(const ch of e.changes){if(ch.after===null)m.delete(ch.key);else m.set(ch.key,ch.after);}
  let data;
  try{data=fromSlots(m);}catch(err){return reject('Die Änderung passt nicht zum aktuellen Rezept- und Wochenplan: '+err.message);}
@@ -210,6 +225,7 @@ function mergeInitial(local,online,choice){
  const l=slots(C.validate(local)),o=slots(C.validate(online)),m=new Map(o);
  if(!['merge-online','merge-local','online'].includes(choice))throw Error('Bitte eine Zusammenführung auswählen.');
  if(choice!=='online'){
+   if((local.archiveBefore||online.archiveBefore)&&(!eq(local.archiveBefore??null,online.archiveBefore??null)||!eq(local.cookArchive||{},online.cookArchive||{})))throw Error('Die archivierten Kochstatistiken unterscheiden sich. Sichere beide Datenstände und wähle den gemeinsamen Stand; archivierte Zeiträume dürfen nicht addiert werden.');
    for(const [k,v] of l){
      // When a recipe exists on both sides its content/preferences are compared independently.
      const recipeKey='r:'+k.slice(2);

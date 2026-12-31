@@ -18,7 +18,10 @@ async function run(browser,url,days,recipes,{legacy=false}={}){
  const f=fixture({days,recipes}),importTimes=Object.fromEntries(Object.entries(f.data.imports).map(([id,r])=>[id,r.acceptedAt]));
  // Seed the independently generated expected projection, including actual sync metadata.
  const sync=S.validateMeta({fileId:FILE,device:'A',base:{data:f.data,revisions:f.revisions,conflicts:[],importTimes},pending:[],count:f.events.length,digest:await E.digest(f.events),lastSync:f.today+'T12:00:00.000Z'});
- const raw=JSON.stringify({...f.data,sync});
+ // Feed the baseline the equivalent schema-10 fixture, not an unknown schema.
+ const {cookArchive,cookSkipped,archiveBefore,...oldData}=f.data;
+ const legacyData={...oldData,version:10};
+ const raw=JSON.stringify(legacy?{...legacyData,sync:{...sync,base:{...sync.base,data:legacyData}}}:{...f.data,sync});
  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin',serviceWorkers:'block'});
  try{
   await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());

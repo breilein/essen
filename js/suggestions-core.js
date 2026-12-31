@@ -38,12 +38,13 @@ function recipeKey(r){return normalized(r.name);}
 function context(state,week,today,exclude=new Set()){
  const byId=new Map(state.recipes.map(r=>[r.id,r]));
  const history=new Map(),fixed=[],usedNames=new Set(),end=C.add(week,6);
- for(const [d,h] of Object.entries(state.cooked)){
+ for(const [d,h] of Object.entries(C.cookingHistory(state,today))){
   if(d>today)continue;
   const id=C.linkedRecipe(state,h.recipeId),old=history.get(id);
   if(!old||d>old)history.set(id,d);
   if(d>=week&&d<=end)usedNames.add(recipeKey(byId.get(id)||h));
  }
+ for(const [id,stat] of C.cookStatistics(state,today)){if(!history.has(id)||stat.last>history.get(id))history.set(id,stat.last);}
  for(const [d,p] of Object.entries(state.plan)){
   if(exclude.has(d))continue;
   const r=byId.get(p.recipeId);
@@ -63,8 +64,8 @@ function rate(r,d,state,ctx,proposed){
  score+=ratings.reduce((sum,x)=>sum+(x-5.5)*1.5-(x<=3?10:0),0);
  if(ratings.length)why.push('Bewertungen: '+ratings.map(x=>x+'/10').join(' · ')+(ratings.length===1?' (eine Person)':''));
  const last=ctx.history.get(r.id);
- if(!last){score+=4;why.push('Keine Kochbestätigung im gespeicherten Verlauf');}
- else{const days=distance(d,last);score+=days>=28?9:days>=14?5:days>=7?0:-14;why.push('Zuletzt bestätigt vor '+days+' '+(days===1?'Tag':'Tagen')+(days<7?' · erst kürzlich':''));}
+ if(!last){score+=4;why.push('Noch kein Kochtag erfasst');}
+ else{const days=distance(d,last);score+=days>=28?9:days>=14?5:days>=7?0:-14;why.push('Zuletzt gekocht vor '+days+' '+(days===1?'Tag':'Tagen')+(days<7?' · erst kürzlich':''));}
  if(r.minutes!==null){score+=r.minutes<=30?3:r.minutes<=45?1:r.minutes>90?-3:0;why.push(r.minutes+' Min. gesamt');}
  else{score-=2;why.push('Gesamtzeit unbekannt');}
  if(r.activeMinutes!==null){score+=r.activeMinutes<=20?2:r.activeMinutes>45?-2:0;why.push(r.activeMinutes+' Min. aktiv');}

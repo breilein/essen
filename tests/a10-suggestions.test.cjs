@@ -20,7 +20,7 @@ test('confirmed today protects empty day; previous planned dates are not interpr
  let s=C.confirmCook(base(),today,'a',2,'',today);s=C.saveDay(s,'2026-12-28',entry('cook','b'),false);
  const p=P.generateSelected(s,today,[later],{leftovers:false});
  assert.ok(p.groups.every(g=>g.date>today&&g.recipeId!=='a'));assert.throws(()=>P.generateSelected(s,today,[today]),/geschützt/);
- assert.ok(p.groups.find(g=>g.recipeId==='b')?.reasons.includes('Keine Kochbestätigung im gespeicherten Verlauf'));
+ assert.ok(p.groups.find(g=>g.recipeId==='b')?.reasons.includes('Noch kein Kochtag erfasst'));
  assert.throws(()=>P.generateSelected(s,today,['2026-12-21']),/außerhalb/);
 });
 test('wishes and ratings, last confirmed preparation and season affect ranking with explicit reasons',()=>{
@@ -29,7 +29,7 @@ test('wishes and ratings, last confirmed preparation and season affect ranking w
  assert.ok(P.generateSelected(s,today,pair).groups[0].reasons.includes('Von beiden gewünscht'));
  s=base();s=C.confirmCook(s,'2026-12-29','a',2,'',today);s=C.confirmCook(s,'2026-11-01','b',2,'',today);s.recipes[1].tags=['Winter'];
  const g=P.generateSelected(s,today,pair).groups[0];assert.equal(g.recipeId,'b');assert.ok(g.reasons.includes('Saison-Stichwort passt'));
- assert.match(g.reasons.join(' '),/Zuletzt bestätigt/);
+ assert.match(g.reasons.join(' '),/Zuletzt gekocht/);
 });
 test('season hints conservative, explicit tags take precedence, month follows planned date',()=>{
  const r=recipe('x','Test','Fleisch',{ingredients:[{name:'Grünkohl',amount:100,unit:'g'}]});

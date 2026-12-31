@@ -336,7 +336,7 @@ async function edit(page,field,value){
      await nav(page,'recipe');await page.locator('#recipeUseFilter').selectOption('alpha');await page.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');await page.locator('.recipe-card').click();
      await page.locator('#'+field).check();await page.locator('#recipeForm button[type=submit]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
    }
-   await nav(p,'history');assert.match(await p.locator('#historySummary').innerText(),/0 bestätigte/);await p.locator('#newCook').click();
+   await nav(p,'history');assert.match(await p.locator('#historySummary').innerText(),/0 erfasste/);await p.locator('#newCook').click();
    await chooseRecipe(p,'cookRecipe','demo-1','Hähnchen');await p.locator('#cookNote').fill('Gemeinsamer Kochtest');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
    await a.setOffline(false);await sync(p);await b.setOffline(false);await nav(q,'week');await q.locator('#syncQuickConnect').click();await q.locator('#syncQuickConnect').waitFor({state:'hidden'});await sync(q);await sync(p);
    for(const page of [p,q]){
@@ -368,7 +368,7 @@ async function edit(page,field,value){
    if(!await p.locator('#syncMaintenance').evaluate(n=>n.open))await p.locator('#syncMaintenance summary').click();
    const originalBeforeRetention=JSON.stringify(rows),originalSize=rows.length;
    await p.locator('#retentionPreview').click();await waitText(p,'#retentionStatus','Vorschau bereit');
-   assert.match(await p.locator('#retentionSummary').textContent(),/Kochhistorie vor .+: 1 ·/);
+   assert.match(await p.locator('#retentionSummary').textContent(),/Kochhistorie zusammenfassen vor .+: 1 ·/);
    assert.ok(await p.locator('#retentionApply').isDisabled());assert.equal(JSON.stringify(rows),originalBeforeRetention);
    await p.locator('#retentionBackedUp').check();
    p.once('dialog',d=>d.dismiss());await p.locator('#retentionApply').click();

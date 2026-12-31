@@ -45,7 +45,7 @@ test('fully expired linked pair removed atomically; an old open-shopping week pr
  assert.ok(!projected.data.plan['2025-01-05']);assert.ok(!projected.data.plan['2025-01-06']);assert.ok(projected.data.plan['2025-01-20']);
  assert.ok(projected.data.shopping['2025-01-20']);
  assert.deepEqual(S.diff(projected.data,x.preview.next),[]);
- assert.ok(x.meta.pending.flatMap(e=>e.changes).every(ch=>['h','p','x','o'].includes(ch.key[0])&&(ch.after===null||S.readGuard(ch))));
+ assert.ok(x.meta.pending.flatMap(e=>e.changes).every(ch=>['h','p','x','o','j','z','n'].includes(ch.key[0])&&(ch.after===null||S.readGuard(ch)||['j','z'].includes(ch.key[0])||ch.key.startsWith('h:')&&ch.after.source==='auto')));
  assert.equal(R.preview(projected.data,TODAY).groups.length,0);
 });
 test('pending or conflicts block cleanup; concurrent targeted edit conflicts instead of overwrite; stale cleanup cannot be forced',async()=>{
