@@ -20,19 +20,38 @@ Nur Diagnose, reproduzierbare Testdaten und CI. Kein produktiver Datenzugriff, k
 4. **Grenze:** 12.000 lesbare Ereignisse, Schreibreserve ab 11.980. Mit 10 Ereignissen/Tag und 11 initialen bzw. abschließenden Ereignissen wird die Schwelle nach rund 1196 Tagen (3,3 Jahren) erreicht. Bei 3/Tag ergeben 3650 Tage 10.961 Ereignisse. Eine steigende Grenze alleine löst weder Replay-Kosten noch Speicherprobleme.
 5. Alte Daten löschen erzeugt im heutigen Format weitere Ereignisse; es verkleinert nicht das gemeinsame Protokoll und kann sogar kurzfristig zusätzliche Arbeit erzeugen.
 
-## Erste lokale Messwerte (Node 24.24.0, Linux x64)
+## Lokale Messwerte (Node 24.24.0, Linux x64)
 
-| 500 Rezepte | 30 Tage | 365 Tage |
+| 500 Rezepte | 30 Tage | 365 Tage | 3650 Tage |
+|---|---:|---:|---:|
+| Ereignisse | 101 | 1.106 | 10.961 |
+| Protokoll-JSON (UTF-8, MB dezimal) | 1,20 | 1,54 | 4,89 |
+| Lokaler JSON-Bestand (UTF-8, MB dezimal) | 1,95 | 2,10 | 3,55 |
+| Vollständiges Einlesen/Replay (ein Durchlauf) | 1,08 s | 14,83 s | 363,80 s |
+| Lokales Speichern (Median, RAM) | 45,9 ms | 74,9 ms | 196 ms |
+| Lokales Öffnen (Median, RAM) | 40,0 ms | 54,4 ms | 238,7 ms |
+| Zwei nicht aufeinanderfolgende Vorschläge (Median) | 102 ms | 130 ms | 120,3 ms |
+| Einkauf berechnen (Median) | 0,6 ms | 1,4 ms | 0,6 ms |
+| Rezeptfilter + Sortierung (Median) | 1,3 ms | 2,7 ms | 3,3 ms |
+
+Testlauf auf gemeinsam genutzter Ausführungsumgebung, keine isolierte CPU/Praxislatenz. Alle drei vollständigen Protokolle wurden ohne Konflikte rekonstruiert und stimmen mit der unabhängig generierten Soll-Projektion überein. Das Größenverhältnis stützt die Priorisierung, nicht eine Garantie für absolute Zeiten. Beim größten Szenario reicht der reine Datenabgleich in den Minutenbereich, obwohl die Vorschlagsberechnung und die Suche relativ schnell bleiben. Eine schreibende Synchronisation liest das Protokoll mindestens zweimal; die genaue Dauer hängt vom Gerät, Bestand und Netzwerk ab.
+
+## Mobile Chromium-Messung
+
+Erster erfolgreicher [CI-Lauf](https://github.com/breilein/essen/actions/runs/52932308720) mit Chromium 151.0.7922.34, Viewport 393×852, keine CPU-Drosselung. Die Browser-Zeitmessung friert nur Date ein, nicht die Performance-Uhr. Die App startet mit einer bereits rekonstruierten lokalen Projektion – nicht mit einem abgerufenen Protokoll.
+
+| Messung (ms) | 30 Tage | 3650 Tage |
 |---|---:|---:|
-| Ereignisse | 101 | 1.106 |
-| Protokoll-JSON (UTF-8, MB dezimal) | 1,20 | 1,54 |
-| Lokaler JSON-Bestand (UTF-8, MB dezimal) | 1,95 | 2,10 |
-| Vollständiges Einlesen/Replay (ein Durchlauf) | 1,08 s | 14,83 s |
-| Lokales Speichern (Median, RAM) | 45,9 ms | 74,9 ms |
-| Zwei nicht aufeinanderfolgende Vorschläge (Median) | 102 ms | 130 ms |
-| Rezeptfilter + Sortierung (Median) | 1,3 ms | 2,7 ms |
+| Navigation bis DOMContentLoaded-Ende | 215 | 351 |
+| Rezeptansicht aktivieren | 0,3 | 0,4 |
+| Rezeptsuche (500 auf 10 Treffer) | 2,4 | 2,9 |
+| Suchfilter zurücksetzen (500 Karten) | 9,0 | 8,8 |
+| Historie öffnen | 0,3 | 7,2 |
+| Einkauf öffnen | 1,6 | 1,4 |
+| Ersten Vorschlagstag wählen | 14,8 | 16,0 |
+| Zweiten Vorschlagstag wählen | 111,7 | 121,0 |
 
-Testlauf auf gemeinsam genutzter Ausführungsumgebung, keine isolierte CPU/Praxislatenz. Das Größenverhältnis stützt die Priorisierung, nicht eine Garantie für absolute Zeiten. Vollständiger Langzeitlauf und Browser-CI separat auswerten.
+Beide lokalen Browserbestände waren speicherbar (ca. 1,95 bzw. 3,55 Mio. UTF-16-Codeeinheiten), kein JS-Fehler, zwei Vorschläge übernehmbar. Keine Messung realer Google-Latenz oder tatsächlicher Pixel-Geräte. Handlerwerte enthalten keine nachgelagerten Layout-/Paint-Zeiten. Damit ist IndexedDB derzeit **kein vorrangiger** Umbau, aber Quota und redundante Speicherung bleiben im Blick. Die normale CI mit 159 Unit-Tests, PWA/Offline und Zwei-Geräte-Simulation war ebenfalls grün.
 
 ## Konsequenzen für A11.2–A11.5 (Vorschlag, noch nicht implementiert)
 
