@@ -250,51 +250,70 @@ function renderRecipes(more=false){
  if(more===true&&offset<visible)$('recipes').children[offset]?.querySelector('.recipe-card')?.focus();
 }
 $('recipeMore').addEventListener('click',()=>renderRecipes(true));
+const ONLINE_BATCH_LIMIT=5,ideaSelection=new Set();
+let onlineState=null,onlineEntries=[];
+function currentOnline(){
+ if(onlineState!==state){onlineState=state;onlineEntries=I.onlineCandidates(state.recipes);}
+ $('ideaTab').textContent='Online-Rezepte ('+onlineEntries.length+')';
+ return onlineEntries;
+}
 function showRecipeTab(ideas){
  $('recipeOwnPanel').hidden=ideas;$('recipeIdeasPanel').hidden=!ideas;
  $('ownTab').setAttribute('aria-pressed',String(!ideas));$('ideaTab').setAttribute('aria-pressed',String(ideas));
+ currentOnline();
  if(ideas)renderIdeas();else renderRecipes();
 }
-let ideaType='all';
+function updateIdeaSelection(){
+ const n=ideaSelection.size;
+ $('ideaSelected').textContent=n+' von '+ONLINE_BATCH_LIMIT+' ausgewählt';
+ $('ideaBatch').disabled=!n;$('ideaClear').disabled=!n;
+ for(const check of $('ideas').querySelectorAll('[data-idea-select]')){
+   check.checked=ideaSelection.has(check.dataset.ideaSelect);
+   check.disabled=n>=ONLINE_BATCH_LIMIT&&!check.checked;
+ }
+}
 function renderIdeas(){
  if(activeView!=='recipe'||$('recipeIdeasPanel').hidden)return;
- const list=I.filter({query:$('ideaSearch').value,group:$('ideaGroup').value,source:$('ideaSource').value,onlyNew:$('ideaOnlyNew').checked,onlyComplete:ideaType==='complete',onlyWeb:ideaType==='web'},state.recipes);
- $('ideaCount').textContent=list.length+' von '+I.catalog.length+' Rezeptideen';
+ const available=currentOnline(),list=I.filterOnline(available,{query:$('ideaSearch').value,group:$('ideaGroup').value,source:$('ideaSource').value});
+ const visible=new Set(list.map(x=>x.idea.id));
+ for(const key of ideaSelection)if(!visible.has(key))ideaSelection.delete(key);
+ $('ideaCount').textContent=list.length===available.length?list.length+' offene Online-Rezepte':list.length+' von '+available.length+' offenen Online-Rezepten';
  $('ideas').replaceChildren();
- if(!list.length){$('ideas').append(node('p','empty-state','Keine passenden Rezeptideen gefunden.'));return}
- for(const group of I.groups){
-   const entries=list.filter(idea=>idea.group===group).sort((a,b)=>Number(b.complete)-Number(a.complete));if(!entries.length)continue;
+ if(!list.length){$('ideas').append(node('p','empty-state',available.length?'Keine passenden Online-Rezepte gefunden.':'Alle Online-Rezepte haben bereits Zutaten in Eurer Sammlung. Neue Links kannst Du über „+ Neues Gericht“ aufbereiten.'));updateIdeaSelection();return}
+ for(const group of I.onlineGroups){
+   const entries=list.filter(({idea})=>idea.group===group);if(!entries.length)continue;
    const section=node('section','idea-group'),heading=node('h3','',group),cards=node('div','idea-grid');section.append(heading,cards);
-   for(const idea of entries){
-     const existing=I.findExisting(idea,state.recipes),card=node('article','idea-card'),title=node('h4','',idea.name);
-     card.dataset.idea=idea.id;card.append(title,node('p','idea-source',idea.complete?'📋 Direkt übernehmbar · ca. '+idea.minutes+' Min. · 4 Portionen':'🔗 '+idea.source));
-     if(existing)card.append(node('p','idea-saved','✓ In Sammlung'+(existing.ingredients.length?' · mit Zutaten':' · ohne Zutaten')));
-     const actions=node('div','idea-actions'),add=node('button',existing||idea.complete?'primary':'secondary',existing?'Gericht öffnen':idea.complete?'Rezept übernehmen':'Nur merken');
+   for(const {idea,existing} of entries){
+     const card=node('article','idea-card'),title=node('h4'),select=node('label','check online-check'),check=node('input');
+     check.type='checkbox';check.dataset.ideaSelect=idea.id;check.setAttribute('aria-label',idea.name+' zur Sammelaufbereitung auswählen');
+     select.append(check,node('span','',idea.name));title.append(select);check.addEventListener('change',()=>{if(check.checked&&ideaSelection.size<ONLINE_BATCH_LIMIT)ideaSelection.add(idea.id);else ideaSelection.delete(idea.id);updateIdeaSelection();});
+     card.dataset.idea=idea.id;card.append(title,node('p','idea-source','🔗 '+idea.source));
+     if(existing)card.append(node('p','idea-saved','Bereits gemerkt · Zutaten ergänzen'));
+     const actions=node('div','idea-actions'),add=node('button','secondary',existing?'Gericht öffnen':'Nur Link merken');
      add.type='button';add.dataset.action='take';
      add.addEventListener('click',()=>{const found=I.findExisting(idea,state.recipes);openRecipe(found?.id||null,false,found?null:idea)});
-     if(idea.complete){
-       add.classList.add('idea-full-action');actions.append(add);
-     }else{
-       const open=node('a','secondary idea-original','Originalrezept');open.href=idea.url;open.target='_blank';open.rel='noopener noreferrer';
-       const copy=node('button','primary idea-full-action','Mit ChatGPT aufbereiten');copy.type='button';copy.dataset.action='gpt';copy.addEventListener('click',()=>prepareRecipePrompt(idea.url));
-       if(existing?.ingredients.length){add.classList.add('idea-full-action');actions.append(add,open);}
-       else{actions.append(copy,open);actions.append(add);}
-     }
-     card.append(actions);cards.append(card);
+     const open=node('a','secondary idea-original','Originalrezept');open.href=idea.url;open.target='_blank';open.rel='noopener noreferrer';
+     const copy=node('button','primary idea-full-action','Mit ChatGPT aufbereiten');copy.type='button';copy.dataset.action='gpt';copy.addEventListener('click',()=>prepareRecipePrompt(idea.url));
+     actions.append(copy,open,add);card.append(actions);cards.append(card);
    }
    $('ideas').append(section);
  }
+ updateIdeaSelection();
 }
 $('ownTab').addEventListener('click',()=>showRecipeTab(false));$('ideaTab').addEventListener('click',()=>showRecipeTab(true));
-$('ideaSearch').addEventListener('input',renderIdeas);
-for(const field of ['ideaGroup','ideaSource','ideaOnlyNew'])$(field).addEventListener('change',renderIdeas);
-for(const [field,values] of [['ideaGroup',I.groups],['ideaSource',I.sources]])for(const value of values){const o=node('option','',value);o.value=value;$(field).append(o)}
-$('ideaTab').textContent='Inspiration ('+I.catalog.length+')';
-$('ideaAll').textContent='Alle ('+I.catalog.length+')';$('ideaComplete').textContent='Direkt übernehmbar ('+I.catalog.filter(x=>x.complete).length+')';$('ideaWeb').textContent='Online-Rezepte ('+I.catalog.filter(x=>!x.complete).length+')';
-for(const [id,type] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(id).addEventListener('click',()=>{ideaType=type;for(const [key,value] of [['ideaAll','all'],['ideaComplete','complete'],['ideaWeb','web']])$(key).setAttribute('aria-pressed',String(value===type));renderIdeas();});
+function changeIdeaFilter(){ideaSelection.clear();renderIdeas();}
+$('ideaSearch').addEventListener('input',changeIdeaFilter);
+for(const field of ['ideaGroup','ideaSource'])$(field).addEventListener('change',changeIdeaFilter);
+for(const [field,values] of [['ideaGroup',I.onlineGroups],['ideaSource',I.onlineSources]])for(const value of values){const o=node('option','',value);o.value=value;$(field).append(o)}
+$('ideaClear').addEventListener('click',()=>{ideaSelection.clear();updateIdeaSelection();});
+$('ideaBatch').addEventListener('click',()=>{
+ const urls=currentOnline().filter(({idea})=>ideaSelection.has(idea.id)).map(({idea})=>idea.url);
+ if(urls.length)prepareRecipePrompt(urls);
+});
+$('ideaImport').addEventListener('click',()=>recipeImporter.openClipboard());
 function renderActive(){
  if(activeView==='week')renderWeek();
- else if(activeView==='recipe'){$('recipeOwnPanel').hidden?renderIdeas():renderRecipes();}
+ else if(activeView==='recipe'){currentOnline();$('recipeOwnPanel').hidden?renderIdeas():renderRecipes();}
  else if(activeView==='history')renderHistory();
  else if(activeView==='shopping')shopping?.render();
 }
@@ -490,9 +509,12 @@ $('recipeBase').addEventListener('input',updateRecipePreview);$('previewPortions
 $('recipeUrl').addEventListener('input',updateRecipeLink);
  $('recipeGpt').addEventListener('click',()=>{
  const url=$('recipeUrl').value.trim();if(!url||!C.safeUrl(url)){setError('recipeError','Bitte zuerst einen gültigen öffentlichen Rezeptlink eintragen.');$('recipeUrl').focus();return;}prepareRecipePrompt(url);});
- function prepareRecipePrompt(url){
- const example={format:'wochenmenue-rezepte-v1',records:[{importId:'recipe-'+id(),name:'',category:'Sonstiges',basePortions:null,minutes:null,activeMinutes:null,source:'',sourceUrl:url,sourcePage:'',ingredients:[{name:'',amount:null,unit:''}],tags:[],notes:'',warnings:[]}]};
- $('recipeGptPrompt').value='Bitte lies dieses öffentlich zugängliche Rezept: '+url+'\nErstelle genau ein JSON-Rezeptpaket für Unser Wochenmenü, nach dem folgenden Schema. Nutze nur belegte Zutaten, Mengen und Basisportionen; unbekannte Zahlen null, unklare Angaben in warnings. Fasse die Zubereitung in eigenen Worten als kurze nummerierte Schritte zusammen, ohne den Originaltext zu kopieren. Wenn der Link nicht zugänglich ist, frage nach dem Rezepttext und erfinde nichts. Kategorien: '+C.categories.join(', ')+'. Gib ausschließlich einen einzigen Markdown-Codeblock mit Sprache json aus (drei Backticks und json, dann das gültige JSON-Objekt, am Ende drei Backticks). Keine zusätzlichen Sätze. Benutze keine HTML-Leerzeichen wie &#x20; und keine Markdown-Zeilenumbrüche mit Backslashes; JSON-Strings korrekt escapen, insbesondere keine Backslashes vor dem Doppelpunkt eines Links. Fülle alle Felder sinnvoll aus, ersetze Beispielwerte und behalte die Import-ID bei.\n'+JSON.stringify(example,null,2);
+ function prepareRecipePrompt(input){
+ const urls=Array.isArray(input)?input:[input];
+ const example={format:'wochenmenue-rezepte-v1',records:urls.map(url=>({importId:'recipe-'+id(),name:'',category:'Sonstiges',basePortions:null,minutes:null,activeMinutes:null,source:'',sourceUrl:url,sourcePage:'',ingredients:[{name:'',amount:null,unit:''}],tags:[],notes:'',warnings:[]}))};
+ const multiple=urls.length>1;
+ $('recipeGptTitle').textContent=multiple?'Rezepte mit ChatGPT aufbereiten':'Rezept mit ChatGPT aufbereiten';
+ $('recipeGptPrompt').value=(multiple?'Bitte lies diese öffentlich zugänglichen Rezepte:\n'+urls.join('\n'):'Bitte lies dieses öffentlich zugängliche Rezept: '+urls[0])+'\nErstelle genau ein JSON-Rezeptpaket für Unser Wochenmenü, nach dem folgenden Schema. Nutze nur belegte Zutaten, Mengen und Basisportionen; unbekannte Zahlen null, unklare Angaben in warnings. Fasse die Zubereitung in eigenen Worten als kurze nummerierte Schritte zusammen, ohne den Originaltext zu kopieren. '+(multiple?'Erstelle je erreichbarem Link genau einen eigenen Datensatz mit der zugehörigen Import-ID und sourceUrl aus dem Schema. Überspringe nicht zugängliche Links ohne erfundene Angaben; wenn kein Link zugänglich ist, frage nach den Rezepttexten.':'Wenn der Link nicht zugänglich ist, frage nach dem Rezepttext und erfinde nichts.')+' Kategorien: '+C.categories.join(', ')+'. Gib ausschließlich einen einzigen Markdown-Codeblock mit Sprache json aus (drei Backticks und json, dann das gültige JSON-Objekt, am Ende drei Backticks). Keine zusätzlichen Sätze. Benutze keine HTML-Leerzeichen wie &#x20; und keine Markdown-Zeilenumbrüche mit Backslashes; JSON-Strings korrekt escapen, insbesondere keine Backslashes vor dem Doppelpunkt eines Links. Fülle alle Felder sinnvoll aus, ersetze Beispielwerte und behalte die Import-ID bei.\n'+JSON.stringify(example,null,2);
  $('recipeGptCopy').textContent='Auftrag kopieren';$('recipeGptStatus').textContent='Auftrag wird kopiert …';$('recipeGptDialog').showModal();
  // Invoke clipboard writing directly from the user gesture, without a second
  // click or background access. If the browser denies it, keep manual copying.

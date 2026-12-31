@@ -301,24 +301,29 @@ async function edit(page,field,value){
    await p.locator('[data-close=shopBringDialog]').click();await sync(p);await sync(q);await q.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
-   assert.equal(await p.locator('.idea-card').count(),80);
+   assert.equal(await p.locator('.idea-card').count(),50);
    await p.locator('[data-idea=paprika-haehnchen] [data-action=take]').click();
    await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
    await a.setOffline(false);await sync(p);await sync(q);
    await state(q,'recipe','Paprika-Sahne-Hähnchen');
    await nav(q,'recipe');await q.locator('#ideaTab').click();
-   assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/In Sammlung/);
+   assert.match(await q.locator('[data-idea=paprika-haehnchen]').innerText(),/Bereits gemerkt/);
    assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.id==='idea-paprika-haehnchen').length,key),1);
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
-   await p.locator('#ideaComplete').click();
-   await p.locator('[data-idea=quick-schinken-erbsen-nudeln] [data-action=take]').click();
-   await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
+   // The prepared packet completes the same remembered recipe without duplication.
+   const paprikaUrl=await p.locator('[data-idea=paprika-haehnchen] a').getAttribute('href');
+   await p.locator('#ideaImport').click();
+   await p.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[{importId:'online-paprika-test',name:'Paprika-Sahne-Hähnchen',category:'Fleisch',basePortions:4,sourceUrl:paprikaUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'}]}));
+   await p.locator('#importPreview').click();await waitText(p,'#importStatus','1 neue Vorschläge');
+   await p.locator('.import-card').getByLabel('Vorhandenen Verweis ergänzen').selectOption('idea-paprika-haehnchen');
+   await p.locator('#importAccept').click();await p.locator('#recipeImportDialog').waitFor({state:'hidden'});
    await state(p,'pending',1);
    await a.setOffline(false);await sync(p);await sync(q);
-   // An empty local outbox does not prove that the remote pull has completed.
-   await state(q,'recipe','Schinken-Erbsen-Nudeln');
-   assert.ok(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.id==='idea-quick-schinken-erbsen-nudeln'&&r.ingredients.some(x=>x.name==='Kochschinken'&&x.amount===200)&&r.basePortions===4),key));
+   await q.waitForFunction(key=>JSON.parse(localStorage.getItem(key)).recipes.some(r=>r.id==='import-online-paprika-test'&&r.ingredients.length===1),key);
+   await nav(q,'recipe');await q.locator('#ideaTab').click();
+   assert.equal(await q.locator('[data-idea=paprika-haehnchen]').count(),0);assert.equal(await q.locator('.idea-card').count(),49);
+   assert.equal(await q.evaluate(key=>JSON.parse(localStorage.getItem(key)).recipes.filter(r=>r.name==='Paprika-Sahne-Hähnchen').length,key),1);
    await nav(p,'data');await p.locator('#profileSettings summary').click();await p.locator('#profileNameA').fill('Alex Test');await p.locator('#profileNameB').fill('Robin Test');
    await clickConfirm(p,'#profileSaveNames');await waitText(p,'#profileNamesStatus','gemeinsam gespeichert');
    assert.deepEqual(profileNames,['WOCHENMENUE-NAMEN-1','Alex Test','Robin Test']);

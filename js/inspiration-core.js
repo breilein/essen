@@ -112,6 +112,22 @@ function filter({query='',group='',source='',onlyNew=false,onlyComplete=false,on
   const words=searchable(query.trim()).split(/\s+/).filter(Boolean);
   return catalog.filter(idea=>(!group||idea.group===group)&&(!source||idea.source===source)&&(!onlyNew||!findExisting(idea,recipes))&&(!onlyComplete||idea.complete)&&(!onlyWeb||!idea.complete)&&words.every(word=>searchable([idea.name,idea.group,idea.category,idea.source,...(idea.ingredients||[]).map(x=>x.name)].join(' ')).includes(word)));
 }
+// A saved usable recipe belongs only to the personal collection. Keep the
+// historical original catalog/IDs intact; never remove or migrate user data here.
+function onlineCandidates(recipes){
+  const byId=new Map(),byUrl=new Map();
+  function remember(map,key,r){if(key&&(!map.has(key)||(!map.get(key).ingredients.length&&r.ingredients.length)))map.set(key,r);}
+  for(const r of recipes){remember(byId,r.id,r);remember(byUrl,canonicalUrl(r.sourceUrl),r);}
+  return references.flatMap(idea=>{
+    const matches=[byId.get(recipeId(idea)),byUrl.get(canonicalUrl(idea.url))].filter(Boolean);
+    if(matches.some(r=>r.ingredients.length))return [];
+    return [{idea,existing:matches[0]||null}];
+  });
+}
+function filterOnline(entries,{query='',group='',source=''}={}){
+  const words=searchable(query.trim()).split(/\s+/).filter(Boolean);
+  return entries.filter(({idea,existing})=>(!group||idea.group===group)&&(!source||idea.source===source)&&words.every(word=>searchable([idea.name,idea.group,idea.category,idea.source,existing?.name||''].join(' ')).includes(word)));
+}
 function seed(idea){return C.validateRecipe({...C.recipeDefaults(),id:recipeId(idea),name:idea.name,category:idea.category,minutes:idea.complete?idea.minutes:null,source:idea.source,sourceUrl:idea.url,tags:idea.complete?['schnell']:idea.group==='Cookit'?['Cookit']:[],ingredients:idea.complete?idea.ingredients:[],notes:idea.complete?idea.notes:''});}
-return {catalog,groups,sources,canonicalUrl,recipeId,findExisting,filter,seed};
+return {catalog,groups,sources,canonicalUrl,recipeId,findExisting,filter,seed,onlineCandidates,filterOnline,onlineGroups:Object.freeze([...new Set(references.map(x=>x.group))]),onlineSources:Object.freeze([...new Set(references.map(x=>x.source))].sort((a,b)=>a.localeCompare(b,'de')))};
 });

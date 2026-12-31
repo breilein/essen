@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.8'","VERSION='1.1.9-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.9'","VERSION='1.1.10-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -375,17 +375,34 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.9-test'))&&!keys.some(k=>k.endsWith(':1.1.8'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.10-test'))&&!keys.some(k=>k.endsWith(':1.1.9'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
     assert.equal(await offline.locator('#recipeNotes').inputValue(),'Offline bearbeitet');await offline.locator('[data-close=recipeDialog]').click();
     // A08: offline catalog, group/search filters, copyable source, editable draft, explicit save.
     await second.setOffline(true);
+    // Simulate a backup that already contains the former built-in recipe.
+    const legacyIdea=require('../js/inspiration-core.js').catalog.find(x=>x.id==='quick-schinken-erbsen-nudeln');
+    const withSavedIdea=JSON.parse(backup.content);withSavedIdea.recipes.push(require('../js/inspiration-core.js').seed(legacyIdea));
+    await nav(p2,'data');await importFile(p2,'saved-idea.json',Buffer.from(JSON.stringify(withSavedIdea)));await waitText(p2,'#notice','Sicherung importiert');
     await nav(p2,'recipe');await p2.locator('#ideaTab').click();
-    assert.equal(await p2.locator('.idea-card').count(),80);await fits(p2);
+    assert.equal(await p2.locator('.idea-card').count(),50);assert.match(await p2.locator('#ideaTab').innerText(),/50/);
+    assert.equal(await p2.locator('#ideaComplete,#ideaAll,#ideaWeb,#ideaOnlyNew').count(),0);
+    assert.equal(await p2.locator('[data-idea^=quick-]').count(),0);await fits(p2);
+    // Select five links; sixth is disabled, clear and filter prune the selection.
+    await p2.evaluate(()=>document.querySelector('#recipeGptOpen').addEventListener('click',e=>e.preventDefault()));
+    const checks=p2.locator('[data-idea-select]');
+    for(let i=0;i<5;i++)await checks.nth(i).check();
+    assert.ok(await checks.nth(5).isDisabled());assert.match(await p2.locator('#ideaSelected').innerText(),/5 von 5/);
+    await p2.locator('#ideaBatch').click();
+    const batchPrompt=await p2.locator('#recipeGptPrompt').inputValue(),batch=JSON.parse(batchPrompt.slice(batchPrompt.indexOf('{')));
+    assert.equal(batch.records.length,5);assert.equal(new Set(batch.records.map(x=>x.importId)).size,5);assert.equal(new Set(batch.records.map(x=>x.sourceUrl)).size,5);
+    assert.match(batchPrompt,/Überspringe nicht zugängliche Links/);await fits(p2);
+    await p2.locator('[data-close=recipeGptDialog]').click();await p2.locator('#ideaClear').click();assert.ok(await p2.locator('#ideaBatch').isDisabled());
+    await checks.first().check();
     await p2.locator('#ideaGroup').selectOption('Cookit');
-    assert.equal(await p2.locator('.idea-card').count(),8);
+    assert.equal(await p2.locator('.idea-card').count(),8);assert.ok(await p2.locator('#ideaBatch').isDisabled());
     await p2.locator('#ideaSource').selectOption('Cookit-Kitchen');
     assert.equal(await p2.locator('.idea-card').count(),6);
     await p2.locator('#ideaSearch').fill('Sesam');
@@ -412,29 +429,31 @@ async function importFile(page,name,content,accept=true){
     await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');
     assert.equal(await p2.locator('.recipe-card').count(),1);
     await p2.locator('#ideaTab').click();
-    assert.match(await card.innerText(),/In Sammlung/);
-    await p2.locator('#ideaOnlyNew').check();assert.equal(await p2.locator('.idea-card').count(),0);
+    assert.match(await card.innerText(),/Bereits gemerkt/);
     await p2.reload();await nav(p2,'recipe');await p2.locator('#ideaTab').click();
-    assert.equal(await p2.locator('.idea-card').count(),80);
-    assert.match(await card.innerText(),/In Sammlung/);await fits(p2);
-    // A08 extension: original recipes can be used without the GPT link workflow.
-    await p2.locator('#ideaWeb').click();assert.equal(await p2.locator('.idea-card').count(),50);
-    await p2.locator('#ideaAll').click();assert.equal(await p2.locator('.idea-card').count(),80);
-    await p2.locator('#ideaComplete').click();
-    assert.equal(await p2.locator('.idea-card').count(),30);
-    await p2.locator('#ideaSearch').fill('Schinken-Erbsen-Nudeln');
-    const complete=p2.locator('[data-idea=quick-schinken-erbsen-nudeln]');
-    assert.equal(await complete.locator('a').count(),0);
-    assert.equal(await complete.locator('[data-action=copy]').count(),0);
-    assert.match(await complete.innerText(),/ca. 20 Min/);
-    await complete.locator('[data-action=take]').click();
+    assert.equal(await p2.locator('.idea-card').count(),50);
+    assert.match(await card.innerText(),/Bereits gemerkt/);await fits(p2);
+    // One prepared packet completes a remembered reference and adds a new one.
+    const other=p2.locator('.idea-card').filter({hasNot:p2.locator('[data-idea-select="cookit-sesam-haehnchen"]')}).first();
+    const otherUrl=await other.locator('a').getAttribute('href'),otherName=await other.locator('h4').innerText();
+    await p2.locator('#ideaImport').click();
+    const fixture=(importId,name,sourceUrl)=>({importId,name,category:'Fleisch',basePortions:4,sourceUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'});
+    await p2.locator('#importText').fill(JSON.stringify({format:'wochenmenue-rezepte-v1',records:[fixture('online-test-1','Sesam-Hähnchen mit Gemüse',original),fixture('online-test-2',otherName,otherUrl)]}));
+    await p2.locator('#importPreview').click();await waitText(p2,'#importStatus','2 neue Vorschläge');
+    const first=p2.locator('.import-card').first();
+    await first.getByRole('checkbox',{name:'Sesam-Hähnchen mit Gemüse auswählen'}).check();
+    await first.getByLabel('Vorhandenen Verweis ergänzen').selectOption('idea-cookit-sesam-haehnchen');
+    assert.ok(await p2.locator('#importAccept').isEnabled());await p2.locator('#importAccept').click();await p2.locator('#recipeImportDialog').waitFor({state:'hidden'});
+    await p2.locator('#ideaTab').click();assert.equal(await p2.locator('.idea-card').count(),48);assert.equal(await card.count(),0);await fits(p2);
+    // Already saved original recipes are still editable and can be planned.
+    await p2.locator('#ownTab').click();await p2.locator('#recipeSearch').fill('Schinken-Erbsen-Nudeln');
+    await p2.locator('.recipe-card').click();
     assert.equal(await p2.locator('#recipeBase').inputValue(),'4');
     assert.equal(await p2.locator('#recipeTime').inputValue(),'20');
     assert.equal(await p2.locator('#recipeUrl').inputValue(),'');
     assert.match(await p2.locator('#recipeNotes').inputValue(),/Nudeln kochen/);
     assert.ok(await p2.locator('#ingredientRows .ingredient-row').count()>5);
-    await p2.locator('#recipeForm button[type=submit]').click();
-    await p2.locator('#recipeDialog').waitFor({state:'hidden'});
+    await p2.locator('[data-close=recipeDialog]').click();
     await nav(p2,'week');await p2.locator('.day-main').nth(4).click();
     await p2.locator('#mealType').selectOption('cook');
     await chooseRecipe(p2,'planRecipe','idea-quick-schinken-erbsen-nudeln','Schinken Erbsen');

@@ -51,7 +51,7 @@
       <div class="section-top"><div><p class="eyebrow">Eure Sammlung</p><h2 id="recipeHeading">Gerichte</h2></div><button id="newRecipe" class="primary" type="button">+ Neues Gericht</button></div>
       <div class="idea-tabs" role="group" aria-label="Gerichte-Ansicht">
         <button id="ownTab" type="button" aria-controls="recipeOwnPanel" aria-pressed="true">Meine Gerichte</button>
-        <button id="ideaTab" type="button" aria-controls="recipeIdeasPanel" aria-pressed="false">Inspiration (80)</button>
+        <button id="ideaTab" type="button" aria-controls="recipeIdeasPanel" aria-pressed="false">Online-Rezepte</button>
       </div>
       <div id="recipeOwnPanel">
       <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
@@ -61,19 +61,18 @@
       <button id="recipeMore" class="secondary" type="button" hidden>Weitere Gerichte anzeigen</button>
       </div>
       <div id="recipeIdeasPanel" hidden>
-        <p class="hint">Direkt übernehmbar: fertige Rezepte in Eure Sammlung aufnehmen. Online-Rezepte: direkt mit ChatGPT aufbereiten oder Original öffnen.</p>
-        <label class="sr-only" for="ideaSearch">Rezeptideen suchen</label>
-        <input id="ideaSearch" type="search" placeholder="Rezeptidee suchen …">
+        <p class="hint">Neue Online-Rezepte oder gemerkte Links ohne Zutaten. Einzeln oder gemeinsam mit ChatGPT aufbereiten und anschließend importieren.</p>
+        <label class="sr-only" for="ideaSearch">Online-Rezepte suchen</label>
+        <input id="ideaSearch" type="search" placeholder="Online-Rezept suchen …">
         <div class="filter-row">
           <div><label for="ideaGroup">Gerichtegruppe</label><select id="ideaGroup"><option value="">Alle Gruppen</option></select></div>
           <div><label for="ideaSource">Quelle</label><select id="ideaSource"><option value="">Alle Quellen</option></select></div>
         </div>
-        <div class="idea-tabs idea-types" role="group" aria-label="Art der Inspiration">
-          <button type="button" id="ideaAll" aria-pressed="true">Alle (80)</button>
-          <button type="button" id="ideaComplete" aria-pressed="false">Direkt übernehmbar (30)</button>
-          <button type="button" id="ideaWeb" aria-pressed="false">Online-Rezepte (50)</button>
+        <div class="online-tools">
+          <div class="online-selection"><span id="ideaSelected" role="status">0 von 5 ausgewählt</span><button id="ideaClear" type="button" class="text-button" disabled>Auswahl leeren</button></div>
+          <button id="ideaBatch" type="button" class="primary" disabled>Auswahl mit ChatGPT aufbereiten</button>
+          <button id="ideaImport" type="button" class="secondary">Fertiges Rezeptpaket importieren</button>
         </div>
-        <label class="check"><input id="ideaOnlyNew" type="checkbox"><span>Nur noch nicht gespeicherte Ideen</span></label>
         <p class="hint" id="ideaCount" aria-live="polite"></p>
         <div id="ideas"></div>
       </div>
@@ -170,7 +169,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.8</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.9</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. Gefilterte Online-Rezepte mit Sammelaufbereitung, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -351,12 +350,12 @@
   </dialog>
 
   <dialog id="recipeGptDialog" aria-labelledby="recipeGptTitle">
-    <div class="dialog-heading"><h2 id="recipeGptTitle">Rezept mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
+    <div class="dialog-heading"><h2 id="recipeGptTitle">Rezepte mit ChatGPT aufbereiten</h2><button type="button" class="close" data-close="recipeGptDialog" aria-label="Schließen">×</button></div>
     <p>ChatGPT öffnet sich in einem neuen Tab. Falls der Auftrag dort fehlt, füge ihn aus der Zwischenablage ein. Kopiere anschließend den JSON-Code und importiere ihn hier.</p>
-    <p class="hint">Der öffentliche Rezeptlink wird mit dem Auftrag an ChatGPT übergeben. Du prüfst das Ergebnis vor der Übernahme.</p>
+    <p class="hint">Die öffentlichen Rezeptlinks werden mit dem Auftrag an ChatGPT übergeben. Du prüfst das Ergebnis vor der Übernahme.</p>
     <label for="recipeGptPrompt">Vorbereiteter Auftrag</label><textarea id="recipeGptPrompt" readonly rows="6"></textarea>
     <div class="actions"><button id="recipeGptCopy" type="button" class="primary">Auftrag kopieren</button><a id="recipeGptOpen" class="recipe-link" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT öffnen</a></div>
-    <p id="recipeGptStatus" class="hint" role="status"></p><button id="recipeGptImport" type="button" class="secondary">Fertiges Rezept importieren</button>
+    <p id="recipeGptStatus" class="hint" role="status"></p><button id="recipeGptImport" type="button" class="secondary">Fertiges Rezeptpaket importieren</button>
   </dialog>
   <dialog id="recipeImportDialog" aria-labelledby="importTitle">
     <div class="dialog-heading"><h2 id="importTitle">Rezepte importieren</h2><button type="button" class="close" data-close="recipeImportDialog" aria-label="Schließen">×</button></div>
