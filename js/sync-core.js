@@ -1,7 +1,8 @@
 (function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./core.js'):root.MealCore);if(typeof module==='object'&&module.exports)module.exports=api;else root.MealSyncCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(C){
 'use strict';
 const TAB='Wochenmenue_Protokoll',TITLE='Unser Wochenmenü – gemeinsam',CHUNKS=40,CHUNK=20000,MAX_EVENTS=12000;
-const WRITE_LIMIT=MAX_EVENTS-20;
+const WRITE_LIMIT=MAX_EVENTS-20,MAX_TOTAL_EVENTS=80000;
+const CHECKPOINT_TAB='Wochenmenue_Checkpoint',CHECKPOINT_MARKER='WOCHENMENUE-CHECKPOINT-1',CHECKPOINT_ROWS=401;
 const HEADER=['WOCHENMENUE-PRODUKTIV-1',...Array.from({length:CHUNKS},(_,i)=>'Datenteil '+(i+1))];
 const empty=()=>({version:C.version,recipes:[],plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{}});
 const blank=()=>({data:empty(),revisions:{},conflicts:[],importTimes:{}});
@@ -164,9 +165,9 @@ function row(e){
  if(r.length>CHUNKS+1)throw Error('Änderung zu groß. Bitte in kleineren Schritten speichern.');
  return r;
 }
-function decode(rows){
+function decode(rows,max=MAX_EVENTS){
  if(!Array.isArray(rows)||!eq(rows[0],HEADER))throw Error('Keine gültige produktive Wochenmenü-Tabelle. Die A03-Testdatei darf nicht verwendet werden.');
- if(rows.length>MAX_EVENTS+1)throw Error('Das Änderungsprotokoll ist zu groß. Bitte vor weiteren Änderungen eine Sicherung erstellen und Wartung klären.');
+ if(rows.length>max+1)throw Error('Das Änderungsprotokoll ist zu groß. Bitte vor weiteren Änderungen eine Sicherung erstellen und Wartung klären.');
  return rows.slice(1).map(r=>{
    if(!Array.isArray(r)||r.length<2||r.length>CHUNKS+1||r.some(x=>typeof x!=='string'))throw Error('Beschädigte Protokollzeile.');
    let e;try{e=validateEvent(JSON.parse(r.slice(1).join('')));}catch(err){throw Error('Beschädigtes Änderungsprotokoll: '+err.message);}
@@ -174,8 +175,13 @@ function decode(rows){
    return e;
  });
 }
-function replay(events,start=blank()){
- const seen=new Map();let projection=start;
+function indexEvents(events){
+ const seen=new Map();
+ for(const e of events){const serial=JSON.stringify(e);if(seen.has(e.id)&&seen.get(e.id)!==serial)throw Error('Widersprüchliche doppelte Ereignis-ID. Abgleich gestoppt.');seen.set(e.id,serial);}
+ return seen;
+}
+function replay(events,start=blank(),seen=new Map()){
+ let projection=start;
  for(const raw of events){
    const e=validateEvent(raw),serial=JSON.stringify(e);
    if(seen.has(e.id)){if(seen.get(e.id)!==serial)throw Error('Widersprüchliche doppelte Ereignis-ID. Abgleich gestoppt.');continue;}
@@ -185,14 +191,16 @@ function replay(events,start=blank()){
 }
 function project(meta){return replay(meta.pending,meta.base).projection;}
 function validateMeta(m){
- if(!obj(m)||fileId(m.fileId)!==m.fileId||!['A','B'].includes(m.device)||!obj(m.base)||!obj(m.base.revisions)||!Array.isArray(m.base.conflicts)||!Array.isArray(m.pending)||m.pending.length>1000||!Number.isInteger(m.count)||m.count<0||m.count>MAX_EVENTS||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)||!(m.lastSync===null||typeof m.lastSync==='string'&&Number.isFinite(Date.parse(m.lastSync))))throw Error('Lokale Synchronisationsdaten sind beschädigt.');
+ if(!obj(m)||fileId(m.fileId)!==m.fileId||!['A','B'].includes(m.device)||!obj(m.base)||!obj(m.base.revisions)||!Array.isArray(m.base.conflicts)||!Array.isArray(m.pending)||m.pending.length>1000||!Number.isInteger(m.count)||m.count<0||m.count>MAX_TOTAL_EVENTS||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)||!(m.lastSync===null||typeof m.lastSync==='string'&&Number.isFinite(Date.parse(m.lastSync))))throw Error('Lokale Synchronisationsdaten sind beschädigt.');
  const data=C.validate(m.base.data);
  for(const [k,v] of Object.entries(m.base.revisions))if(!keyValid(k)||!eventId(v))throw Error('Ungültige lokale Revision.');
  const conflicts=m.base.conflicts.map(x=>{if(!obj(x)||typeof x.reason!=='string')throw Error('Ungültiger Konflikt.');return {event:validateEvent(x.event),reason:x.reason};});
  const pending=m.pending.map(validateEvent);if(new Set(pending.map(e=>e.id)).size!==pending.length)throw Error('Doppelte lokale Vormerkung.');
  const importTimes=m.base.importTimes??{};
  if(!obj(importTimes)||Object.entries(importTimes).some(([id,t])=>data.imports[id]?.status!=='accepted'||typeof t!=='string'||!Number.isFinite(Date.parse(t))))throw Error('Ungültige lokale Importzeit.');
- const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts,importTimes:clone(importTimes)},pending,count:m.count,digest:m.digest,lastSync:m.lastSync};
+ const archiveCount=m.archiveCount??0,baseDigest=m.baseDigest??null;
+ if(!Number.isInteger(archiveCount)||archiveCount<0||archiveCount>m.count||!(baseDigest===null||typeof baseDigest==='string'&&/^[a-f0-9]{64}$/.test(baseDigest)))throw Error('Ungültiger lokaler Checkpoint.');
+ const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts,importTimes:clone(importTimes)},pending,count:m.count,digest:m.digest,lastSync:m.lastSync,...(archiveCount?{archiveCount}:{}),...(baseDigest?{baseDigest}:{})};
  project(clean);return clean;
 }
 function mergeInitial(local,online,choice){
@@ -213,5 +221,5 @@ function compareInitial(local,online){
  const l=slots(local),o=slots(online);
  return [...l].filter(([k,v])=>o.has(k)&&!eq(v,val(o,k))).map(([key,value])=>({key,local:value,online:val(o,key)}));
 }
-return {readGuard,blockedProposal,TAB,TITLE,HEADER,CHUNKS,MAX_EVENTS,WRITE_LIMIT,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,replay,project,validateMeta,mergeInitial,compareInitial};
+return {readGuard,blockedProposal,TAB,TITLE,HEADER,CHUNKS,CHUNK,MAX_EVENTS,WRITE_LIMIT,MAX_TOTAL_EVENTS,CHECKPOINT_TAB,CHECKPOINT_MARKER,CHECKPOINT_ROWS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,indexEvents,replay,project,validateMeta,mergeInitial,compareInitial};
 });

@@ -89,6 +89,38 @@ function create(onChange){
  }
  async function read(id){const r=await request(BASE+'/'+S.fileId(id)+'/values/'+RANGE+'?valueRenderOption=UNFORMATTED_VALUE');return r.values||[];}
  async function append(id,rows){return request(BASE+'/'+S.fileId(id)+'/values/'+RANGE+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{range:S.TAB+'!A1:AO',majorDimension:'ROWS',values:rows});}
+ // The optional snapshot lives in the same private spreadsheet. Its single
+ // marked tab is written atomically, never the main log or any other sheet.
+ async function checkpointSheet(id){
+   const base=BASE+'/'+S.fileId(id);
+   const meta=await request(base+'?fields=sheets(properties(sheetId,title,gridProperties))');
+   const sheet=(meta.sheets||[]).find(x=>x.properties?.title===S.CHECKPOINT_TAB)?.properties;
+   return sheet||null;
+ }
+ async function checkpointValues(id){
+   const r=await request(BASE+'/'+S.fileId(id)+'/values/'+encodeURIComponent(S.CHECKPOINT_TAB+'!A1:E'+S.CHECKPOINT_ROWS)+'?valueRenderOption=FORMULA');
+   return r.values||[];
+ }
+ async function readCheckpoint(id){
+   const sheet=await checkpointSheet(id);
+   if(!sheet)return null;
+   return checkpointValues(id);
+ }
+ async function writeCheckpoint(id,rows){
+   if(!Array.isArray(rows)||rows[0]?.[0]!==S.CHECKPOINT_MARKER||rows.length>S.CHECKPOINT_ROWS)throw Error('Ungültiger Checkpoint.');
+   const base=BASE+'/'+S.fileId(id),sheet=await checkpointSheet(id),sheetId=sheet?.sheetId??1400526002;
+   if(sheet){
+     if(!Number.isInteger(sheetId)||sheetId<0)throw Error('Checkpoint-Blatt nicht eindeutig erkannt.');
+     const existing=await checkpointValues(id);
+     if(existing[0]?.[0]!==S.CHECKPOINT_MARKER)throw Error('Das Checkpoint-Blatt ist nicht als Wochenmenü-Datenstand markiert. Es wird nichts überschrieben.');
+     if(Number(existing[0][1])>Number(rows[0][1]))return; // newer snapshot already exists
+   }
+   const update={updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:S.CHECKPOINT_ROWS,startColumnIndex:0,endColumnIndex:5},rows:rows.map(r=>({values:r.map(stringValue=>({userEnteredValue:{stringValue}}))})),fields:'userEnteredValue'}};
+   const requests=sheet?[update]:[{addSheet:{properties:{sheetId,title:S.CHECKPOINT_TAB,gridProperties:{rowCount:S.CHECKPOINT_ROWS,columnCount:5,frozenRowCount:1}}}},update];
+   // Sheets batchUpdate is atomic: failed creation/overwrite does not leave a half snapshot.
+   // If two devices create the same fixed-ID sheet, one request fails safely; retry after reading.
+   await request(base+':batchUpdate','POST',{requests});
+ }
  async function inbox(id,create=false){
    const base=BASE+'/'+S.fileId(id);
    const fields='?fields=sheets(properties(sheetId,title))';
@@ -195,7 +227,7 @@ function create(onChange){
      }).build().setVisible(true);
    });
  }
- return {connected,clear,preload,connect,newFile,read,append,pick,inbox,photo,readNames,writeNames,currentAccount:()=>verifiedAccount,bringReserve,bringUpload,bringShare,bringRemove};
+ return {connected,clear,preload,connect,newFile,read,append,readCheckpoint,writeCheckpoint,pick,inbox,photo,readNames,writeNames,currentAccount:()=>verifiedAccount,bringReserve,bringUpload,bringShare,bringRemove};
 }
 root.MealGoogleSync={create,validPhoto,validNames,parseNames};
 })(window);

@@ -61,3 +61,5 @@ jobs:
         env:
           PERF_DAYS: '30,3650'
         run: node benchmarks/browser.cjs
+      - name: A11.2 Checkpoint und inkrementeller Abgleich
+        run: node benchmarks/incremental.cjs
