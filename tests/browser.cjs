@@ -427,7 +427,7 @@ async function importFile(page,name,content,accept=true){
     await p2.locator('#recipeForm button[type=submit]').click();
     await p2.locator('#recipeDialog').waitFor({state:'hidden'});
     await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');
-    assert.equal(await p2.locator('.recipe-card').count(),1);
+    assert.equal(await p2.locator('.recipe-card').count(),1);assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten fehlen/);
     await p2.locator('#ideaTab').click();
     assert.match(await card.innerText(),/Bereits gemerkt/);
     await p2.reload();await nav(p2,'recipe');await p2.locator('#ideaTab').click();
@@ -489,7 +489,7 @@ async function importFile(page,name,content,accept=true){
     await p2.locator('#shopExtras .shop-grip').first().press('ArrowDown');assert.deepEqual(await extras(),[before[1],before[0],...before.slice(2)]);
     const manual=await extras();await p2.reload();await nav(p2,'shopping');assert.equal(await p2.locator('#shopSort').inputValue(),'manual');assert.deepEqual(await extras(),manual);
     await p2.locator('#shopBringBottom').click();await p2.locator('#shopBringDialog').waitFor({state:'visible'});await p2.locator('[data-close=shopBringDialog]').click();
-    await nav(p2,'recipe');await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten fehlen/);
+    await nav(p2,'recipe');await p2.locator('#recipeSearch').fill('Sesam-Hähnchen Test');assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten vorhanden/);
     await p2.locator('#recipeSearch').fill('Schinken-Erbsen-Nudeln');assert.match(await p2.locator('.recipe-card').innerText(),/Zutaten vorhanden/);
     }
     // A09: planning never confirms cooking; independent dated confirmation, correction and offline reload.
