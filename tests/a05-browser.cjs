@@ -347,6 +347,27 @@ async function edit(page,field,value){
    await clickConfirm(p,'#syncCheckpoint');await waitText(p,'#syncCheckpointStatus','Checkpoint bestätigt');
    assert.equal(JSON.stringify(rows),beforeSecond);assert.equal(JSON.stringify(profileNames),profileBefore);
    assert.equal(Number(checkpointRows[0][1]),rows.length-1);
+   // A11.3: old cooking confirmation, preview, cancellation and confirmed shared pruning.
+   const oldDay=C.add('2026-12-28',-400);
+   await nav(p,'history');await p.locator('#newCook').click();await p.locator('#cookDate').fill(oldDay);
+   await p.locator('#cookRecipe').selectOption('demo-1');await p.locator('#cookNote').fill('Alte Kochbestätigung Test');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
+   await sync(p);await sync(q);await q.waitForFunction(({key,oldDay})=>!!JSON.parse(localStorage.getItem(key)).cooked[oldDay],{key,oldDay});
+   await nav(p,'data');
+   if(!await p.locator('#syncMaintenance').evaluate(n=>n.open))await p.locator('#syncMaintenance summary').click();
+   const originalBeforeRetention=JSON.stringify(rows),originalSize=rows.length;
+   await p.locator('#retentionPreview').click();await waitText(p,'#retentionStatus','Vorschau bereit');
+   assert.match(await p.locator('#retentionSummary').textContent(),/Kochhistorie vor .+: 1 ·/);
+   assert.ok(await p.locator('#retentionApply').isDisabled());assert.equal(JSON.stringify(rows),originalBeforeRetention);
+   await p.locator('#retentionBackedUp').check();
+   p.once('dialog',d=>d.dismiss());await p.locator('#retentionApply').click();
+   assert.equal(JSON.stringify(rows),originalBeforeRetention);
+   await clickConfirm(p,'#retentionApply');await waitText(p,'#retentionStatus','Bereinigung bestätigt');
+   assert.equal(JSON.stringify(rows.slice(0,originalSize)),originalBeforeRetention);
+   assert.ok(rows.length>originalSize);
+   await sync(q);await q.waitForFunction(({key,oldDay})=>{const x=JSON.parse(localStorage.getItem(key));return !x.cooked[oldDay]&&Object.values(x.cooked).some(c=>c.note==='Gemeinsamer Kochtest');},{key,oldDay});
+   await p.locator('#retentionPreview').click();await waitText(p,'#retentionStatus','Keine zu bereinigenden Einträge vorhanden');
+   assert.ok(await p.locator('#retentionApply').isDisabled());
+
    assert.equal(createCount,1,'all features must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));

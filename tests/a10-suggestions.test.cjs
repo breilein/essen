@@ -20,7 +20,7 @@ test('confirmed today protects empty day; previous planned dates are not interpr
  let s=C.confirmCook(base(),today,'a',2,'',today);s=C.saveDay(s,'2026-12-28',entry('cook','b'),false);
  const p=P.generateSelected(s,today,[later],{leftovers:false});
  assert.ok(p.groups.every(g=>g.date>today&&g.recipeId!=='a'));assert.throws(()=>P.generateSelected(s,today,[today]),/geschützt/);
- assert.ok(p.groups.find(g=>g.recipeId==='b')?.reasons.includes('Noch keine Kochbestätigung'));
+ assert.ok(p.groups.find(g=>g.recipeId==='b')?.reasons.includes('Keine Kochbestätigung im gespeicherten Verlauf'));
  assert.throws(()=>P.generateSelected(s,today,['2026-12-21']),/außerhalb/);
 });
 test('wishes and ratings, last confirmed preparation and season affect ranking with explicit reasons',()=>{
