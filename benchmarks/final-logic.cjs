@@ -57,8 +57,9 @@ async function legacyRisk(baselineRoot){
  assert.ok(legacyAllowed);
  const oldResolution=oldS.resolution(projection,conflict.event.id,'proposal',event('a115-old-version-resolution'));
  const acceptedByCurrent=S.replay([oldResolution],projection).projection;
- assert.equal(acceptedByCurrent.data.cooked[day],undefined);
- return {currentBlocksStaleCleanup:true,legacyAllowsStaleCleanup:legacyAllowed,oldResolutionRemovesNewerNote:true,mitigation:'Update both devices before sync or conflict resolution; no mixed-version maintenance.'};
+ const oldResolutionRemovesNewerNote=acceptedByCurrent.data.cooked[day]===undefined;
+ // A later protocol upgrade may safely reject this event. Do not require the vulnerability.
+ return {currentBlocksStaleCleanup:true,legacyAllowsStaleCleanup:legacyAllowed,oldResolutionRemovesNewerNote,mitigation:'Update both devices before sync or conflict resolution; no mixed-version maintenance.'};
 }
 if(require.main===module)(async()=>{
  const baseline=process.env.PERF_BASELINE_ROOT;if(!baseline)throw Error('PERF_BASELINE_ROOT is required (verified A11.1 source tree)');
