@@ -67,12 +67,13 @@ async function stub(context,actor){
    if(u.pathname.includes(wrong))return reply(200,{values:[['A03']]});
    if(!u.pathname.includes(file))return reply(404,{});
    if(actor==='B'&&denyB)return reply(403,{});
-   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},{properties:{title:'App_Profil',sheetId:2}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[]),...(checkpointRows?[{properties:{title:S.CHECKPOINT_TAB,sheetId:1400526002}}]:[])]});
+   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},{properties:{title:'App_Profil',sheetId:1400526002}},{properties:{title:'Anderes Blatt',sheetId:1400526003}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[]),...(checkpointRows?[{properties:{title:S.CHECKPOINT_TAB,sheetId:1400526004}}]:[])]});
    if(req.method()==='POST'&&u.pathname.endsWith(':batchUpdate')){
      const reqs=req.postDataJSON().requests;
      const last=reqs.at(-1).updateCells;
-     if(last?.range?.sheetId===1400526002){
-       if(checkpointRows===null)assert.equal(reqs[0].addSheet.properties.title,S.CHECKPOINT_TAB);
+     if(reqs[0]?.addSheet?.properties?.sheetId===1400526002||reqs[0]?.addSheet?.properties?.sheetId===1400526003)return reply(400,{error:{status:'INVALID_ARGUMENT',message:'Sheet ID already exists'}});
+     if(last?.range?.sheetId===1400526004){
+       if(checkpointRows===null){assert.equal(reqs[0].addSheet.properties.title,S.CHECKPOINT_TAB);assert.equal(reqs[0].addSheet.properties.sheetId,1400526004);}
        else assert.equal(reqs.length,1);
        assert.equal(last.range.endRowIndex,S.CHECKPOINT_ROWS);
        checkpointRows=last.rows.map(r=>r.values.map(v=>v.userEnteredValue.stringValue));
@@ -342,6 +343,10 @@ async function edit(page,field,value){
    await b.setOffline(false);await sync(q);
    await q.waitForFunction(key=>{const x=JSON.parse(localStorage.getItem(key));return x.sync.archiveCount>0&&x.sync.pending.length===0;},key);
    await sync(p);await p.waitForFunction(({key,favoriteBefore})=>{const x=JSON.parse(localStorage.getItem(key));return x.sync.archiveCount>0&&x.recipes.find(r=>r.id==='demo-1').favorite===(favoriteBefore==='false');},{key,favoriteBefore});
+   const beforeSecond=JSON.stringify(rows),profileBefore=JSON.stringify(profileNames);
+   await clickConfirm(p,'#syncCheckpoint');await waitText(p,'#syncCheckpointStatus','Checkpoint bestätigt');
+   assert.equal(JSON.stringify(rows),beforeSecond);assert.equal(JSON.stringify(profileNames),profileBefore);
+   assert.equal(Number(checkpointRows[0][1]),rows.length-1);
    assert.equal(createCount,1,'all features must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
