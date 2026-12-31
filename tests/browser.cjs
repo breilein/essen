@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.5'","VERSION='1.1.6-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.6'","VERSION='1.1.7-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -368,7 +368,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.6-test'))&&!keys.some(k=>k.endsWith(':1.1.5'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.7-test'))&&!keys.some(k=>k.endsWith(':1.1.6'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();

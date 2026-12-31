@@ -18,6 +18,7 @@
   <script defer src="js/bring-core.js"></script>
   <script defer src="js/sync-core.js"></script>
   <script defer src="js/sync-engine.js"></script>
+  <script defer src="js/retention-core.js"></script>
   <script defer src="js/import-core.js"></script>
   <script defer src="js/google-sync.js"></script>
   <script defer src="js/storage.js"></script>
@@ -95,7 +96,7 @@
     </section>
     <section id="historyView" hidden aria-labelledby="historyHeading">
       <div class="section-top"><div><p class="eyebrow">Tatsächlich gekocht</p><h2 id="historyHeading">Historie</h2></div><button id="newCook" class="primary" type="button">+ Gekocht</button></div>
-      <p class="hint">Nur ausdrücklich bestätigte Zubereitungen zählen. Aufwärmen und Planung zählen nicht.</p>
+      <p class="hint">Nur ausdrücklich bestätigte Zubereitungen im gespeicherten Verlauf zählen. Ältere Einträge können unter Daten &amp; App bereinigt werden. Aufwärmen und Planung zählen nicht.</p>
       <div class="summary" id="historySummary" aria-live="polite"></div>
       <label for="historySearch">Historie durchsuchen</label><input id="historySearch" type="search" placeholder="Gericht suchen …">
       <div id="historyList" class="recipe-list"></div>
@@ -115,6 +116,17 @@
           <p class="hint">Der Abgleich prüft weiterhin die bisherigen Einträge, berechnet den Datenstand aber nur aus neuen Änderungen weiter. Ein gemeinsamer Checkpoint fasst den bestätigten Datenstand zusammen und entlastet den aktiven Protokollbereich. Alle bisherigen Einträge bleiben als Sicherheitskopie in derselben Google-Tabelle erhalten.</p>
           <button id="syncCheckpoint" class="secondary" type="button">Protokoll zusammenfassen</button>
           <p id="syncCheckpointStatus" class="hint" role="status"></p>
+          <hr>
+          <h4>Ältere Nutzungsdaten bereinigen</h4>
+          <p class="hint">Kochhistorie: 12 Monate · Wochenplan: 3 Monate · abgeschlossene Einkaufswochen: 4 Wochen. Rezepte, Bewertungen, Favoriten, Wünsche und offene Zusatzartikel bleiben erhalten. Die Originalzeilen im Google-Protokoll werden nicht gelöscht. Bitte zuerst beide Geräte abgleichen; die Bereinigung ist nur online ohne offene Änderungen oder Konflikte möglich.</p>
+          <button id="retentionPreview" class="secondary" type="button">Altdaten prüfen</button>
+          <div id="retentionResult" hidden>
+            <p id="retentionSummary" class="hint" role="status"></p>
+            <button id="retentionBackup" class="secondary" type="button">Sicherung exportieren</button>
+            <label class="check"><input id="retentionBackedUp" type="checkbox"><span>Beide Geräte sind aktualisiert und abgeglichen; JSON-Sicherung gespeichert und geprüft.</span></label>
+            <button id="retentionApply" class="primary" type="button" disabled>Geprüfte Altdaten entfernen</button>
+          </div>
+          <p id="retentionStatus" class="hint" role="status"></p>
         </details>
         <details id="profileSettings" class="sync-settings">
           <summary>Persönliche Namen</summary>
@@ -156,7 +168,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.5</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.6</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>

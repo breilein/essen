@@ -105,7 +105,9 @@ function createEvent(projection,next,meta,protectedDays=[]){
  return validateEvent({...meta,resolves:null,changes});
 }
 function readGuard(ch){return ['p','h'].includes(ch.key[0])&&eq(ch.before,ch.after);}
+const isRetention=event=>typeof event?.id==='string'&&event.id.startsWith('retention-');
 function blockedProposal(data,event){
+ if(isRetention(event))return true;
  return event.changes.some(ch=>{
    if(!ch.key.startsWith('h:')||!readGuard(ch))return false;
    const d=ch.key.slice(2);
@@ -115,7 +117,7 @@ function blockedProposal(data,event){
 function resolution(projection,conflictId,choice,meta){
  const conflict=projection.conflicts.find(x=>x.event.id===conflictId);
  if(!conflict||!['online','proposal'].includes(choice))throw Error('Dieser Konflikt ist nicht mehr verfügbar.');
- if(choice==='proposal'&&blockedProposal(projection.data,conflict.event))throw Error('Ein vorgeschlagener Tag ist schon gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.');
+ if(choice==='proposal'&&blockedProposal(projection.data,conflict.event))throw Error(isRetention(conflict.event)?'Eine Bereinigung ist inzwischen veraltet. Bitte den gemeinsamen Stand behalten und eine neue Vorschau prüfen.':'Ein vorgeschlagener Tag ist schon gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.');
  const m=slots(projection.data);
  const changes=conflict.event.changes.map(ch=>({key:ch.key,base:rev(projection,ch.key),before:val(m,ch.key),after:choice==='online'||readGuard(ch)?val(m,ch.key):ch.after}));
  const e=validateEvent({...meta,resolves:conflictId,changes});
@@ -221,5 +223,5 @@ function compareInitial(local,online){
  const l=slots(local),o=slots(online);
  return [...l].filter(([k,v])=>o.has(k)&&!eq(v,val(o,k))).map(([key,value])=>({key,local:value,online:val(o,key)}));
 }
-return {readGuard,blockedProposal,TAB,TITLE,HEADER,CHUNKS,CHUNK,MAX_EVENTS,WRITE_LIMIT,MAX_TOTAL_EVENTS,CHECKPOINT_TAB,CHECKPOINT_MARKER,CHECKPOINT_ROWS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,indexEvents,replay,project,validateMeta,mergeInitial,compareInitial};
+return {readGuard,blockedProposal,isRetention,TAB,TITLE,HEADER,CHUNKS,CHUNK,MAX_EVENTS,WRITE_LIMIT,MAX_TOTAL_EVENTS,CHECKPOINT_TAB,CHECKPOINT_MARKER,CHECKPOINT_ROWS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,indexEvents,replay,project,validateMeta,mergeInitial,compareInitial};
 });

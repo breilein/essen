@@ -35,6 +35,7 @@ jobs:
           node --check js/shopping-ui.js
           node --check js/sync-core.js
           node --check js/sync-engine.js
+          node --check js/retention-core.js
           node --check js/import-core.js
           node --check js/import-ui.js
           node --check js/google-sync.js
@@ -63,3 +64,5 @@ jobs:
         run: node benchmarks/browser.cjs
       - name: A11.2 Checkpoint und inkrementeller Abgleich
         run: node benchmarks/incremental.cjs
+      - name: A11.3 Aufbewahrung und Speichervergleich
+        run: node benchmarks/retention.cjs

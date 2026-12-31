@@ -217,7 +217,7 @@ function renderRecipes(){
    info.append(node('strong','',r.name),node('p','',meta.join(' · ')),recipeStatus(r));
    if(r.source||r.sourcePage)info.append(node('p','',[r.source,r.sourcePage?'S. '+r.sourcePage:''].filter(Boolean).join(' · ')));
    const labels=r.tags;
-   const w=state.wishes[r.id];if(w?.A||w?.B)info.append(node('p','recipe-rating','Wunsch: '+[w.A?personName('A'):null,w.B?personName('B'):null].filter(Boolean).join(' · ')));const stats=counts.get(r.id);if(stats?.count)info.append(node('p','recipe-rating',stats.count+'× gekocht · zuletzt '+df.format(C.date(stats.last))));
+   const w=state.wishes[r.id];if(w?.A||w?.B)info.append(node('p','recipe-rating','Wunsch: '+[w.A?personName('A'):null,w.B?personName('B'):null].filter(Boolean).join(' · ')));const stats=counts.get(r.id);if(stats?.count)info.append(node('p','recipe-rating',stats.count+'× im Verlauf gekocht · zuletzt '+df.format(C.date(stats.last))));
     const avg=C.averageRating(r);if(r.ratingA!==null||r.ratingB!==null)info.append(node('p','recipe-rating',personName('A')+': '+(r.ratingA??'–')+' · '+personName('B')+': '+(r.ratingB??'–')+(avg===null?'':' · Ø '+formatAmount.format(avg)+'/10')));
    if(labels.length){const tags=node('div','recipe-tags');for(const tag of labels.slice(0,6))tags.append(node('span','recipe-tag',tag));if(labels.length>6)tags.append(node('span','recipe-tag','+'+(labels.length-6)));info.append(tags)}
    b.append(info,node('span','row-action','›'));b.addEventListener('click',()=>openRecipe(r.id,false));
@@ -339,7 +339,7 @@ function renderHistory(){
    const r=recipe(C.linkedRecipe(state,v.recipeId)),b=node('button','history-card');b.type='button';
    const info=node('span','meal-info');info.append(node('span','meal-title',v.name),node('span','meal-detail',df.format(C.date(d))+' · '+v.portions+' Portionen'));
    if(!r)info.append(node('span','hint','Gericht nicht mehr in der Sammlung'));
-   else {const stats=counts.get(r.id);info.append(node('span','meal-detail',stats.count+'× gekocht · '+personName('A')+': '+(r.ratingA??'–')+' · '+personName('B')+': '+(r.ratingB??'–')));}
+   else {const stats=counts.get(r.id);info.append(node('span','meal-detail',stats.count+'× im Verlauf gekocht · '+personName('A')+': '+(r.ratingA??'–')+' · '+personName('B')+': '+(r.ratingB??'–')));}
    if(v.note)info.append(node('span','note',v.note));b.append(info,node('span','row-action','›'));b.addEventListener('click',()=>openCook(d));list.append(b);
  }
  $('historyMore').hidden=matches.length<=historyLimit;

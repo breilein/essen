@@ -1,9 +1,9 @@
 (function(root){
 'use strict';
-const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,I=root.MealImportCore,$=id=>document.getElementById(id);
+const S=root.MealSyncCore,E=root.MealSyncEngine,C=root.MealCore,I=root.MealImportCore,R=root.MealRetention,$=id=>document.getElementById(id);
 const PREF='wochenmenue-a05-config',PHOTO='wochenmenue-header-v1',NAMES='wochenmenue-profile-names-v1';
 function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
- let busy=false,preview=null,previewLocal=null,error='',timer,backoff=0,lastCheck=null,previewValid=false;
+ let busy=false,preview=null,previewLocal=null,error='',timer,backoff=0,lastCheck=null,previewValid=false,retentionPlan=null;
  let inboxCache=null,lastInboxCheck=0,lastPhotoCheck=0,photoCache=null;
  try{const p=JSON.parse(localStorage.getItem(PHOTO)||'null');if(p&&root.MealGoogleSync.validPhoto(p.src))photoCache=p;}catch(e){}
  function renderPhoto(){
@@ -137,6 +137,16 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    }catch(e){$('syncJoinError').hidden=false;$('syncJoinError').textContent='Diese Zusammenführung wäre inkonsistent: '+e.message+' Wähle eine andere Variante oder passe zunächst die lokale Planung an.';}
    renderButtons();
  }
+ function retentionReady(meta){
+   return !!meta&&api.connected()&&navigator.onLine&&canApply()&&!meta.pending.length&&!meta.base.conflicts.length;
+ }
+ function retentionMatches(meta){
+   return !!retentionPlan&&retentionReady(meta)&&meta.fileId===retentionPlan.fileId&&meta.count===retentionPlan.count&&meta.digest===retentionPlan.digest&&C.key(new Date())===retentionPlan.today;
+ }
+ function clearRetention(){
+   retentionPlan=null;$('retentionResult').hidden=true;$('retentionBackedUp').checked=false;
+ }
+ function retentionCount(c){return c.history+c.plan+c.shoppingItems;}
  function renderButtons(){
    const meta=store.sync,auth=api.connected(),stale=store.hasChanged(),blocked=busy||stale||!!store.problem;
    $('syncConnect').disabled=busy||auth||stale||!!store.problem||!navigator.onLine;
@@ -149,6 +159,11 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    $('syncSignOut').hidden=!auth;$('syncSignOut').disabled=busy;
    $('syncMaintenance').hidden=!meta;
    $('syncCheckpoint').disabled=blocked||!meta||!auth||!navigator.onLine||!meta.count||!!meta.base.conflicts.length||!canApply();
+   $('retentionPreview').disabled=blocked||!retentionReady(meta);
+   if(retentionPlan&&!retentionMatches(meta)){clearRetention();$('retentionStatus').textContent='Der Datenstand hat sich geändert. Bitte neue Vorschau erstellen.';}
+   $('retentionApply').disabled=blocked||!retentionMatches(meta)||!$('retentionBackedUp').checked||!(retentionPlan&&retentionCount(retentionPlan.counts));
+   $('retentionBackedUp').disabled=busy;
+   $('retentionBackup').disabled=busy||stale||!!store.problem;
    $('syncNow').hidden=!meta;$('syncNow').disabled=blocked||!auth||!navigator.onLine||Date.now()<backoff;
    $('syncDevice').disabled=busy||!!meta||!!preview;
    for(const id of ['profileSaveNames','profileReadNames'])$(id).disabled=blocked||!meta||!auth||!navigator.onLine;
@@ -209,7 +224,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
        try{const map=S.slots(base.data);for(const ch of c.event.changes.filter(x=>!S.readGuard(x)))if(ch.after===null)map.delete(ch.key);else map.set(ch.key,ch.after);proposal=S.fromSlots(map);}catch(e){}
        for(const ch of c.event.changes.filter(x=>!S.readGuard(x)))details.append(detail(ch.key,slots.get(ch.key)??null,ch.after,proposal,base.data));
        const protectedPlan=S.blockedProposal(base.data,c.event);
-       if(protectedPlan)card.append(el('p','Ein Tag wurde inzwischen gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.'));
+       if(protectedPlan)card.append(el('p',S.isRetention(c.event)?'Eine Altdatenbereinigung ist inzwischen veraltet. Bitte den gemeinsamen Stand behalten und eine neue Vorschau prüfen.':'Ein Tag wurde inzwischen gekocht oder eingekauft. Bitte den gemeinsamen Stand behalten.'));
        card.append(details);
        const actions=el('div',undefined,'actions');
        for(const [choice,title] of [['online','Gemeinsamen Stand behalten'],['proposal','Vorschlag übernehmen']]){
@@ -237,20 +252,23 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(!store.sync||!api.connected()||!navigator.onLine||document.hidden||store.hasChanged()||store.problem)return;
    timer=setTimeout(()=>{if(!busy&&canApply())syncNow(true);else if(!document.hidden)schedule(5000);},Math.max(delay,backoff-Date.now()));
  }
+ async function exchange(checkSnapshot=false){
+   return E.exchange(api,{
+     current:()=>store.sync,
+     commit:async m=>{
+       if(!canApply())return false;
+       const previous=store.sync;
+       // Do not write solely to update a poll timestamp; avoid needless cross-tab invalidation.
+       if(!S.eq({...previous,lastSync:null},{...m,lastSync:null}))await save(S.project(m).data,false,m,true);
+       return true;
+     }
+   },{checkSnapshot});
+ }
  async function syncNow(auto=false){
    if(!store.sync||!api.connected()||!navigator.onLine||busy||Date.now()<backoff||!canApply()){render();return;}
    await run(async()=>{
      try{
-       const done=await E.exchange(api,{
-         current:()=>store.sync,
-         commit:async m=>{
-           if(!canApply())return false;
-           const previous=store.sync;
-           // Do not write solely to update a poll timestamp; avoid needless cross-tab invalidation.
-           if(!S.eq({...previous,lastSync:null},{...m,lastSync:null}))await save(S.project(m).data,false,m,true);
-           return true;
-         }
-       },{checkSnapshot:!auto});
+       const done=await exchange(!auto);
        if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkNames(!auto);await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
@@ -303,6 +321,48 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
      $('syncCheckpointStatus').textContent='Checkpoint bestätigt. '+(next.archiveCount??0).toLocaleString('de-DE')+' bisherige Einträge zusammengefasst. Alle Originaleinträge bleiben erhalten.';
      schedule(100);
    }catch(e){$('syncCheckpointStatus').textContent=e.message;throw e;}
+ }));
+ $('retentionBackedUp').addEventListener('change',renderButtons);
+ $('retentionBackup').addEventListener('click',()=>$('export').click());
+ async function checkedRetention(meta,today){
+   if(!retentionReady(meta))throw Error('Bitte beide Geräte abgleichen, offene Eingaben und Konflikte klären.');
+   const online=await E.inspect(api,meta.fileId,meta,{checkSnapshot:true}),current=store.sync;
+   if(!retentionReady(current)||current.fileId!==meta.fileId||current.count!==meta.count||current.digest!==meta.digest||online.count!==meta.count||online.digest!==meta.digest||C.key(new Date())!==today)throw Error('Der gemeinsame Stand hat sich geändert. Bitte jetzt abgleichen und eine neue Vorschau erstellen.');
+   // Keep freshly verified metadata, not a local unconfirmed projection.
+   return E.reconcile(current,online,new Date().toISOString());
+ }
+ $('retentionPreview').addEventListener('click',()=>run(async()=>{
+   clearRetention();$('retentionStatus').textContent='Gemeinsame Altdaten prüfen …';
+   try{
+     const today=C.key(new Date()),meta=await checkedRetention(store.sync,today),p=R.preview(meta.base.data,today),c=p.counts;
+     retentionPlan={fileId:meta.fileId,count:meta.count,digest:meta.digest,today,counts:c};
+     const date=d=>C.date(d).toLocaleDateString('de-DE');
+     $('retentionSummary').textContent='Kochhistorie vor '+date(p.cutoffs.history)+': '+c.history+' · Planung vor '+date(p.cutoffs.plan)+': '+c.plan+' Tage · abgeschlossene Einkaufswochen (Ende vor '+date(p.cutoffs.shopping)+'): '+c.shopping+' ('+c.shoppingItems+' Artikelanpassungen/Vorratsmarkierungen). Geschützt bleiben '+c.protectedWeeks+' alte Einkaufswochen und '+c.protectedPlans+' alte Planungstage.';
+     $('retentionResult').hidden=false;
+     $('retentionStatus').textContent=retentionCount(c)?'Vorschau bereit. Es wurde noch nichts entfernt.':'Keine zu bereinigenden Einträge vorhanden.';
+   }catch(e){$('retentionStatus').textContent=e.message;throw e;}
+ }));
+ $('retentionApply').addEventListener('click',()=>run(async()=>{
+   const before=store.sync;
+   if(!retentionMatches(before)||!$('retentionBackedUp').checked||!retentionCount(retentionPlan.counts))throw Error('Bitte zuerst die aktuelle Vorschau und Sicherung bestätigen.');
+   const p=retentionPlan,c=p.counts;
+   if(!confirm('Geprüfte Einträge aus dem aktiven gemeinsamen Bestand entfernen? Kochhistorie: '+c.history+', Planungstage: '+c.plan+', Einkaufswochen: '+c.shopping+'. Rezepte und offene Zusatzartikel bleiben erhalten. Die Statistik bezieht sich danach auf den verbleibenden Verlauf.'))return;
+   let staged=false;
+   $('retentionStatus').textContent='Vorschau erneut prüfen …';
+   try{
+     const fresh=await checkedRetention(before,p.today);
+     if(!retentionMatches(store.sync))throw Error('Die Vorschau ist nicht mehr aktuell. Bitte erneut prüfen.');
+     const next=R.enqueue(fresh,p.today,()=>eventMeta(fresh.device));
+     if(!S.eq(next.preview.counts,p.counts)||!next.eventIds.length)throw Error('Die Vorschau hat sich geändert. Bitte erneut prüfen.');
+     clearRetention();
+     await save(S.project(next.meta).data,false,next.meta,true);staged=true;
+     $('retentionStatus').textContent='Bereinigung lokal vorgemerkt; gemeinsamer Abgleich läuft …';
+     const done=await exchange(true),current=store.sync;
+     if(!done||current?.pending.some(e=>next.eventIds.includes(e.id)))$('retentionStatus').textContent='Bereinigung vorgemerkt, noch nicht vollständig bestätigt. Bitte erneut abgleichen.';
+     else if(current?.base.conflicts.some(x=>next.eventIds.includes(x.event.id)))$('retentionStatus').textContent='Bereinigung teilweise oder ganz durch neuere Änderungen gestoppt. Bitte gemeinsamen Stand behalten, Konflikte klären und neue Vorschau prüfen.';
+     else $('retentionStatus').textContent='Bereinigung bestätigt. Bitte das zweite Gerät abgleichen und danach bei Bedarf das Protokoll erneut zusammenfassen.';
+   }catch(e){$('retentionStatus').textContent=(staged?'Bereinigung vorgemerkt. ':'Keine neue Bereinigung bestätigt. ')+e.message;throw e;}
+   finally{if(staged)schedule(100);}
  }));
  $('syncNow').addEventListener('click',()=>syncNow());
  $('syncCreate').addEventListener('click',()=>run(async()=>{
