@@ -78,3 +78,5 @@ Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit ein
 - v1.1.2 · Fehlerkorrektur Wochenvorschläge: Sofortberechnung bei Tages- und Filterwahl; verständliche Hinweise zu verknüpften Tagen und nicht vollständig befüllbaren Vorschlägen. Schutz, Schema 10 und private Google-Datei unverändert. [Details und Geräteabnahme](V112-WOCHENVORSCHLAEGE.md).
 
 - v1.1.3 · Erfolgreichen Bring!-Import abschließen: Übergebene unveränderte Zusatzartikel werden synchronisiert entfernt, Abbruch und automatische Dateibereinigung erhalten sie. [Details und Geräteabnahme](V113-BRING-ZUSATZARTIKEL.md).
+
+- A11.1 · Performance-Basislinie (31.12.2026): synthetische Belastungsdaten bis zu zehn Jahren, reproduzierbare Node-/Chromium-Messungen und CI-Regressionstest. [Analyse und nächste Schritte](A111-PERFORMANCE.md). Nur Tests/Dokumentation; produktive Version 1.1.3 und Datenmodell 10 unverändert. A11.2 (Checkpoint/inkrementeller Abgleich) erst nach Freigabe.

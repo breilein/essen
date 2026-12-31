@@ -57,3 +57,7 @@ jobs:
         run: node tests/a03-browser.cjs
       - name: A05a/A05b Produktive Synchronisation und Rezeptimport mit simulierter Google-API
         run: node tests/a05-browser.cjs
+      - name: A11.1 Belastungsprobe (synthetische Daten)
+        env:
+          PERF_DAYS: '30,3650'
+        run: node benchmarks/browser.cjs
