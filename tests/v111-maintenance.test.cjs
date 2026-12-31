@@ -17,7 +17,7 @@ test('schema 9 exclusions need review, equal totals from other days or meals do 
  const other=C.saveDay(s,d,meal('demo-2'),false);
  assert.ok(!row(other,d).excluded);
  const legacy=C.clone(s);legacy.version=9;legacy.shopping[week].excluded[x.key]='[200,0]';
- const migrated=C.validate(legacy);assert.equal(migrated.version,10);
+ const migrated=C.validate(legacy);assert.equal(migrated.version,11);
  assert.ok(row(migrated,d).changed);assert.equal(row(migrated,d).excluded,false);
  assert.equal(legacy.version,9);assert.deepEqual(S.fromSlots(S.slots(migrated)),migrated);
 });

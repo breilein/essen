@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.9'","VERSION='1.1.10-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.2.0'","VERSION='1.2.1-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -375,7 +375,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.10-test'))&&!keys.some(k=>k.endsWith(':1.1.9'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.2.1-test'))&&!keys.some(k=>k.endsWith(':1.2.0'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -494,7 +494,7 @@ async function importFile(page,name,content,accept=true){
     }
     // A09: planning never confirms cooking; independent dated confirmation, correction and offline reload.
     await fixed(p2);await nav(p2,'history');await fits(p2);
-    assert.match(await p2.locator('#historySummary').innerText(),/0 bestätigte/);
+    assert.match(await p2.locator('#historySummary').innerText(),/0 erfasste/);
     await nav(p2,'week');await p2.locator('.day-main').first().click();
     assert.ok(await p2.locator('#planConfirmCook').isVisible());await p2.locator('#planConfirmCook').click();
     await p2.locator('#cookNote').fill('Testnotiz');await p2.locator('#saveCook').click();await p2.locator('#cookDialog').waitFor({state:'hidden'});
@@ -676,6 +676,27 @@ async function importFile(page,name,content,accept=true){
       await p.locator('#planForm button[type=submit]').tap();await p.locator('#planDialog').waitFor({state:'hidden'});await fits(p);
       assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).plan['2026-12-31'].recipeId,storageKey),'demo-1');
       await ctx.close();
+    }
+    // v1.2.0: midnight advances derived count while app stays open, recipe edits
+    // preserve ID/statistics; manual exclusion survives restart and never counts a warm day.
+    {
+      const ctx=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin'});
+      const initial=C.saveDay(C.initial(),'2026-12-31',{type:'cook',recipeId:'demo-1',portions:4,sourceDate:null,note:'',text:''},true);
+      await ctx.addInitScript(({key,initial})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(initial));},{key:storageKey,initial});
+      const p=await ctx.newPage();p.on('pageerror',err=>errors.push(err.message));
+      await p.clock.setFixedTime(new Date('2026-12-31T23:59:00+01:00'));await p.goto(url);await controlled(p);
+      await nav(p,'recipe');await p.locator('#recipeSearch').fill('Hähnchen-Gemüse');
+      assert.match(await p.locator('.cook-count').innerText(),/0×/);
+      await p.clock.setFixedTime(new Date('2027-01-02T00:01:00+01:00'));await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      assert.match(await p.locator('.cook-count').innerText(),/1×/);await fits(p);
+      await p.locator('.recipe-card').click();await p.locator('#recipeName').fill('Umbenanntes Testgericht');
+      await p.locator('#addIngredient').click();await p.locator('[data-field=name]').first().fill('Salz');
+      await p.locator('#recipeForm button[type=submit]').click();await p.locator('#recipeDialog').waitFor({state:'hidden'});
+      await p.locator('#recipeSearch').fill('Umbenanntes');assert.match(await p.locator('.cook-count').innerText(),/1×/);
+      await nav(p,'history');assert.equal(await p.locator('.history-card').count(),1);assert.match(await p.locator('.history-card').innerText(),/Automatisch erfasst/);
+      await p.locator('.history-card').click();p.once('dialog',d=>d.accept());await p.locator('#removeCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
+      await ctx.setOffline(true);await p.reload();await nav(p,'recipe');await p.locator('#recipeSearch').fill('Umbenanntes');assert.match(await p.locator('.cook-count').innerText(),/0×/);
+      await nav(p,'history');assert.equal(await p.locator('.history-card').count(),0);await ctx.close();
     }
     assert.deepEqual(errors,[]);
     await second.close();await context.close();

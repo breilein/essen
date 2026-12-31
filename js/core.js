@@ -2,7 +2,9 @@
 'use strict';
 const categories=['Sonstiges','Fleisch','Fisch','Vegetarisch','Vegan','Nudeln','Reis & Getreide','Kartoffeln','Suppen & Eintöpfe','Auflauf','Salat'];
 const units=['g','kg','ml','l','Stück','EL','TL','Prise','Bund','Dose','Packung','Becher','Zehe','Scheibe'];
-const version=10;
+const version=11;
+// Release-day boundary: earlier plans remain unconfirmed unless manually recorded.
+const AUTO_COOK_START="2026-12-31";
 const types=['cook','warm','out','free','baguette'];
 const clone=x=>JSON.parse(JSON.stringify(x));
 function key(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -17,7 +19,7 @@ function initial(){return {version,recipes:[
 {id:'demo-2',name:'Spaghetti Bolognese',category:'Nudeln',minutes:35,source:''},
 {id:'demo-3',name:'Lachs mit Ofenkartoffeln',category:'Fisch',minutes:35,source:''},
 {id:'demo-4',name:'Gemüse-Lasagne',category:'Vegetarisch',minutes:60,source:''}
-].map(r=>({...r,...recipeDefaults()})),plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{}}}
+].map(r=>({...r,...recipeDefaults()})),plan:{},imports:{},shopping:{},wishes:{},cooked:{},recipeLinks:{},cookSkipped:{},cookArchive:{},archiveBefore:null}}
 const str=(v,max)=>typeof v==='string'&&v.length<=max;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const portionCount=v=>Number.isInteger(v)&&v>=1&&v<=24;
@@ -115,10 +117,10 @@ function pickerResults(entries,search){
   return buckets.flat();
 }
 // A transient index belongs to one immutable accepted data snapshot. No persisted cache.
-function recipeIndex(data){
+function recipeIndex(data,today=key(new Date())){
   const byId=new Map(data.recipes.map(r=>[r.id,r]));
   let entries=null,statistics=null,pickerEntries=null;
-  return {get:id=>byId.get(id),statistics:()=>statistics??=cookStatistics(data),
+  return {get:id=>byId.get(id),statistics:()=>statistics??=cookStatistics(data,today),
     pick(search='',historical=null){
       pickerEntries??=sortRecipes(data.recipes,'alpha').map(pickerEntry);
       const options=historical&&!byId.has(historical.id)?[...pickerEntries,pickerEntry(historical)].sort((a,b)=>a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id)):pickerEntries;
@@ -129,13 +131,15 @@ function recipeIndex(data){
       const words=recipeSearchWords(search);
       return sortRecipes(entries.filter(({r,hay})=>(!category||r.category===category)&&
         (use!=='favorite'||r.favorite)&&words.every(word=>hay.includes(word))&&
-        (!use.startsWith('wish')||(use==='wishA'?data.wishes[r.id]?.A:use==='wishB'?data.wishes[r.id]?.B:data.wishes[r.id]?.A||data.wishes[r.id]?.B))).map(x=>x.r),use,data.imports,times);
+        (!use.startsWith('wish')||(use==='wishA'?data.wishes[r.id]?.A:use==='wishB'?data.wishes[r.id]?.B:data.wishes[r.id]?.A||data.wishes[r.id]?.B))).map(x=>x.r),use,data.imports,times,["cooked-most","cooked-oldest"].includes(use)?(statistics??=cookStatistics(data,today)):null);
     }};
 }
-function sortRecipes(list,mode,imports={},times={}){
+function sortRecipes(list,mode,imports={},times={},stats=null){
   const imported=mode==='recent'?new Map(Object.entries(imports).filter(([,r])=>r.status==='accepted').map(([id,r])=>[r.recipeId,r.acceptedAt||times[id]||''])):null;
   const alpha=(a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id);
   return [...list].sort((a,b)=>{
+    if(mode==='cooked-most'&&stats){const n=(stats.get(b.id)?.count||0)-(stats.get(a.id)?.count||0);if(n)return n;}
+    if(mode==='cooked-oldest'&&stats){const n=(stats.get(a.id)?.last||'').localeCompare(stats.get(b.id)?.last||'');if(n)return n;}
     if(mode==='recent'){
       const order=Number(imported.has(b.id))-Number(imported.has(a.id));
       if(order)return order;
@@ -215,7 +219,8 @@ function validateShopping(data,legacy=false){
 // A confirmed lunch is independent of planning. A date is its stable shared key.
 function validateCooked(v){
   if(!plain(v)||!str(v.recipeId,150)||!v.recipeId||!str(v.name,120)||!v.name.trim()||!portionCount(v.portions)||!str(v.note,500))throw Error('Ungültige Kochbestätigung.');
-  return {recipeId:v.recipeId,name:v.name.trim(),portions:v.portions,note:v.note};
+  if(v.source!==undefined&&v.source!=='auto')throw Error('Ungültige Kochherkunft.');
+  return {recipeId:v.recipeId,name:v.name.trim(),portions:v.portions,note:v.note,...(v.source==='auto'?{source:'auto'}:{})};
 }
 function validLink(id,v){return typeof id==='string'&&id.startsWith('idea-')&&id.length<=150&&typeof v==='string'&&v.startsWith('import-')&&validImportId(v.slice(7));}
 function validateA09(data,ids,imports){
@@ -237,8 +242,57 @@ function validateA09(data,ids,imports){
   return {wishes,cooked,recipeLinks};
 }
 function linkedRecipe(state,id){return Object.hasOwn(state.recipeLinks||{},id)?state.recipeLinks[id]:id;}
-function cookStatistics(state){const stats=new Map();for(const [d,v] of Object.entries(state.cooked||{})){const id=linkedRecipe(state,v.recipeId),old=stats.get(id);stats.set(id,{count:(old?.count||0)+1,last:!old||d>old.last?d:old.last});}return stats;}
-function cookStats(state,id){return cookStatistics(state).get(id)||{count:0,last:null};}
+function automaticCook(state,d,today=key(new Date()),byId=null){
+  if(d<AUTO_COOK_START||d>=today||state.archiveBefore&&d<state.archiveBefore||state.cookSkipped?.[d]||state.cooked[d])return null;
+  const p=state.plan[d];if(p?.type!=='cook')return null;
+  const r=byId?byId.get(p.recipeId):state.recipes.find(r=>r.id===p.recipeId);
+  return r?{recipeId:r.id,name:r.name,portions:p.portions,note:'',source:'auto'}:null;
+}
+function cookingHistory(state,today=key(new Date())){
+  const out={},byId=new Map(state.recipes.map(r=>[r.id,r]));
+  for(const [d,h] of Object.entries(state.cooked||{}))if(d<=today)out[d]=h;
+  for(const d of Object.keys(state.plan)){const h=automaticCook(state,d,today,byId);if(h)out[d]=h;}
+  return out;
+}
+function validateArchiveEntry(v){
+  if(!plain(v)||!Number.isSafeInteger(v.count)||v.count<1||!validDate(v.last))throw Error('Ungültige archivierte Kochstatistik.');
+  return {count:v.count,last:v.last};
+}
+function validateCookArchive(data,cooked){
+  const cookArchive={},cookSkipped={},archiveBefore=data.version<11?null:data.archiveBefore??null;
+  if(archiveBefore!==null&&!validDate(archiveBefore))throw Error('Ungültiger Archivstichtag.');
+  const rawArchive=data.version<11?{}:data.cookArchive??{},rawSkipped=data.version<11?{}:data.cookSkipped??{};
+  if(!plain(rawArchive)||!plain(rawSkipped)||Object.keys(rawArchive).length>60000||Object.keys(rawSkipped).length>60000)throw Error('Ungültige Kochstatistik.');
+  for(const [id,v] of Object.entries(rawArchive).sort(([a],[b])=>a.localeCompare(b))){
+    const entry=validateArchiveEntry(v);if(!str(id,150)||!id||!archiveBefore||entry.last>=archiveBefore)throw Error('Ungültiger Archivbezug.');
+    Object.defineProperty(cookArchive,id,{value:entry,enumerable:true,writable:true,configurable:true});
+  }
+  for(const [d,v] of Object.entries(rawSkipped).sort(([a],[b])=>a.localeCompare(b))){
+    if(!validDate(d)||v!==true||(archiveBefore&&d<archiveBefore)||cooked[d])throw Error('Ungültiger ausgeschlossener Kochtag.');
+    cookSkipped[d]=true;
+  }
+  if(archiveBefore&&Object.keys(cooked).some(d=>d<archiveBefore))throw Error('Dieser Kochtag ist bereits archiviert.');
+  return {cookSkipped,cookArchive,archiveBefore};
+}
+function cookStatistics(state,today=key(new Date())){
+  const stats=new Map();
+  function record(id,count,last){id=linkedRecipe(state,id);const old=stats.get(id);stats.set(id,{count:(old?.count||0)+count,last:!old||last>old.last?last:old.last});}
+  for(const [id,v] of Object.entries(state.cookArchive||{}))record(id,v.count,v.last);
+  for(const [d,v] of Object.entries(cookingHistory(state,today)))record(v.recipeId,1,d);
+  return stats;
+}
+function cookStats(state,id,today=key(new Date())){return cookStatistics(state,today).get(id)||{count:0,last:null};}
+function archiveUntil(state,before){
+  if(!validDate(before)||state.archiveBefore&&before<=state.archiveBefore)throw Error('Archivstichtag muss voranschreiten.');
+  const next=clone(state),history=cookingHistory(state,before);
+  for(const [d,h] of Object.entries(history))if(d<before){
+    const id=h.recipeId,old=Object.hasOwn(next.cookArchive,id)?next.cookArchive[id]:null;
+    Object.defineProperty(next.cookArchive,id,{value:{count:(old?.count||0)+1,last:!old||d>old.last?d:old.last},enumerable:true,writable:true,configurable:true});
+  }
+  for(const d of Object.keys(next.cooked))if(d<before)delete next.cooked[d];
+  for(const d of Object.keys(next.cookSkipped))if(d<before)delete next.cookSkipped[d];
+  next.archiveBefore=before;return validate(next);
+}
 function setWish(state,id,person,value){
   if(!state.recipes.some(r=>r.id===id)||!['A','B'].includes(person)||typeof value!=='boolean')throw Error('Ungültiger Wunsch.');
   const next=clone(state),w=Object.hasOwn(next.wishes,id)?next.wishes[id]:{A:false,B:false};
@@ -246,13 +300,14 @@ function setWish(state,id,person,value){
   return validate(next);
 }
 function confirmCook(state,d,recipeId,portions,note='',today=key(new Date())){
+  if(state.archiveBefore&&d<state.archiveBefore)throw Error('Dieser Kochtag ist bereits archiviert.');
   if(!validDate(d)||d>today)throw Error('Kochen kann nur für heute oder vergangene Tage bestätigt werden.');
   const previous=state.cooked[d],r=previous?.recipeId===recipeId?previous:state.recipes.find(r=>r.id===recipeId);
   if(!r)throw Error('Bitte ein vorhandenes Gericht auswählen.');
-  const next=clone(state);next.cooked[d]=validateCooked({recipeId,name:r.name,portions,note});
+  const next=clone(state);next.cooked[d]=validateCooked({recipeId,name:r.name,portions,note});delete next.cookSkipped[d];
   return validate(next);
 }
-function removeCook(state,d){const next=clone(state);delete next.cooked[d];return validate(next);}
+function removeCook(state,d){if(!validDate(d)||state.archiveBefore&&d<state.archiveBefore)throw Error('Dieser Kochtag ist bereits archiviert.');const next=clone(state);delete next.cooked[d];if(d>=AUTO_COOK_START)next.cookSkipped[d]=true;return validate(next);}
 const mealStatus={baguette:{key:'baguetteStatus',options:{buy:'noch kaufen',stock:'vorhanden'}},out:{key:'reservationStatus',options:{booked:'reserviert',pending:'noch nicht reserviert',none:'keine Reservierung erforderlich'}}};
 const purchaseLabels={notSent:'nicht bei bring!',sent:'bereits bei bring!',without:'ohne bring!',purchased:'eingekauft'};
 function purchaseTarget(state,d){const p=state.plan[d];return p?.type==='warm'&&p.sourceDate?p.sourceDate:d;}
@@ -297,7 +352,7 @@ function setMealStatus(state,d,value,expectedType){
   const next=clone(state);next.plan[d][def.key]=value;if(p.type==='baguette'&&p[def.key]!==value)delete next.plan[d].purchaseStatus;return validate(next);
 }
 function validate(data){
-  if(!plain(data)||![1,2,3,4,5,6,7,8,9,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
+  if(!plain(data)||![1,2,3,4,5,6,7,8,9,10,version].includes(data.version)||!Array.isArray(data.recipes)||!plain(data.plan))throw new Error('Das Dateiformat wird nicht unterstützt.');
   if(data.recipes.length>10000||Object.keys(data.plan).length>60000)throw new Error('Die Sicherung ist zu groß.');
   const ids=new Set();
   const recipes=data.recipes.map(r=>{
@@ -324,7 +379,8 @@ function validate(data){
     if(!plain(data.imports)||Object.keys(data.imports).length>20000)throw Error('Ungültige Importquittungen.');
     for(const [id,r] of Object.entries(data.imports))imports[id]=validateReceipt(id,r);
   }
-  return {version,recipes,plan,imports,shopping:data.version>=5?validateShopping(data.shopping,data.version===5):{},...validateA09(data,ids,imports)};
+  const a09=validateA09(data,ids,imports);
+  return {version,recipes,plan,imports,shopping:data.version>=5?validateShopping(data.shopping,data.version===5):{},...a09,...validateCookArchive(data,a09.cooked)};
 }
 function linkedNext(plan,d){const next=plan[add(d,1)];return !!next&&next.sourceDate===d;}
 function removeDay(state,d){const copy=clone(state);if(linkedNext(copy.plan,d))delete copy.plan[add(d,1)];delete copy.plan[d];return copy;}
@@ -346,5 +402,5 @@ function saveDay(state,d,entry,withNext){
   }
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,sameMeal,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,recipeIndex,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,shoppingMeal,changedShoppingDays,markBringDays};
+return {key,date,add,monday,isoWeek,initial,validate,clone,sameMeal,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,recipeIndex,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,cookingHistory,automaticCook,archiveUntil,validateArchiveEntry,AUTO_COOK_START,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,shoppingMeal,changedShoppingDays,markBringDays};
 });

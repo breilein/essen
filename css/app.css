@@ -310,3 +310,5 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .picker-option.is-active{outline:2px solid var(--green);outline-offset:-2px;background:#e6f2e8}
 .picker-more{width:100%;margin-top:7px}
 @media(max-width:350px){.picker-field{gap:3px}.picker-option{padding:8px}.picker-field input{font-size:.9rem}}
+
+.recipe-cook-stats{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:var(--muted);font-size:.8rem!important}.cook-count{border-radius:999px;background:var(--soft);color:var(--green-dark);padding:3px 8px;font-weight:650;white-space:nowrap}.cook-count.cook-zero{background:#edf0ed;color:var(--muted)}

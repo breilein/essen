@@ -55,7 +55,7 @@
       </div>
       <div id="recipeOwnPanel">
       <label class="sr-only" for="recipeSearch">Gerichte suchen</label><input id="recipeSearch" type="search" placeholder="Name, Zutat oder Stichwort suchen …">
-      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option><option value="wishA" id="wishFilterA">Wünsche Person 1</option><option value="wishB" id="wishFilterB">Wünsche Person 2</option><option value="wishAny">Alle Wünsche</option></select></div></div>
+      <div class="filter-row"><div><label for="recipeFilter">Kategorie</label><select id="recipeFilter"><option value="">Alle Kategorien</option></select></div><div><label for="recipeUseFilter">Sortierung</label><select id="recipeUseFilter"><option value="recent">Letzte Importe</option><option value="alpha" selected>Alphabetisch</option><option value="cooked-most">Häufig gekocht</option><option value="cooked-oldest">Lange nicht gekocht</option><option value="favorite-first">❤️ Favoriten zuerst</option><option value="favorite">Nur Favoriten</option><option value="wishA" id="wishFilterA">Wünsche Person 1</option><option value="wishB" id="wishFilterB">Wünsche Person 2</option><option value="wishAny">Alle Wünsche</option></select></div></div>
       <p class="hint" id="recipeCount" aria-live="polite"></p>
       <div id="recipes" class="recipe-list"></div>
       <button id="recipeMore" class="secondary" type="button" hidden>Weitere Gerichte anzeigen</button>
@@ -98,7 +98,7 @@
     <section id="historyView" hidden aria-labelledby="historyHeading">
       <div class="section-top"><div><p class="eyebrow">Tatsächlich gekocht</p><h2 id="historyHeading">Historie</h2></div><button id="newCook" class="primary" type="button">+ Gekocht</button></div>
       <p class="hint">Nur ausdrücklich bestätigte Zubereitungen im gespeicherten Verlauf zählen. Ältere Einträge können unter Daten &amp; App bereinigt werden. Aufwärmen und Planung zählen nicht.</p>
-      <div class="summary" id="historySummary" aria-live="polite"></div>
+      <div class="summary" id="historySummary" aria-live="polite"></div><p class="hint">Vergangene Kochtage seit 31.12.2026 werden automatisch gezählt, sofern nicht korrigiert. Ältere archivierte Einträge bleiben in der Gesamtstatistik erhalten.</p>
       <label for="historySearch">Historie durchsuchen</label><input id="historySearch" type="search" placeholder="Gericht suchen …">
       <div id="historyList" class="recipe-list"></div>
       <button id="historyMore" type="button" class="secondary" hidden>Weitere Einträge</button>
@@ -119,7 +119,7 @@
           <p id="syncCheckpointStatus" class="hint" role="status"></p>
           <hr>
           <h4>Ältere Nutzungsdaten bereinigen</h4>
-          <p class="hint">Kochhistorie: 12 Monate · Wochenplan: 3 Monate · abgeschlossene Einkaufswochen: 4 Wochen. Rezepte, Bewertungen, Favoriten, Wünsche und offene Zusatzartikel bleiben erhalten. Die Originalzeilen im Google-Protokoll werden nicht gelöscht. Bitte zuerst beide Geräte abgleichen; die Bereinigung ist nur online ohne offene Änderungen oder Konflikte möglich.</p>
+          <p class="hint">Kochhistorie: 12 Monate im Detail (Zählwerk bleibt erhalten) · Wochenplan: 3 Monate · abgeschlossene Einkaufswochen: 4 Wochen. Rezepte, Bewertungen, Favoriten, Wünsche und offene Zusatzartikel bleiben erhalten. Die Originalzeilen im Google-Protokoll werden nicht gelöscht. Bitte zuerst beide Geräte abgleichen; die Bereinigung ist nur online ohne offene Änderungen oder Konflikte möglich.</p>
           <button id="retentionPreview" class="secondary" type="button">Altdaten prüfen</button>
           <div id="retentionResult" hidden>
             <p id="retentionSummary" class="hint" role="status"></p>
@@ -169,7 +169,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.9</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. Gefilterte Online-Rezepte mit Sammelaufbereitung, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.2.0</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. Gefilterte Online-Rezepte mit Sammelaufbereitung, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, automatische Kochstatistik und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -225,7 +225,7 @@
       <label for="cookNote">Notiz zur Zubereitung (optional)</label><textarea id="cookNote" maxlength="500" rows="3"></textarea>
       <p class="hint">Ein bestätigtes Mittagessen pro Datum. Der Wochenplan und Einkauf bleiben unverändert.</p>
       <p class="error" id="cookError" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" id="removeCook" class="danger" hidden>Bestätigung entfernen</button><button type="submit" class="primary" id="saveCook">Gekocht bestätigen</button></div>
+      <div class="dialog-actions"><button type="button" id="removeCook" class="danger" hidden>Nicht zählen</button><button type="submit" class="primary" id="saveCook">Gekocht bestätigen</button></div>
     </form>
   </dialog>
   <dialog id="planDialog">

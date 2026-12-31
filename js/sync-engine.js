@@ -35,7 +35,15 @@ async function readCheckpoint(rows,id,events){
  let x;try{x=JSON.parse(payload);}catch(e){throw Error('Beschädigter Checkpoint.');}
  if(x.fileId!==id||x.count!==count||x.digest!==h[2])throw Error('Checkpoint gehört nicht zu dieser Datei oder diesem Protokollstand.');
  const base=validatedBase(id,count,h[2],x.base);
- if(base.conflicts.length||JSON.stringify({fileId:id,count,digest:h[2],base})!==payload)throw Error('Ungültiger Checkpoint-Datenstand.');
+ // A schema-10 checkpoint was hashed before the new empty statistics fields existed.
+ // Verify its original canonical shape, then return the validated migrated base.
+ let canonical=base;
+ if(x.base?.data?.version===10){
+   const {cookSkipped,cookArchive,archiveBefore,...oldData}=base.data;
+   canonical={...base,data:{...oldData,version:10}};
+   // Version is the first property in the canonical data order already.
+ }
+ if(base.conflicts.length||JSON.stringify({fileId:id,count,digest:h[2],base:canonical})!==payload)throw Error('Ungültiger Checkpoint-Datenstand.');
  const seen=S.indexEvents(events.slice(0,count));
  if(Object.values(base.revisions).some(e=>!seen.has(e)))throw Error('Checkpoint enthält eine unbekannte Revision.');
  return {count,base,digest:h[2]};
