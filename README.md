@@ -1,6 +1,6 @@
-# Unser Wochenmenü – v1.1.4
+# Unser Wochenmenü – v1.1.5
 
-**Aktueller Stand** · [Schneller Datenabgleich und Checkpoint (v1.1.4)](A112-CHECKPOINT.md), [Bring!-Zusatzartikel (v1.1.3)](V113-BRING-ZUSATZARTIKEL.md), [Korrektur der Wochenvorschläge (v1.1.2)](V112-WOCHENVORSCHLAEGE.md) und [Wartungsupdate, Migration auf Schema 10 und Geräteprüfung (v1.1.1)](V111-WARTUNG.md). Die versionsbezogenen Abschnitte unten dokumentieren die Entwicklung.
+**Aktueller Stand** · [Checkpoint-Korrektur (v1.1.5)](A112-CHECKPOINT.md), [Bring!-Zusatzartikel (v1.1.3)](V113-BRING-ZUSATZARTIKEL.md), [Korrektur der Wochenvorschläge (v1.1.2)](V112-WOCHENVORSCHLAEGE.md) und [Wartungsupdate, Migration auf Schema 10 und Geräteprüfung (v1.1.1)](V111-WARTUNG.md). Die versionsbezogenen Abschnitte unten dokumentieren die Entwicklung.
 
 Private Haushaltsanwendung zur wöchentlichen Planung des warmen Mittagessens.
 Diese Version enthält einen Wochenplan, eine erweiterte Gerichtesammlung mit strukturierten Zutaten, Portionsberechnung, Suche und Quellen, das Vier-Portionen-System mit verknüpftem Aufwärmtag, lokale Speicherung, gemeinsame Google-Synchronisation, Favoriten, zwei freiwillige Bewertungen, den Rezept-Sammelimport und JSON-Notfallsicherungen.
@@ -24,7 +24,7 @@ Vier Beispielgerichte dienen ausschließlich als Startdaten; Du kannst sie ände
 
 ## Nächste Phasen
 
-v1.1.0 ist in der Praxis bestätigt. Nach v1.1.4 folgen Geräteprüfung und die gesondert freizugebende Datenaufbewahrung (A11.3). Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
+v1.1.0 ist in der Praxis bestätigt. Nach v1.1.5 folgen Geräteprüfung und die gesondert freizugebende Datenaufbewahrung (A11.3). Die persönlichen Daten gehören NICHT in das öffentliche GitHub-Repository. JSON-Sicherungsdateien nicht dort hochladen.
 
 ## Tests
 

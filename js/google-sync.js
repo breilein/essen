@@ -79,7 +79,7 @@ function create(onChange){
    if(response.status===401){clear();throw Error('Google-Anmeldung abgelaufen. Bitte erneut verbinden.');}
    if(response.status===403||response.status===404)throw Error('Kein Zugriff auf die Tabelle (HTTP '+response.status+'). Prüfe die Bearbeitungsfreigabe und wähle sie bei Bedarf über Google Picker.');
    if(response.status===429)throw Error('Google-Anfragelimit erreicht. Bitte mindestens eine Minute warten.');
-   if(!response.ok)throw Error('Google Sheets meldet HTTP '+response.status+'. Bitte später erneut versuchen.');
+   if(!response.ok){const error=Error('Google Sheets meldet HTTP '+response.status+'. Bitte später erneut versuchen.');error.httpStatus=response.status;throw error;}
    return response.json();
  }
  async function newFile(){
@@ -91,35 +91,56 @@ function create(onChange){
  async function append(id,rows){return request(BASE+'/'+S.fileId(id)+'/values/'+RANGE+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS','POST',{range:S.TAB+'!A1:AO',majorDimension:'ROWS',values:rows});}
  // The optional snapshot lives in the same private spreadsheet. Its single
  // marked tab is written atomically, never the main log or any other sheet.
- async function checkpointSheet(id){
+ async function checkpointSheets(id){
    const base=BASE+'/'+S.fileId(id);
    const meta=await request(base+'?fields=sheets(properties(sheetId,title,gridProperties))');
-   const sheet=(meta.sheets||[]).find(x=>x.properties?.title===S.CHECKPOINT_TAB)?.properties;
-   return sheet||null;
+   const sheets=meta.sheets?.map(x=>x.properties);
+   if(!Array.isArray(sheets)||sheets.some(s=>!Number.isInteger(s?.sheetId)||s.sheetId<0||typeof s.title!=='string')||new Set(sheets.map(s=>s.sheetId)).size!==sheets.length)throw Error('Google-Tabellenblätter konnten nicht eindeutig erkannt werden.');
+   return sheets;
+ }
+ function freeSheetId(sheets){
+   // IDs are unique within the whole spreadsheet, not only within a feature.
+   // App_Profil already uses 1400526002 in existing production files.
+   const occupied=new Set(sheets.map(s=>s.sheetId));
+   let id=1400526002;
+   while(occupied.has(id))id++;
+   if(id>2147483647)throw Error('Keine freie Tabellenblatt-ID gefunden.');
+   return id;
  }
  async function checkpointValues(id){
    const r=await request(BASE+'/'+S.fileId(id)+'/values/'+encodeURIComponent(S.CHECKPOINT_TAB+'!A1:E'+S.CHECKPOINT_ROWS)+'?valueRenderOption=FORMULA');
    return r.values||[];
  }
  async function readCheckpoint(id){
-   const sheet=await checkpointSheet(id);
+   const sheet=(await checkpointSheets(id)).find(s=>s.title===S.CHECKPOINT_TAB);
    if(!sheet)return null;
    return checkpointValues(id);
  }
  async function writeCheckpoint(id,rows){
    if(!Array.isArray(rows)||rows[0]?.[0]!==S.CHECKPOINT_MARKER||rows.length>S.CHECKPOINT_ROWS)throw Error('Ungültiger Checkpoint.');
-   const base=BASE+'/'+S.fileId(id),sheet=await checkpointSheet(id),sheetId=sheet?.sheetId??1400526002;
-   if(sheet){
-     if(!Number.isInteger(sheetId)||sheetId<0)throw Error('Checkpoint-Blatt nicht eindeutig erkannt.');
-     const existing=await checkpointValues(id);
-     if(existing[0]?.[0]!==S.CHECKPOINT_MARKER)throw Error('Das Checkpoint-Blatt ist nicht als Wochenmenü-Datenstand markiert. Es wird nichts überschrieben.');
-     if(Number(existing[0][1])>Number(rows[0][1]))return; // newer snapshot already exists
+   const base=BASE+'/'+S.fileId(id);
+   let sheets=await checkpointSheets(id);
+   for(let attempt=0;attempt<2;attempt++){
+     const sheet=sheets.find(s=>s.title===S.CHECKPOINT_TAB),sheetId=sheet?.sheetId??freeSheetId(sheets);
+     if(sheet){
+       const existing=await checkpointValues(id);
+       if(existing[0]?.[0]!==S.CHECKPOINT_MARKER)throw Error('Das Checkpoint-Blatt ist nicht als Wochenmenü-Datenstand markiert. Es wird nichts überschrieben.');
+       if(Number(existing[0][1])>Number(rows[0][1]))return; // newer snapshot already exists
+     }
+     const update={updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:S.CHECKPOINT_ROWS,startColumnIndex:0,endColumnIndex:5},rows:rows.map(r=>({values:r.map(stringValue=>({userEnteredValue:{stringValue}}))})),fields:'userEnteredValue'}};
+     const requests=sheet?[update]:[{addSheet:{properties:{sheetId,title:S.CHECKPOINT_TAB,gridProperties:{rowCount:S.CHECKPOINT_ROWS,columnCount:5,frozenRowCount:1}}}},update];
+     // Atomic creation+write. Re-read only on a demonstrated concurrent ID/title
+     // collision; never target another existing sheet or retry arbitrary bad data.
+     try{await request(base+':batchUpdate','POST',{requests});return;}
+     catch(e){
+       if(e.httpStatus!==400)throw e;
+       if(!sheet&&attempt===0){
+         const fresh=await checkpointSheets(id);
+         if(fresh.some(s=>s.sheetId===sheetId||s.title===S.CHECKPOINT_TAB)){sheets=fresh;continue;}
+       }
+       throw Error('Google Sheets hat das Checkpoint-Blatt abgelehnt (HTTP 400). Das Originalprotokoll bleibt erhalten. Bitte Wartung prüfen lassen.');
+     }
    }
-   const update={updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:S.CHECKPOINT_ROWS,startColumnIndex:0,endColumnIndex:5},rows:rows.map(r=>({values:r.map(stringValue=>({userEnteredValue:{stringValue}}))})),fields:'userEnteredValue'}};
-   const requests=sheet?[update]:[{addSheet:{properties:{sheetId,title:S.CHECKPOINT_TAB,gridProperties:{rowCount:S.CHECKPOINT_ROWS,columnCount:5,frozenRowCount:1}}}},update];
-   // Sheets batchUpdate is atomic: failed creation/overwrite does not leave a half snapshot.
-   // If two devices create the same fixed-ID sheet, one request fails safely; retry after reading.
-   await request(base+':batchUpdate','POST',{requests});
  }
  async function inbox(id,create=false){
    const base=BASE+'/'+S.fileId(id);
