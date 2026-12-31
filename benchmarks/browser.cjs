@@ -22,10 +22,20 @@ async function run(browser,url,days,recipes){
  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin',serviceWorkers:'block'});
  try{
   await context.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
-  await context.addInitScript(({key,raw})=>{if(localStorage.getItem(key)===null){try{localStorage.setItem(key,raw);}catch(e){window.__perfStorageError=e.name;}}},{key,raw});
+  await context.addInitScript(({key,raw,fixed})=>{
+   // Freeze only Date, not performance/timers: Playwright's clock polyfill
+   // replaces performance and removes native navigation timing entries.
+   const NativeDate=Date;
+   function FixtureDate(...args){
+    if(!new.target)return new NativeDate(fixed).toString();
+    return Reflect.construct(NativeDate,args.length?args:[fixed],new.target);
+   }
+   Object.setPrototypeOf(FixtureDate,NativeDate);FixtureDate.prototype=NativeDate.prototype;
+   FixtureDate.now=()=>fixed;window.Date=FixtureDate;
+   if(localStorage.getItem(key)===null){try{localStorage.setItem(key,raw);}catch(e){window.__perfStorageError=e.name;}}
+  },{key,raw,fixed:Date.parse(f.today+'T10:00:00+01:00')});
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.clock.setFixedTime(new Date(f.today+'T10:00:00+01:00'));
   await page.goto(url,{waitUntil:'load'});
   const quota=await page.evaluate(()=>window.__perfStorageError||null);
   if(quota)return {days,recipes,storageError:quota,localCodeUnits:raw.length};
