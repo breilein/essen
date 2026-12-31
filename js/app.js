@@ -313,7 +313,9 @@ window.addEventListener('focus',refreshCalendar);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalendar();});
 setInterval(()=>{if(!document.hidden)refreshCalendar();},30000);
 function setError(id,msg=''){const e=$(id);e.textContent=msg;e.hidden=!msg}
-function fillRecipeSelect(id){const select=$('planRecipe');select.replaceChildren();const blank=node('option','','Bitte wählen');blank.value='';select.append(blank);for(const r of [...state.recipes].sort((a,b)=>a.name.localeCompare(b.name,'de'))){const o=node('option','',r.name);o.value=r.id;select.append(o)}select.value=id||''}
+const planPicker=window.MealRecipePicker.create({container:$('planRecipePicker'),getIndex:getRecipeIndex,onChange:updatePlanIngredients});
+const cookPicker=window.MealRecipePicker.create({container:$('cookRecipePicker'),getIndex:getRecipeIndex});
+function fillRecipeSelect(id){planPicker.reset(id);}
 const formatAmount=new Intl.NumberFormat('de-DE',{maximumFractionDigits:6,useGrouping:false});
 function ingredientText(item){
  const amount=item.amount===null?'':item.amount<0.000001?'< 0,000001':formatAmount.format(item.amount);
@@ -321,7 +323,7 @@ function ingredientText(item){
 }
 function showAmounts(list,ingredients){list.replaceChildren(...ingredients.map(item=>node('li','',ingredientText(item))));}
 function updatePlanIngredients(){
- const r=recipe($('planRecipe').value),visible=$('mealType').value==='cook'&&!!r?.ingredients.length;
+ const r=recipe(planPicker.value),visible=$('mealType').value==='cook'&&!!r?.ingredients.length;
  const showPreparation=['cook','warm'].includes($('mealType').value)&&!!r?.notes.trim();
  $('planPreparation').hidden=!showPreparation;if(showPreparation)preparationText($('planPreparationText'),r.notes);else{$('planPreparationText').replaceChildren();$('planPreparation').open=false;}
  $('planIngredients').hidden=!visible;
@@ -329,13 +331,13 @@ function updatePlanIngredients(){
  try{showAmounts($('planIngredientList'),C.scaleIngredients(r.ingredients,r.basePortions,Number($('portions').value)));}
  catch(e){$('planIngredientList').replaceChildren(node('li','',e.message))}
 }
-function planFields(){const t=$('mealType').value;$('mealType').dataset.type=t;$('recipeField').hidden=t!=='cook'&&t!=='warm';$('customField').hidden=t==='cook';$('cookField').hidden=t!=='cook';$('planRecipe').required=t==='cook';$('planRecipe').disabled=t!=='cook'&&t!=='warm';$('planText').disabled=t==='cook';$('portions').required=t==='cook';$('portions').disabled=t!=='cook';const d=C.add(selectedDate,1),p=state.plan[d],blocked=!!p&&p.sourceDate!==selectedDate;$('nextWarm').disabled=blocked;if(blocked)$('nextWarm').checked=false;$('nextHint').textContent=blocked?'Der Folgetag ist bereits belegt und bleibt unverändert.':'Folgetag: '+dayFull.format(C.date(d))+' (auch über die Wochengrenze).';updatePlanIngredients()}
+function planFields(){const t=$('mealType').value;$('mealType').dataset.type=t;$('recipeField').hidden=t!=='cook'&&t!=='warm';$('customField').hidden=t==='cook';$('cookField').hidden=t!=='cook';planPicker.configure({enabled:t==='cook'||t==='warm',required:t==='cook'});$('planText').disabled=t==='cook';$('portions').required=t==='cook';$('portions').disabled=t!=='cook';const d=C.add(selectedDate,1),p=state.plan[d],blocked=!!p&&p.sourceDate!==selectedDate;$('nextWarm').disabled=blocked;if(blocked)$('nextWarm').checked=false;$('nextHint').textContent=blocked?'Der Folgetag ist bereits belegt und bleibt unverändert.':'Folgetag: '+dayFull.format(C.date(d))+' (auch über die Wochengrenze).';updatePlanIngredients()}
 function openPlan(d){selectedDate=d;const p=state.plan[d];$('planTitle').textContent=dayFull.format(C.date(d));$('mealType').value=p?.type||'cook';planStatus($('mealType').value,p?.[C.mealStatus[p?.type]?.key]);fillRecipeSelect(p?.recipeId);$('planText').value=p?.text||'';$('portions').value=p?.portions||4;$('nextWarm').checked=p?C.linkedNext(state.plan,d):true;$('planNote').value=p?.note||'';$('removePlan').hidden=!p;setError('planError');$('planIngredients').open=false;$('planPreparation').open=false;planFields();$('planConfirmCook').hidden=d>C.key(new Date())||(!state.cooked[d]&&p?.type!=='cook');$('planConfirmCook').textContent=state.cooked[d]?'Kochbestätigung ansehen':'Tatsächlich gekocht bestätigen';$('planDialog').showModal()}
-$('mealType').addEventListener('change',()=>{planStatus($('mealType').value);planFields()});$('planRecipe').addEventListener('change',updatePlanIngredients);$('portions').addEventListener('input',updatePlanIngredients);
+$('mealType').addEventListener('change',()=>{planStatus($('mealType').value);planFields()});$('portions').addEventListener('input',updatePlanIngredients);
 $('planForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const type=$('mealType').value,previous=state.plan[selectedDate];
- const recipeId=['cook','warm'].includes(type)?$('planRecipe').value||null:null;
+ const recipeId=['cook','warm'].includes(type)?planPicker.value||null:null;
  const sourceDate=type==='warm'&&previous?.sourceDate&&previous.recipeId===recipeId?previous.sourceDate:null;
  const entry={
    type,recipeId,sourceDate,
@@ -378,10 +380,8 @@ function openCook(d=null){
  cookEditing=v?d:null;
  $('cookDate').value=d||today;$('cookDate').max=today;$('cookDate').disabled=!!v;
  $('cookTitle').textContent=v?'Kochbestätigung korrigieren':'Kochen bestätigen';$('saveCook').textContent=v?'Korrektur speichern':'Gekocht bestätigen';
- const select=$('cookRecipe');select.replaceChildren();const blank=node('option','','Bitte wählen');blank.value='';select.append(blank);
- for(const r of [...state.recipes].sort((a,b)=>a.name.localeCompare(b.name,'de'))){const o=node('option','',r.name);o.value=r.id;select.append(o);}
- if(v&&!recipe(v.recipeId)){const o=node('option','',v.name+' (historischer Eintrag)');o.value=v.recipeId;select.append(o);}
- select.value=v?.recipeId||(p?.type==='cook'?p.recipeId:'');
+ const historical=v&&!recipe(v.recipeId)?{id:v.recipeId,name:v.name+' (historischer Eintrag)',category:'',ingredients:[],tags:[]}:null;
+ cookPicker.reset(v?.recipeId||(p?.type==='cook'?p.recipeId:''),historical);cookPicker.configure({required:true});
  $('cookPortions').value=v?.portions||(p?.type==='cook'?p.portions:4);$('cookNote').value=v?.note||'';
  $('removeCook').hidden=!v;setError('cookError');$('cookDialog').showModal();$('cookDialog').scrollTop=0;
 }
@@ -391,7 +391,7 @@ $('historySearch').addEventListener('input',()=>{historyLimit=40;renderHistory()
 $('historyMore').addEventListener('click',()=>{historyLimit+=40;renderHistory();});
 $('cookForm').addEventListener('submit',async e=>{e.preventDefault();try{
  const d=$('cookDate').value;if(!cookEditing&&Object.hasOwn(state.cooked,d))throw Error('Für dieses Datum gibt es bereits eine Bestätigung. Öffne sie in der Historie zur Korrektur.');
- await persist(C.confirmCook(state,d,$('cookRecipe').value,Number($('cookPortions').value),$('cookNote').value.trim()));$('cookDialog').close();announce(cookEditing?'Kochbestätigung korrigiert.':'Tatsächlich gekocht bestätigt.');
+ await persist(C.confirmCook(state,d,cookPicker.value,Number($('cookPortions').value),$('cookNote').value.trim()));$('cookDialog').close();announce(cookEditing?'Kochbestätigung korrigiert.':'Tatsächlich gekocht bestätigt.');
  }catch(err){setError('cookError',err.message);}});
 $('removeCook').addEventListener('click',async()=>{if(!cookEditing||!confirm('Diese Kochbestätigung entfernen? Der Wochenplan bleibt unverändert.'))return;try{await persist(C.removeCook(state,cookEditing));$('cookDialog').close();announce('Kochbestätigung entfernt.');}catch(e){setError('cookError',e.message);}});
 function addIngredient(item={name:'',amount:null,unit:''},focus=false){

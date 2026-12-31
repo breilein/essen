@@ -43,6 +43,7 @@ jobs:
           node --check js/sync-ui.js
           node --check tests/a05-browser.cjs
           node --check js/storage.js
+          node --check js/recipe-picker.js
           node --check js/app.js
           node --check js/pwa.js
           node --check sw.js
