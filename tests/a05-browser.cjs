@@ -314,7 +314,7 @@ async function edit(page,field,value){
    // The prepared packet completes the same remembered recipe without duplication.
    const paprikaUrl=await p.locator('[data-idea=paprika-haehnchen] a').getAttribute('href');
    await p.locator('#ideaImport').click();
-   await p.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[{importId:'online-paprika-test',name:'Paprika-Sahne-Hähnchen',category:'Fleisch',basePortions:4,sourceUrl:paprikaUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'}]}));
+   await p.locator('#importText').fill(JSON.stringify({format:I.FORMAT,records:[{importId:'online-paprika-test',name:'Paprika-Sahne-Hähnchen',category:'Fleisch',basePortions:4,minutes:null,source:'Nur Test',sourceUrl:paprikaUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'}]}));
    await p.locator('#importPreview').click();await waitText(p,'#importStatus','1 neue Vorschläge');
    await p.locator('.import-card').getByLabel('Vorhandenen Verweis ergänzen').selectOption('idea-paprika-haehnchen');
    await p.locator('#importAccept').click();await p.locator('#recipeImportDialog').waitFor({state:'hidden'});

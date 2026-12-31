@@ -437,7 +437,7 @@ async function importFile(page,name,content,accept=true){
     const other=p2.locator('.idea-card').filter({hasNot:p2.locator('[data-idea-select="cookit-sesam-haehnchen"]')}).first();
     const otherUrl=await other.locator('a').getAttribute('href'),otherName=await other.locator('h4').innerText();
     await p2.locator('#ideaImport').click();
-    const fixture=(importId,name,sourceUrl)=>({importId,name,category:'Fleisch',basePortions:4,sourceUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'});
+    const fixture=(importId,name,sourceUrl)=>({importId,name,category:'Fleisch',basePortions:4,minutes:null,source:'Nur Test',sourceUrl,ingredients:[{name:'Testzutat',amount:200,unit:'g'}],notes:'1. Testschritt.'});
     await p2.locator('#importText').fill(JSON.stringify({format:'wochenmenue-rezepte-v1',records:[fixture('online-test-1','Sesam-Hähnchen mit Gemüse',original),fixture('online-test-2',otherName,otherUrl)]}));
     await p2.locator('#importPreview').click();await waitText(p2,'#importStatus','2 neue Vorschläge');
     const first=p2.locator('.import-card').first();
