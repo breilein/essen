@@ -70,14 +70,31 @@ function scaleIngredients(ingredients,base,target){
   if(!portionCount(base)||!portionCount(target))throw Error('Die Portionszahl muss zwischen 1 und 24 liegen.');
   return ingredients.map(item=>({...item,amount:item.amount===null?null:item.amount*target/base}));
 }
+function recipeSearchText(r){
+  return [r.name,r.category,r.source,r.sourcePage,r.sourceUrl,r.notes,...r.tags,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de-DE');
+}
+function recipeSearchWords(search){return search.toLocaleLowerCase('de-DE').trim().split(/\s+/);}
 function matchesRecipe(r,search='',category='',use=''){
   if(category&&r.category!==category)return false;
   if(use==='favorite'&&!r.favorite)return false;
-  const hay=[r.name,r.category,r.source,r.sourcePage,r.sourceUrl,r.notes,...r.tags,...r.ingredients.map(i=>i.name)].join(' ').toLocaleLowerCase('de-DE');
-  return search.toLocaleLowerCase('de-DE').trim().split(/\s+/).every(word=>hay.includes(word));
+  const hay=recipeSearchText(r);
+  return recipeSearchWords(search).every(word=>hay.includes(word));
+}
+// A transient index belongs to one immutable accepted data snapshot. No persisted cache.
+function recipeIndex(data){
+  const byId=new Map(data.recipes.map(r=>[r.id,r]));
+  let entries=null,statistics=null;
+  return {get:id=>byId.get(id),statistics:()=>statistics??=cookStatistics(data),
+    find(search='',category='',use='',times={}){
+      entries??=data.recipes.map(r=>({r,hay:recipeSearchText(r)}));
+      const words=recipeSearchWords(search);
+      return sortRecipes(entries.filter(({r,hay})=>(!category||r.category===category)&&
+        (use!=='favorite'||r.favorite)&&words.every(word=>hay.includes(word))&&
+        (!use.startsWith('wish')||(use==='wishA'?data.wishes[r.id]?.A:use==='wishB'?data.wishes[r.id]?.B:data.wishes[r.id]?.A||data.wishes[r.id]?.B))).map(x=>x.r),use,data.imports,times);
+    }};
 }
 function sortRecipes(list,mode,imports={},times={}){
-  const imported=new Map(Object.entries(imports).filter(([,r])=>r.status==='accepted').map(([id,r])=>[r.recipeId,r.acceptedAt||times[id]||'']));
+  const imported=mode==='recent'?new Map(Object.entries(imports).filter(([,r])=>r.status==='accepted').map(([id,r])=>[r.recipeId,r.acceptedAt||times[id]||''])):null;
   const alpha=(a,b)=>a.name.localeCompare(b.name,'de')||a.id.localeCompare(b.id);
   return [...list].sort((a,b)=>{
     if(mode==='recent'){
@@ -290,5 +307,5 @@ function saveDay(state,d,entry,withNext){
   }
   return validate(copy);
 }
-return {key,date,add,monday,isoWeek,initial,validate,clone,sameMeal,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,shoppingMeal,changedShoppingDays,markBringDays};
+return {key,date,add,monday,isoWeek,initial,validate,clone,sameMeal,saveDay,removeDay,linkedNext,categories,units,version,recipeDefaults,validateRecipe,parseAmount,safeUrl,scaleIngredients,matchesRecipe,recipeIndex,averageRating,ratingValue,validImportId,validateReceipt,sortRecipes,cleanShoppingText,validShoppingWeek,validExtraId,validShoppingKey,validateExclusion,validateExtra,validateOverride,validateShopping,validDate,validateCooked,validLink,linkedRecipe,cookStats,cookStatistics,setWish,confirmCook,removeCook,mealStatus,statusFields,setMealStatus,purchaseLabels,purchaseTarget,purchaseStatus,setPurchaseStatus,shoppingMeal,changedShoppingDays,markBringDays};
 });

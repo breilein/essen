@@ -39,7 +39,10 @@ async function run(browser,url,days,recipes){
   await page.goto(url,{waitUntil:'load'});
   const quota=await page.evaluate(()=>window.__perfStorageError||null);
   if(quota)return {days,recipes,storageError:quota,localCodeUnits:raw.length};
-  assert.equal(await page.locator('#recipes .recipe-item').count(),recipes);
+  const initialCards=await page.locator('#recipes .recipe-item').count();
+  assert.equal(initialCards,0);
+  assert.equal(await page.locator('#historyList .history-card').count(),0);
+  assert.equal(await page.locator('#shopDays input').count(),0);
   const startupMs=await page.evaluate(()=>Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd));
   // Synchronous dispatch and DOM update only, deliberately excluding automation/paint waits.
   const timings=await page.evaluate(()=>{
@@ -47,21 +50,36 @@ async function run(browser,url,days,recipes){
    const click=sel=>document.querySelector(sel).click();
    const search=document.querySelector('#recipeSearch');
    const recipeViewMs=time(()=>click('[data-view="recipe"]'));
+   const cards=()=>document.querySelectorAll('#recipes .recipe-item').length;
+   const initialRecipeCards=cards(),firstCard=document.querySelector('#recipes .recipe-item');
+   const moreMs=time(()=>{if(!document.querySelector('#recipeMore').hidden)click('#recipeMore');});
+   const moreCards=cards(),appendPreservesFirst=firstCard===document.querySelector('#recipes .recipe-item');
+   const lastQuery='Testgericht '+String(document.querySelector('#recipeCount').textContent.match(/^[0-9]+/)[0]-1).padStart(4,'0');
+   search.value=lastQuery;search.dispatchEvent(new Event('input',{bubbles:true}));
+   const lastFound=cards()===1&&document.querySelector('#recipes .recipe-card').textContent.includes(lastQuery);
    const searchMs=time(()=>{search.value='Testgericht 000';search.dispatchEvent(new Event('input',{bubbles:true}));});
    const filtered=document.querySelectorAll('#recipes .recipe-item').length;
    const resetSearchMs=time(()=>{search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));});
+   const resetCards=cards(),beforeSwitch=document.querySelector('#recipes .recipe-item');
    const historyMs=time(()=>click('[data-view="history"]'));
    const shoppingMs=time(()=>click('[data-view="shopping"]'));
+   click('[data-view="recipe"]');const unchangedOnReturn=beforeSwitch===document.querySelector('#recipes .recipe-item');
    click('[data-view="week"]');click('#weekSuggestions');
    const inputs=document.querySelectorAll('#suggestDays input');
    const firstMs=time(()=>inputs[0].click()),secondMs=time(()=>inputs[3].click());
    const ready=!document.querySelector('#suggestApply').disabled;
-   return {recipeViewMs,searchMs,resetSearchMs,filtered,historyMs,shoppingMs,firstMs,secondMs,ready};
+   return {recipeViewMs,initialRecipeCards,moreMs,moreCards,appendPreservesFirst,lastFound,searchMs,resetSearchMs,resetCards,unchangedOnReturn,filtered,historyMs,shoppingMs,firstMs,secondMs,ready};
   });
+  assert.equal(timings.initialRecipeCards,Math.min(recipes,60));
+  assert.equal(timings.moreCards,Math.min(recipes,120));
+  assert.equal(timings.appendPreservesFirst,true);
+  assert.equal(timings.lastFound,true);
+  assert.equal(timings.resetCards,Math.min(recipes,60));
+  assert.equal(timings.unchangedOnReturn,true);
   assert.equal(timings.filtered,Math.min(recipes,10));
   assert.equal(timings.ready,true);
   assert.deepEqual(errors,[]);
-  return {days,recipes,localCodeUnits:raw.length,startupMs,...timings};
+  return {days,recipes,localCodeUnits:raw.length,startupMs,initialCards,...timings};
  }finally{await context.close();}
 }
 (async()=>{

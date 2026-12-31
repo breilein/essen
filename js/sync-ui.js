@@ -7,17 +7,17 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  let inboxCache=null,lastInboxCheck=0,lastPhotoCheck=0,photoCache=null;
  try{const p=JSON.parse(localStorage.getItem(PHOTO)||'null');if(p&&root.MealGoogleSync.validPhoto(p.src))photoCache=p;}catch(e){}
  function renderPhoto(){
-   const img=$('headerPhoto'),src=photoCache?.fileId===store.sync?.fileId&&photoCache?.src?photoCache.src:'icons/icon-192.png';
+   const img=$('headerPhoto'),src=photoCache?.fileId===store.syncSummary?.fileId&&photoCache?.src?photoCache.src:'icons/icon-192.png';
    if(img.getAttribute('src')!==src)img.src=src;
  }
  $('headerPhoto').addEventListener('error',()=>{photoCache=null;try{localStorage.removeItem(PHOTO);}catch(e){}renderPhoto();});
  async function checkPhoto(){
-   const id=store.sync?.fileId;
+   const id=store.syncSummary?.fileId;
    if(!id||!api.connected()||!navigator.onLine||Date.now()-lastPhotoCheck<600000)return;
    lastPhotoCheck=Date.now();
    try{
      const src=await api.photo(id);
-     if(store.sync?.fileId!==id||!api.connected())return;
+     if(store.syncSummary?.fileId!==id||!api.connected())return;
      photoCache=src?{fileId:id,src}:null;
      try{if(photoCache)localStorage.setItem(PHOTO,JSON.stringify(photoCache));else localStorage.removeItem(PHOTO);}catch(e){}
      renderPhoto();
@@ -26,7 +26,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
 
  let namesCache=null,lastNamesCheck=0,namesDirty=false,namesEditBase=null;
  try{const p=JSON.parse(localStorage.getItem(NAMES)||'null');if(p&&root.MealGoogleSync.validNames(p.names))namesCache=p;}catch(e){}
- const names=()=>namesCache&&store.sync&&namesCache.fileId===store.sync.fileId?namesCache.names:null;
+ const names=()=>namesCache&&store.syncSummary&&namesCache.fileId===store.syncSummary.fileId?namesCache.names:null;
  const nameFor=device=>names()?.[device]||('Person '+(device==='A'?'1':'2'));
  function updateNameFields(){
    if(!namesDirty){$('profileNameA').value=names()?.A||'';$('profileNameB').value=names()?.B||'';}
@@ -38,12 +38,12 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  }
  function namesMessage(message){$('profileNamesStatus').textContent=message;}
  async function checkNames(force=false,quiet=true){
-   const id=store.sync?.fileId;
+   const id=store.syncSummary?.fileId;
    if(!id||!api.connected()||!navigator.onLine||!force&&Date.now()-lastNamesCheck<120000)return;
    lastNamesCheck=Date.now();
    try{
      const result=await api.readNames(id);
-     if(store.sync?.fileId!==id||!api.connected())return;
+     if(store.syncSummary?.fileId!==id||!api.connected())return;
      cacheNames(id,result.names,force&&!quiet);
      namesMessage(result.names?'Private Namen geladen.':'Noch keine privaten Namen eingerichtet.');
    }catch(e){if(!quiet)namesMessage(e.message);}
@@ -51,18 +51,18 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  for(const field of ['profileNameA','profileNameB'])$(field).addEventListener('input',()=>{if(!namesDirty)namesEditBase=names();namesDirty=true;});
  $('profileReadNames').addEventListener('click',()=>{if(namesDirty&&!confirm('Ungespeicherte Namenseingaben verwerfen und das private Profil abrufen?'))return;run(()=>checkNames(true,false));});
  $('profileSaveNames').addEventListener('click',()=>run(async()=>{
-   const id=store.sync?.fileId;
+   const id=store.syncSummary?.fileId;
    if(!id||!api.connected()||!navigator.onLine)throw Error('Bitte zuerst die private Google-Tabelle verbinden.');
    const value={A:$('profileNameA').value.trim(),B:$('profileNameB').value.trim()};
    if(!root.MealGoogleSync.validNames(value)){namesMessage('Bitte zwei unterschiedliche Vornamen eingeben.');return;}
    if(!confirm('Diese Namen in Eurer verbundenen privaten Google-Tabelle speichern?'))return;
-   try{const saved=await api.writeNames(id,value,namesDirty?namesEditBase:names());if(store.sync?.fileId!==id)return;cacheNames(id,saved,true);namesMessage('Namen gemeinsam gespeichert. Auf dem anderen Gerät beim nächsten Abgleich verfügbar.');}
+   try{const saved=await api.writeNames(id,value,namesDirty?namesEditBase:names());if(store.syncSummary?.fileId!==id)return;cacheNames(id,saved,true);namesMessage('Namen gemeinsam gespeichert. Auf dem anderen Gerät beim nächsten Abgleich verfügbar.');}
    catch(e){namesMessage(e.message);}
  }));
  updateNameFields();
  const emailValid=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
  const api=root.MealGoogleSync.create(()=>render());
- const bring=root.MealBringCore.create({storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},api,protectedId:()=>store.sync?.fileId,uuid:()=>crypto.randomUUID(),lock:fn=>navigator.locks?navigator.locks.request('wochenmenue-bring-file',fn):fn()});
+ const bring=root.MealBringCore.create({storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)},api,protectedId:()=>store.syncSummary?.fileId,uuid:()=>crypto.randomUUID(),lock:fn=>navigator.locks?navigator.locks.request('wochenmenue-bring-file',fn):fn()});
  function config(){
    try{
      const v=JSON.parse(localStorage.getItem(PREF)||'{}');
@@ -74,9 +74,9 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  const prefs=config();
  let rememberedAccount=prefs.accountHint,accountClient=prefs.accountClient;
  const hint=()=>accountClient===$('syncClient').value.trim()?rememberedAccount:'';
- $('syncClient').value=prefs.clientId;$('syncProject').value=prefs.project;$('syncKey').value=prefs.key;$('syncFile').value=store.sync?'https://docs.google.com/spreadsheets/d/'+store.sync.fileId+'/edit':prefs.file;$('syncDevice').value=store.sync?.device||prefs.device;
+ $('syncClient').value=prefs.clientId;$('syncProject').value=prefs.project;$('syncKey').value=prefs.key;$('syncFile').value=store.syncSummary?'https://docs.google.com/spreadsheets/d/'+store.syncSummary.fileId+'/edit':prefs.file;$('syncDevice').value=store.syncSummary?.device||prefs.device;
  function remember(){
-   localStorage.setItem(PREF,JSON.stringify({clientId:$('syncClient').value.trim(),project:$('syncProject').value.trim(),key:$('syncKey').value.trim(),file:store.sync?'https://docs.google.com/spreadsheets/d/'+store.sync.fileId+'/edit':$('syncFile').value.trim(),device:$('syncDevice').value,accountHint:hint(),accountClient:hint()?accountClient:''}));
+   localStorage.setItem(PREF,JSON.stringify({clientId:$('syncClient').value.trim(),project:$('syncProject').value.trim(),key:$('syncKey').value.trim(),file:store.syncSummary?'https://docs.google.com/spreadsheets/d/'+store.syncSummary.fileId+'/edit':$('syncFile').value.trim(),device:$('syncDevice').value,accountHint:hint(),accountClient:hint()?accountClient:''}));
  }
  function link(id){$('syncLink').hidden=!id;if(id)$('syncLink').href='https://docs.google.com/spreadsheets/d/'+id+'/edit';else $('syncLink').removeAttribute('href');}
  function eventMeta(device){return {id:crypto.randomUUID(),device,time:new Date().toISOString()};}
@@ -138,7 +138,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    renderButtons();
  }
  function retentionReady(meta){
-   return !!meta&&api.connected()&&navigator.onLine&&canApply()&&!meta.pending.length&&!meta.base.conflicts.length;
+   return !!meta&&api.connected()&&navigator.onLine&&canApply()&&!(meta.pendingCount??meta.pending.length)&&!(meta.baseConflictCount??meta.base.conflicts.length);
  }
  function retentionMatches(meta){
    return !!retentionPlan&&retentionReady(meta)&&meta.fileId===retentionPlan.fileId&&meta.count===retentionPlan.count&&meta.digest===retentionPlan.digest&&C.key(new Date())===retentionPlan.today;
@@ -148,7 +148,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  }
  function retentionCount(c){return c.history+c.plan+c.shoppingItems;}
  function renderButtons(){
-   const meta=store.sync,auth=api.connected(),stale=store.hasChanged(),blocked=busy||stale||!!store.problem;
+   const meta=store.syncSummary,auth=api.connected(),stale=store.hasChanged(),blocked=busy||stale||!!store.problem;
    $('syncConnect').disabled=busy||auth||stale||!!store.problem||!navigator.onLine;
    $('syncConnect').textContent=hint()?'Mit bisherigem Konto verbinden':'Mit Google verbinden';
    $('syncQuickConnect').textContent=hint()?'Mit bisherigem Konto verbinden':'Mit Google verbinden';
@@ -158,7 +158,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    $('syncAccount').hidden=!hint();$('syncAccount').textContent=hint()?'Gemerkter Google-Account: '+hint():'';
    $('syncSignOut').hidden=!auth;$('syncSignOut').disabled=busy;
    $('syncMaintenance').hidden=!meta;
-   $('syncCheckpoint').disabled=blocked||!meta||!auth||!navigator.onLine||!meta.count||!!meta.base.conflicts.length||!canApply();
+   $('syncCheckpoint').disabled=blocked||!meta||!auth||!navigator.onLine||!meta.count||!!meta.baseConflictCount||!canApply();
    $('retentionPreview').disabled=blocked||!retentionReady(meta);
    if(retentionPlan&&!retentionMatches(meta)){clearRetention();$('retentionStatus').textContent='Der Datenstand hat sich geändert. Bitte neue Vorschau erstellen.';}
    $('retentionApply').disabled=blocked||!retentionMatches(meta)||!$('retentionBackedUp').checked||!(retentionPlan&&retentionCount(retentionPlan.counts));
@@ -173,7 +173,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    $('syncOpen').disabled=blocked||!auth||!!preview;
    $('syncCreate').disabled=blocked||!auth||!!preview||$('syncDevice').value!=='A'||!!$('syncFile').value.trim();
    $('syncPicker').disabled=blocked||!auth||!!preview;
-   $('syncDetach').hidden=!meta;$('syncDetach').disabled=blocked||!!meta?.pending.length||!!meta?.base.conflicts.length;
+   $('syncDetach').hidden=!meta;$('syncDetach').disabled=blocked||!!meta?.pendingCount||!!meta?.baseConflictCount;
    $('syncJoinChoice').disabled=busy;$('syncBackedUp').disabled=busy;
    $('syncJoinConfirm').disabled=blocked||!auth||!previewValid||!$('syncBackedUp').checked;
    $('syncJoinCancel').disabled=busy;
@@ -181,8 +181,8 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  function render(){
    renderPhoto();
    if(preview&&!S.eq(previewLocal,store.data)){$('syncBackedUp').checked=false;renderPreview();}
-   const meta=store.sync,auth=api.connected(),pending=meta?.pending.length||0;
-   const conflicts=meta?S.project(meta).conflicts:[],n=conflicts.length;
+   const meta=store.syncSummary,auth=api.connected(),pending=meta?.pendingCount||0;
+   const conflicts=store.conflicts,n=conflicts.length;
    const offline=!navigator.onLine,stale=store.hasChanged();
    let short='Lokal',message='Lokal gespeichert. Noch keine gemeinsame Tabelle verbunden.';
    if(meta){
@@ -201,7 +201,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
    $('syncBannerText').textContent=n?n+' Synchronisationskonflikt(e). Bitte prüfen.':!auth&&!offline?'Für den Abgleich erneut mit Google verbinden.':error?'Abgleich nicht möglich. Lokale Daten bleiben erhalten.':pending?pending+' Änderung(en) lokal gespeichert, noch nicht bestätigt.':'Für den Abgleich erneut mit Google verbinden.';
-   const receipts=store.data.imports;
+   const receipts=meta&&auth&&!offline&&inboxCache?.fileId===meta.fileId?store.receipts:{};
    const available=meta&&auth&&!offline&&inboxCache?.fileId===meta.fileId?inboxCache.records.filter(x=>!Object.hasOwn(receipts,x.proposal.importId)).length:0;
    $('inboxBanner').hidden=available===0;
    $('inboxBannerText').textContent=available===1?'1 neuer Rezeptvorschlag im Eingang':available+' neue Rezeptvorschläge im Eingang';
@@ -213,9 +213,9 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(meta){link(meta.fileId);$('syncDevice').value=meta.device;}
    $('syncConflicts').hidden=!n;
    const list=$('syncConflictList');list.replaceChildren();
-   if(meta){
+   if(meta&&n){
      // Only confirmed online conflicts are actionable; the pending ones may still change.
-     const base=meta.base,slots=S.slots(base.data);
+     const base=store.sync.base,slots=S.slots(base.data);
      for(const c of conflicts){
        const card=el('div',undefined,'sync-conflict-card');
        card.append(el('strong','Vorschlag von '+nameFor(c.event.device)+' · '+new Date(c.event.time).toLocaleString('de-DE')),el('p',c.reason));
@@ -249,7 +249,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  }
  function schedule(delay=1500){
    clearTimeout(timer);
-   if(!store.sync||!api.connected()||!navigator.onLine||document.hidden||store.hasChanged()||store.problem)return;
+   if(!store.syncSummary||!api.connected()||!navigator.onLine||document.hidden||store.hasChanged()||store.problem)return;
    timer=setTimeout(()=>{if(!busy&&canApply())syncNow(true);else if(!document.hidden)schedule(5000);},Math.max(delay,backoff-Date.now()));
  }
  async function exchange(checkSnapshot=false){
@@ -265,14 +265,14 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    },{checkSnapshot});
  }
  async function syncNow(auto=false){
-   if(!store.sync||!api.connected()||!navigator.onLine||busy||Date.now()<backoff||!canApply()){render();return;}
+   if(!store.syncSummary||!api.connected()||!navigator.onLine||busy||Date.now()<backoff||!canApply()){render();return;}
    await run(async()=>{
      try{
        const done=await exchange(!auto);
        if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkNames(!auto);await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
-   schedule(store.sync?.pending.length?5000:60000);
+   schedule(store.syncSummary?.pendingCount?5000:60000);
  }
  async function inspect(id){
    if(store.problem||store.hasChanged())throw Error('Bitte zuerst den lokalen Speicher prüfen.');
@@ -300,7 +300,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
      // Storage trouble must not invalidate an otherwise successful sign-in.
      try{remember();}catch(e){announce('Google verbunden; Konto konnte nicht dauerhaft gemerkt werden.',true);}
      backoff=0;inboxCache=null;lastInboxCheck=0;lastPhotoCheck=0;lastNamesCheck=0;
-     if(store.sync)schedule(100);else $('syncSettings').open=true;
+     if(store.syncSummary)schedule(100);else $('syncSettings').open=true;
    });
  }
  $('syncConnect').addEventListener('click',()=>connect());
@@ -347,7 +347,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(!retentionMatches(before)||!$('retentionBackedUp').checked||!retentionCount(retentionPlan.counts))throw Error('Bitte zuerst die aktuelle Vorschau und Sicherung bestätigen.');
    const p=retentionPlan,c=p.counts;
    if(!confirm('Geprüfte Einträge aus dem aktiven gemeinsamen Bestand entfernen? Kochhistorie: '+c.history+', Planungstage: '+c.plan+', Einkaufswochen: '+c.shopping+'. Rezepte und offene Zusatzartikel bleiben erhalten. Die Statistik bezieht sich danach auf den verbleibenden Verlauf.'))return;
-   let staged=false;
+   let staged=false,confirmed=false;
    $('retentionStatus').textContent='Vorschau erneut prüfen …';
    try{
      const fresh=await checkedRetention(before,p.today);
@@ -358,11 +358,13 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
      await save(S.project(next.meta).data,false,next.meta,true);staged=true;
      $('retentionStatus').textContent='Bereinigung lokal vorgemerkt; gemeinsamer Abgleich läuft …';
      const done=await exchange(true),current=store.sync;
+     confirmed=!!done&&!current?.pending.length;
+     if(confirmed)lastCheck=new Date().toISOString();
      if(!done||current?.pending.some(e=>next.eventIds.includes(e.id)))$('retentionStatus').textContent='Bereinigung vorgemerkt, noch nicht vollständig bestätigt. Bitte erneut abgleichen.';
      else if(current?.base.conflicts.some(x=>next.eventIds.includes(x.event.id)))$('retentionStatus').textContent='Bereinigung teilweise oder ganz durch neuere Änderungen gestoppt. Bitte gemeinsamen Stand behalten, Konflikte klären und neue Vorschau prüfen.';
      else $('retentionStatus').textContent='Bereinigung bestätigt. Bitte das zweite Gerät abgleichen und danach bei Bedarf das Protokoll erneut zusammenfassen.';
    }catch(e){$('retentionStatus').textContent=(staged?'Bereinigung vorgemerkt. ':'Keine neue Bereinigung bestätigt. ')+e.message;throw e;}
-   finally{if(staged)schedule(100);}
+   finally{if(staged)schedule(confirmed?60000:100);}
  }));
  $('syncNow').addEventListener('click',()=>syncNow());
  $('syncCreate').addEventListener('click',()=>run(async()=>{
@@ -402,23 +404,23 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  root.addEventListener('focus',()=>{render();schedule(1500);});
  document.addEventListener('visibilitychange',()=>{render();if(!document.hidden)schedule(2000);});
  // Also refresh controls when the backoff expires, without requiring interaction.
- setInterval(()=>{if(!document.hidden){renderButtons();if(!busy&&store.sync&&api.connected()&&navigator.onLine&&Date.now()>=backoff&&(!lastCheck||Date.now()-Date.parse(lastCheck)>=60000))schedule(1000);}},15000);
- if(store.sync)link(store.sync.fileId);else if(prefs.file){try{link(S.fileId(prefs.file));}catch(e){}}
+ setInterval(()=>{if(!document.hidden){renderButtons();if(!busy&&store.syncSummary&&api.connected()&&navigator.onLine&&Date.now()>=backoff&&(!lastCheck||Date.now()-Date.parse(lastCheck)>=60000))schedule(1000);}},15000);
+ if(store.syncSummary)link(store.syncSummary.fileId);else if(prefs.file){try{link(S.fileId(prefs.file));}catch(e){}}
  // Read only after a successful shared-data exchange; a read failure never marks the main sync failed.
  async function checkInbox(){
-   const meta=store.sync;
+   const meta=store.syncSummary;
    if(!meta||!api.connected()||!navigator.onLine||!canApply()||Date.now()-lastInboxCheck<60000)return;
    lastInboxCheck=Date.now();
    try{
      const result=await api.inbox(meta.fileId);
      const parsed=result.exists?await I.fromRows(result.rows):{records:[],errors:[]};
-     if(store.sync?.fileId===meta.fileId&&api.connected()){
+     if(store.syncSummary?.fileId===meta.fileId&&api.connected()){
        inboxCache={fileId:meta.fileId,records:parsed.records};
      }
    }catch(e){inboxCache=null;} // manual inbox still displays the exact error
  }
  async function inbox(create=false){
-   const meta=store.sync;
+   const meta=store.syncSummary;
    if(!meta)throw Error('Bitte zuerst die gemeinsame Tabelle unter Daten & App verbinden. Alternativ kannst Du Rezeptdaten einfügen.');
    if(!navigator.onLine||!api.connected())throw Error('Bitte online gehen und mit Google verbinden. Der Einfüge-Import ist auch offline möglich.');
    const result=await api.inbox(meta.fileId,create);
@@ -429,7 +431,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    inboxCache=null;render();return result;
  }
  preloadLogin();
- return {render,schedule,eventMeta,inbox,bring,nameFor,bringReady:()=>api.connected()&&!!api.currentAccount()&&navigator.onLine,inboxReady:()=>!!store.sync&&api.connected()&&navigator.onLine,canConnect:()=>!!store.sync&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
+ return {render,schedule,eventMeta,inbox,bring,nameFor,bringReady:()=>api.connected()&&!!api.currentAccount()&&navigator.onLine,inboxReady:()=>!!store.syncSummary&&api.connected()&&navigator.onLine,canConnect:()=>!!store.syncSummary&&!!$('syncClient').value.trim()&&navigator.onLine,connect};
 }
 root.MealSyncUI={create};
 })(window);

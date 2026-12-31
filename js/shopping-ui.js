@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const C=root.MealCore,Q=root.MealShoppingCore,F=root.MealFood,$=id=>document.getElementById(id);
-function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
+function create({getState,getWeek,changeWeek,save,announce,id,getSync,isActive=()=>true}){
  const dateFmt=new Intl.DateTimeFormat('de-DE',{day:'numeric',month:'short',year:'numeric'});
  const shortDate=new Intl.DateTimeFormat('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -411,7 +411,7 @@ function create({getState,getWeek,changeWeek,save,announce,id,getSync}){
    try{if(bridge()?.expired())cleanupBring(true);}catch(e){if($('shopBringDialog').open)bringMessage(e.message);}
  }
  function refreshDate(){
-   if(lastToday!==Q.shoppingStart())render();
+   if(isActive()&&lastToday!==Q.shoppingStart())render();
  }
  root.addEventListener('focus',()=>{refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open)renderBring();}});
  setInterval(()=>{if(!document.hidden){refreshDate();checkCleanup();if($('shopBringDialog').open&&!bringBusy)renderBring();}},30000);

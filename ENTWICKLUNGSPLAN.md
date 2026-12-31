@@ -86,3 +86,5 @@ Keine separaten Meilensteine für kleine Designkorrekturen; diese werden mit ein
 - A11.2 Korrektur · v1.1.5: Live-Fehler HTTP 400 aufgrund einer bereits belegten Tabellenblatt-ID; dynamisch freie ID aus Metadaten, geprüfter einmaliger Kollisionsretry, präzisere Fehlermeldung. [Abnahme](A112-CHECKPOINT.md). A11.3 erst nach bestätigter Geräteabnahme.
 
 - A11.3 · v1.1.6 (31.12.2026): bestätigte rollierende Altdatenbereinigung mit Vorschau, Sicherungsbestätigung, 12 Monaten Kochverlauf, 3 Monaten Planung und 4 Wochen abgeschlossenen Einkaufsdaten; Schutz offener Einkaufswochen, Zusatzartikel und verknüpfter Tage, revisionsbasierte Konflikt- und Empfangslogik. Keine physische Löschung alter Protokollzeilen, Schema 10 unverändert. [Regeln, Messung und Geräteabnahme](A113-AUFBEWAHRUNG.md). A11.4 erst nach Freigabe.
+
+- A11.4 · v1.1.7 (31.12.2026): aktive Ansicht statt Vollaufbau, Suchindex, progressive Rezeptkarten (60 pro Schritt), leichte Sync-Statusdaten und Wiederverwendung validierter Projektion. Schema und lokale Speicherung unverändert; IndexedDB vorerst nicht erforderlich. [Details und Geräteabnahme](A114-ANSICHTEN.md). A11.5 erst nach Praxisfreigabe.

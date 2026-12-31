@@ -365,7 +365,9 @@ async function edit(page,field,value){
    assert.equal(JSON.stringify(rows.slice(0,originalSize)),originalBeforeRetention);
    assert.ok(rows.length>originalSize);
    await sync(q);await q.waitForFunction(({key,oldDay})=>{const x=JSON.parse(localStorage.getItem(key));return !x.cooked[oldDay]&&Object.values(x.cooked).some(c=>c.note==='Gemeinsamer Kochtest');},{key,oldDay});
-   await p.locator('#retentionPreview').click();await waitText(p,'#retentionStatus','Keine zu bereinigenden Einträge vorhanden');
+   await p.locator('#retentionPreview').click();
+   try{await waitText(p,'#retentionStatus','Keine zu bereinigenden Einträge vorhanden');}
+   catch(e){console.error('Retention second preview:',await p.locator('#retentionStatus').textContent(),await p.locator('#syncStatus').textContent(),await p.locator('#syncError').textContent());throw e;}
    assert.ok(await p.locator('#retentionApply').isDisabled());
 
    assert.equal(createCount,1,'all features must use the existing private spreadsheet');
