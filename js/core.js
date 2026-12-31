@@ -80,11 +80,50 @@ function matchesRecipe(r,search='',category='',use=''){
   const hay=recipeSearchText(r);
   return recipeSearchWords(search).every(word=>hay.includes(word));
 }
+// German search for the meal picker. Keep both simplified and transliterated
+// umlauts (Hähnchen / Hahnchen / Haehnchen), without changing stored names.
+function pickerForms(value){
+  const text=String(value||'').normalize('NFC').toLocaleLowerCase('de-DE').replace(/ß/g,'ss');
+  const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  return [...new Set([fold(text),fold(text.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue'))])];
+}
+const pickerContains=(forms,terms)=>terms.some(term=>forms.some(form=>form.includes(term)));
+function pickerEntry(r){
+  return {r,name:pickerForms(r.name),ingredients:(r.ingredients||[]).map(i=>({label:i.name,forms:pickerForms(i.name)})),
+    tags:(r.tags||[]).map(t=>({label:t,forms:pickerForms(t)}))};
+}
+function pickerResults(entries,search){
+  const full=pickerForms(search).filter(Boolean);
+  if(!full.length)return entries.map(({r})=>({recipe:r,detail:''}));
+  const words=String(search).normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(pickerForms);
+  const single=words.length===1&&Array.from(full[0]).length===1;
+  const buckets=[[],[],[]];
+  for(const entry of entries){
+    const {r,name,ingredients,tags}=entry;
+    const prefix=full.some(q=>name.some(n=>n.startsWith(q)));
+    if(prefix){buckets[0].push({recipe:r,detail:''});continue;}
+    if(single)continue;
+    const missing=words.filter(terms=>!pickerContains(name,terms));
+    if(!missing.length){buckets[1].push({recipe:r,detail:''});continue;}
+    const match=(fields,terms)=>fields.some(field=>pickerContains(field.forms,terms));
+    if(!missing.every(terms=>match(ingredients,terms)||match(tags,terms)))continue;
+    const matching=fields=>[...new Set(fields.filter(f=>missing.some(terms=>pickerContains(f.forms,terms))).map(f=>f.label))];
+    const parts=[],add=(label,items)=>{if(items.length){parts.push(label+': '+items.slice(0,2).join(', ')+(items.length>2?' +'+(items.length-2):''));}};
+    add('Zutat',matching(ingredients));add('Stichwort',matching(tags));
+    buckets[2].push({recipe:r,detail:parts.join(' · ')});
+  }
+  return buckets.flat();
+}
 // A transient index belongs to one immutable accepted data snapshot. No persisted cache.
 function recipeIndex(data){
   const byId=new Map(data.recipes.map(r=>[r.id,r]));
-  let entries=null,statistics=null;
+  let entries=null,statistics=null,pickerEntries=null;
   return {get:id=>byId.get(id),statistics:()=>statistics??=cookStatistics(data),
+    pick(search='',historical=null){
+      pickerEntries??=sortRecipes(data.recipes,'alpha').map(pickerEntry);
+      const options=historical&&!byId.has(historical.id)?[...pickerEntries,pickerEntry(historical)].sort((a,b)=>a.r.name.localeCompare(b.r.name,'de')||a.r.id.localeCompare(b.r.id)):pickerEntries;
+      return pickerResults(options,search);
+    },
     find(search='',category='',use='',times={}){
       entries??=data.recipes.map(r=>({r,hay:recipeSearchText(r)}));
       const words=recipeSearchWords(search);

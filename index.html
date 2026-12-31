@@ -25,6 +25,7 @@
   <script defer src="js/sync-ui.js"></script>
   <script defer src="js/import-ui.js"></script>
   <script defer src="js/shopping-ui.js"></script>
+  <script defer src="js/recipe-picker.js"></script>
   <script defer src="js/app.js"></script>
   <script defer src="js/pwa.js"></script>
 </head>
@@ -169,7 +170,7 @@
       </article>
       <article class="panel"><h3>Datensicherung (Notfall)</h3><p>Die App bleibt offline nutzbar. Eine externe JSON-Sicherung ist weiterhin sinnvoll, z. B. vor Einrichtung, Gerätewechsel oder dem Löschen von Browserdaten.</p><p id="storageStatus" class="hint" role="status"></p><div class="actions"><button id="export" class="secondary" type="button">Sicherung exportieren</button><button id="import" class="secondary" type="button">Sicherung importieren</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></article>
       <article class="panel" id="offlinePanel"><h3>Installation &amp; Offline</h3><p id="offlineInfo">Nach Bereitstellung über HTTPS kannst Du die App über das Browsermenü zum Startbildschirm hinzufügen. Der Wochenplan ist nach erfolgreichem Offline-Cache auch ohne Internet nutzbar.</p><div class="actions"><button id="checkUpdate" class="secondary" type="button" hidden>Auf Aktualisierung prüfen</button></div><p id="updateStatus" class="update-status" role="status" hidden></p><div id="updateInline"></div></article>
-      <article class="panel"><h3>Entwicklungsstand · 1.1.7</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
+      <article class="panel"><h3>Entwicklungsstand · 1.1.8</h3><p>Gemeinsame Google-Datenhaltung, Favoriten und zwei persönliche Bewertungen. Rezeptimport, individuelle Einkaufstage, zusammengefasste Lebensmittel und Bring!-Rezeptimport über eine separate Übergabedatei. 80 Rezeptideen, direkt lesbare Zutaten und Rezepte im Wochenplan, persönliche Wünsche, bestätigte Kochhistorie und regelbasierte Wochenvorschläge.</p></article>
     </section>
     <p id="notice" role="status" aria-live="polite" hidden></p>
   </main>
@@ -207,7 +208,20 @@
     <form id="cookForm">
       <div class="dialog-heading"><div><p class="eyebrow">Kochhistorie</p><h2 id="cookTitle">Kochen bestätigen</h2></div><button type="button" class="close" data-close="cookDialog" aria-label="Schließen">×</button></div>
       <label for="cookDate">Tatsächliches Kochdatum</label><input id="cookDate" type="date" required>
-      <label for="cookRecipe">Tatsächlich gekochtes Gericht</label><select id="cookRecipe" required></select>
+      <div class="recipe-picker" id="cookRecipePicker">
+        <label for="cookRecipe">Tatsächlich gekochtes Gericht</label>
+        <div class="picker-field">
+          <input id="cookRecipe" data-picker-input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cookRecipeOptions" aria-describedby="cookRecipeStatus" placeholder="Gericht oder Zutat suchen …" autocomplete="off" spellcheck="false">
+          <button type="button" class="picker-icon" data-picker-clear hidden aria-label="Gericht und Suche löschen">×</button>
+          <button type="button" class="picker-icon" data-picker-toggle aria-label="Gerichteliste öffnen" aria-expanded="false" aria-controls="cookRecipeOptions">▾</button>
+        </div>
+        <p id="cookRecipeStatus" data-picker-status class="picker-status" aria-live="polite"></p>
+        <div data-picker-panel class="picker-panel" hidden>
+          <p data-picker-count class="hint" role="status"></p>
+          <div id="cookRecipeOptions" data-picker-list role="listbox" aria-label="Passende Gerichte"></div>
+          <button type="button" class="secondary picker-more" data-picker-more hidden>Weitere Gerichte anzeigen</button>
+        </div>
+      </div>
       <label for="cookPortions">Gekochte Portionen</label><input id="cookPortions" type="number" min="1" max="24" required>
       <label for="cookNote">Notiz zur Zubereitung (optional)</label><textarea id="cookNote" maxlength="500" rows="3"></textarea>
       <p class="hint">Ein bestätigtes Mittagessen pro Datum. Der Wochenplan und Einkauf bleiben unverändert.</p>
@@ -221,7 +235,20 @@
       <label for="mealType">Art der Mahlzeit</label>
       <select id="mealType" class="meal-select"><option value="cook" class="meal-cook">🍳 Kochen</option><option value="warm" class="meal-warm">♨️ Aufwärmen / Reste</option><option value="out" class="meal-out">🍽️ Auswärts essen</option><option value="baguette" class="meal-baguette">🥖 Baguette</option><option value="free" class="meal-free">➖ Keine eigene Zubereitung</option></select>
       <div id="planStatus"></div>
-      <div id="recipeField"><label for="planRecipe">Gericht</label><select id="planRecipe"></select><button type="button" class="text-button" id="addFromPlan">+ Neues Gericht anlegen</button></div>
+      <div id="recipeField"><div class="recipe-picker" id="planRecipePicker">
+        <label for="planRecipe">Gericht</label>
+        <div class="picker-field">
+          <input id="planRecipe" data-picker-input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="planRecipeOptions" aria-describedby="planRecipeStatus" placeholder="Gericht oder Zutat suchen …" autocomplete="off" spellcheck="false">
+          <button type="button" class="picker-icon" data-picker-clear hidden aria-label="Gericht und Suche löschen">×</button>
+          <button type="button" class="picker-icon" data-picker-toggle aria-label="Gerichteliste öffnen" aria-expanded="false" aria-controls="planRecipeOptions">▾</button>
+        </div>
+        <p id="planRecipeStatus" data-picker-status class="picker-status" aria-live="polite"></p>
+        <div data-picker-panel class="picker-panel" hidden>
+          <p data-picker-count class="hint" role="status"></p>
+          <div id="planRecipeOptions" data-picker-list role="listbox" aria-label="Passende Gerichte"></div>
+          <button type="button" class="secondary picker-more" data-picker-more hidden>Weitere Gerichte anzeigen</button>
+        </div>
+      </div><button type="button" class="text-button" id="addFromPlan">+ Neues Gericht anlegen</button></div>
       <div id="customField" hidden><label for="planText">Bezeichnung (optional)</label><input id="planText" maxlength="160" placeholder="z. B. Einladung"></div>
       <div id="cookField"><label for="portions">Portionen</label><input id="portions" type="number" min="1" max="24" step="1" inputmode="numeric" value="4"><label class="check"><input id="nextWarm" type="checkbox" checked><span>Folgetag automatisch zum Aufwärmen einplanen</span></label><p class="hint" id="nextHint"></p><details class="ingredient-preview" id="planIngredients" hidden><summary>Zutaten für geplante Portionen</summary><ul id="planIngredientList" class="scale-list"></ul></details></div>
       <details class="ingredient-preview" id="planPreparation" hidden><summary>📖 Rezept / Zubereitung (nur lesen)</summary><div id="planPreparationText" class="recipe-reading"></div></details>

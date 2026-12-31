@@ -18,7 +18,7 @@ const server=http.createServer(async(req,res)=>{
     const file=path.resolve(root,relative);
     if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
     let content=await fs.readFile(file);
-    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.7'","VERSION='1.1.8-test'"));
+    if(relative==='sw.js'&&versionOverride)content=Buffer.from(content.toString().replace("VERSION='1.1.8'","VERSION='1.1.9-test'"));
     res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});
     res.end(content);
   }catch(e){res.writeHead(404).end();}
@@ -29,6 +29,13 @@ async function fits(page){assert.ok(await page.evaluate(()=>document.documentEle
 async function controlled(page){await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);}
 async function waitText(page,selector,substring){await page.waitForFunction(({selector,substring})=>document.querySelector(selector)?.textContent.includes(substring),{selector,substring});}
 async function nav(page,name){await page.locator('[data-view="'+name+'"]').click();}
+async function chooseRecipe(page,field,id,query){
+  await page.locator('#'+field).fill(query);
+  const option=page.locator('#'+field+'Options [data-recipe-id="'+id+'"]');
+  const name=await option.locator('strong').innerText();await option.click();
+  assert.equal(await page.locator('#'+field).inputValue(),name);
+  assert.match(await page.locator('#'+field+'Status').textContent(),/ausgewählt/);
+}
 async function download(page){
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
   return {name:file.suggestedFilename(),content:await fs.readFile(await file.path())};
@@ -61,7 +68,7 @@ async function importFile(page,name,content,accept=true){
     await page.locator('.day-main').last().click();
     assert.equal(await page.locator('#portions').inputValue(),'4');
     assert.equal(await page.locator('#nextWarm').isChecked(),true);
-    await page.locator('#planRecipe').selectOption('demo-1');
+    await chooseRecipe(page,'planRecipe','demo-1','Hahnchen');
     await page.locator('#planForm button[type=submit]').click();
     await waitText(page,'.day:last-child','Hähnchen');
     await page.locator('#next').click();
@@ -183,7 +190,7 @@ async function importFile(page,name,content,accept=true){
     assert.ok(await page.locator('#recipeDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'recipe dialog overflow');
     await page.locator('#recipeForm button[type=submit]').click();
     await page.locator('#recipeDialog').waitFor({state:'hidden'});
-    assert.equal(await page.locator('#planRecipe option:checked').innerText(),'Kartoffelgratin Test');
+    assert.equal(await page.locator('#planRecipe').inputValue(),'Kartoffelgratin Test');
     await page.locator('#planIngredients summary').click();
     assert.match(await page.locator('#planIngredientList').innerText(),/800 g Kartoffeln/);
     await page.locator('#portions').fill('6');assert.match(await page.locator('#planIngredientList').innerText(),/1200 g Kartoffeln/);
@@ -283,7 +290,7 @@ async function importFile(page,name,content,accept=true){
     await fixed(page);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.ok(await potatoes.isChecked());
 
     await nav(page,'week');
-    await page.locator('.day-main').first().click();await page.locator('#planRecipe').selectOption('demo-2');
+    await page.locator('.day-main').first().click();await chooseRecipe(page,'planRecipe','demo-2','Spaghetti');
     await page.locator('#planForm button[type=submit]').click();
     await page.locator('#planDialog').waitFor({state:'hidden'});
     assert.match(await page.locator('.day').nth(1).innerText(),/Spaghetti Bolognese/);
@@ -368,7 +375,7 @@ async function importFile(page,name,content,accept=true){
     await offline.locator('#applyUpdate').click();await reload;
     await controlled(offline);
     assert.match(await offline.locator('.day').nth(3).innerText(),/Restaurant Test/);
-    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.8-test'))&&!keys.some(k=>k.endsWith(':1.1.7'));}));
+    assert.ok(await offline.evaluate(async()=>{const keys=await caches.keys();return keys.some(k=>k.endsWith(':1.1.9-test'))&&!keys.some(k=>k.endsWith(':1.1.8'));}));
     assert.deepEqual(errors,[]);
     await nav(offline,'shopping');assert.match(await offline.locator('#shopExtras').innerText(),/Kaffee Offline/);
     await nav(offline,'recipe');await offline.locator('#recipeSearch').fill('Kartoffelgratin');await offline.locator('.recipe-card').click();
@@ -430,7 +437,7 @@ async function importFile(page,name,content,accept=true){
     await p2.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(p2,'week');await p2.locator('.day-main').nth(4).click();
     await p2.locator('#mealType').selectOption('cook');
-    await p2.locator('#planRecipe').selectOption('idea-quick-schinken-erbsen-nudeln');
+    await chooseRecipe(p2,'planRecipe','idea-quick-schinken-erbsen-nudeln','Schinken Erbsen');
     await p2.locator('#portions').fill('4');
     if(await p2.locator('#nextWarm').isEnabled())await p2.locator('#nextWarm').uncheck();
     await p2.locator('#planForm button[type=submit]').click();await p2.locator('#planDialog').waitFor({state:'hidden'});
@@ -487,7 +494,7 @@ async function importFile(page,name,content,accept=true){
     const desk=await browser.newContext({viewport:{width:1280,height:800},timezoneId:'Europe/Berlin',acceptDownloads:true});
     const dp=await desk.newPage();dp.on('pageerror',err=>errors.push(err.message));await fixed(dp);await dp.goto(url);await controlled(dp);await fits(dp);
     await nav(dp,'history');await dp.locator('#newCook').focus();await dp.keyboard.press('Enter');
-    await dp.locator('#cookRecipe').selectOption('demo-2');await dp.locator('#cookPortions').fill('2');await dp.locator('#cookNote').fill('Desktop Test');await fits(dp);
+    await chooseRecipe(dp,'cookRecipe','demo-2','Bolognese');await dp.locator('#cookPortions').fill('2');await dp.locator('#cookNote').fill('Desktop Test');await fits(dp);
     await dp.locator('#saveCook').click();await dp.locator('#cookDialog').waitFor({state:'hidden'});
     await nav(dp,'recipe');await dp.locator('#recipeSearch').fill('Spaghetti Bolognese');await dp.locator('.recipe-card').click();await dp.locator('#recipeWishB').check();await dp.locator('#recipeForm button[type=submit]').click();await dp.locator('#recipeDialog').waitFor({state:'hidden'});
     await nav(dp,'data');const desktopBackup=await download(dp);const restored=JSON.parse(desktopBackup.content);
@@ -597,6 +604,58 @@ async function importFile(page,name,content,accept=true){
       assert.ok(await p.locator('#backupReminder').isVisible());
       const download=p.waitForEvent('download');await p.locator('#backupNow').click();await download;
       assert.ok(await p.locator('#backupReminder').isHidden());
+      await ctx.close();
+    }
+    // v1.1.8: large searchable dialog, mobile touch, keyboard, offline and historical correction.
+    for(const width of [320,393]){
+      const ctx=await browser.newContext({viewport:{width,height:780},isMobile:true,hasTouch:true,timezoneId:'Europe/Berlin'});
+      const p=await ctx.newPage();p.on('pageerror',err=>errors.push(err.message));await fixed(p);
+      const data=C.initial(),r=(id,name,ingredients=[])=>({...C.recipeDefaults(),id,name,category:'Fleisch',minutes:30,source:'',ingredients:ingredients.map(name=>({name,amount:400,unit:'g'})),notes:'1. Zubereiten.'});
+      for(let i=0;i<120;i++)data.recipes.push(r('picker-'+i,'A Testgericht '+String(i).padStart(3,'0')));
+      data.recipes.push(r('kassler','Kasslerpfanne mit Schupfnudeln',['Schupfnudeln']),r('schupf','Schupfnudeln mit Spitzkohl',['Spitzkohl']),r('gemuese','Gemüsepfanne',['Schupfnudeln','Knoblauch']));
+      data.cooked['2026-12-27']={recipeId:'deleted-historical',name:'Alte Kartoffelpfanne',portions:4,note:''};
+      await ctx.addInitScript(({key,data})=>{if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify(data));},{key:storageKey,data:C.validate(data)});
+      await p.goto(url);await controlled(p);await waitText(p,'#offlineInfo','Offline-Cache bereit');
+      await p.locator('.day-main').first().tap();
+      const input=p.locator('#planRecipe'),options=p.locator('#planRecipeOptions [role=option]');
+      await p.locator('#planRecipePicker [data-picker-toggle]').tap();
+      assert.equal(await options.count(),8);assert.match(await p.locator('#planRecipePicker [data-picker-count]').textContent(),/127 Gerichte/);
+      await p.locator('#planRecipePicker [data-picker-more]').tap();assert.equal(await options.count(),16);
+      await input.fill('S');
+      assert.deepEqual(await options.locator('strong').allTextContents(),['Schupfnudeln mit Spitzkohl','Spaghetti Bolognese']);
+      await input.fill('schupf');assert.equal(await options.count(),3);
+      assert.deepEqual(await options.locator('strong').allTextContents(),['Schupfnudeln mit Spitzkohl','Kasslerpfanne mit Schupfnudeln','Gemüsepfanne']);
+      assert.match(await options.last().innerText(),/Zutat: Schupfnudeln/);
+      assert.ok(await p.locator('#planDialog').evaluate(el=>el.scrollWidth<=el.clientWidth),'Picker dialog overflow');
+      await input.press('Enter');assert.ok(await p.locator('#planDialog').isVisible());
+      assert.equal(await input.evaluate(el=>el.validity.valid),false);
+      await input.press('ArrowDown');await input.press('ArrowDown');await input.press('Enter');
+      assert.equal(await input.inputValue(),'Kasslerpfanne mit Schupfnudeln');assert.equal(await input.evaluate(el=>el.validity.valid),true);
+      assert.equal(await input.getAttribute('aria-expanded'),'false');
+      await p.locator('#planIngredients summary').tap();assert.match(await p.locator('#planIngredientList').innerText(),/400 g Schupfnudeln/);
+      await input.fill('nicht vorhanden');assert.equal(await options.count(),0);assert.equal(await input.evaluate(el=>el.validity.valid),false);
+      await p.locator('#planForm button[type=submit]').tap();assert.ok(await p.locator('#planDialog').isVisible());
+      await input.press('Escape');assert.equal(await input.inputValue(),'Kasslerpfanne mit Schupfnudeln');assert.ok(await p.locator('#planDialog').isVisible());
+      await p.locator('#planForm button[type=submit]').tap();await p.locator('#planDialog').waitFor({state:'hidden'});
+      const planned=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).plan,storageKey);
+      assert.equal(planned['2026-12-28'].recipeId,'kassler');assert.equal(planned['2026-12-29'].recipeId,'kassler');assert.equal(planned['2026-12-29'].sourceDate,'2026-12-28');
+      await p.locator('.day-main').nth(1).tap();assert.equal(await input.inputValue(),'Kasslerpfanne mit Schupfnudeln');
+      await p.locator('[data-close=planDialog]').tap();
+      await p.locator('.day-main').nth(2).tap();await p.locator('#mealType').selectOption('warm');await input.fill('Knoblauch');
+      await options.filter({hasText:'Gemüsepfanne'}).tap();assert.equal(await input.inputValue(),'Gemüsepfanne');
+      await p.locator('#planRecipePicker [data-picker-clear]').tap();assert.equal(await input.inputValue(),'');assert.equal(await input.evaluate(el=>el.validity.valid),true);
+      await p.locator('#planText').fill('Reste');await p.locator('#planForm button[type=submit]').tap();await p.locator('#planDialog').waitFor({state:'hidden'});
+      await nav(p,'history');await p.locator('.history-card').filter({hasText:'Alte Kartoffelpfanne'}).tap();
+      assert.match(await p.locator('#cookRecipe').inputValue(),/historischer Eintrag/);
+      await p.locator('#cookNote').fill('Historisches Gericht korrigiert');await p.locator('#saveCook').tap();await p.locator('#cookDialog').waitFor({state:'hidden'});
+      const historical=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).cooked['2026-12-27'],storageKey);
+      assert.equal(historical.recipeId,'deleted-historical');assert.equal(historical.note,'Historisches Gericht korrigiert');
+      await ctx.setOffline(true);await p.reload();await controlled(p);
+      await p.locator('.day-main').nth(3).tap();await input.fill('Hahnchen');
+      await options.filter({hasText:'Hähnchen-Gemüse-Pfanne'}).tap();
+      assert.equal(await input.inputValue(),'Hähnchen-Gemüse-Pfanne');
+      await p.locator('#planForm button[type=submit]').tap();await p.locator('#planDialog').waitFor({state:'hidden'});await fits(p);
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).plan['2026-12-31'].recipeId,storageKey),'demo-1');
       await ctx.close();
     }
     assert.deepEqual(errors,[]);

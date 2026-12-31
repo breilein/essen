@@ -99,6 +99,13 @@ async function stub(context,actor){
 }
 async function waitText(page,sel,value){await page.waitForFunction(({sel,value})=>document.querySelector(sel)?.textContent.includes(value),{sel,value});}
 async function nav(page,name){await page.locator('[data-view="'+name+'"]').click();}
+async function chooseRecipe(page,field,id,query){
+  await page.locator('#'+field).fill(query);
+  const option=page.locator('#'+field+'Options [data-recipe-id="'+id+'"]');
+  const name=await option.locator('strong').innerText();await option.click();
+  assert.equal(await page.locator('#'+field).inputValue(),name);
+  assert.match(await page.locator('#'+field+'Status').textContent(),/ausgewählt/);
+}
 async function state(page,check,arg){try{await page.waitForFunction(({key,check,arg})=>{const d=JSON.parse(localStorage.getItem(key)||'{}');return check==='joined'?d.sync&&d.sync.pending.length===0:check==='pending'?d.sync?.pending.length===arg:check==='recipe'?d.recipes?.some(r=>r.name===arg):check==='ratings'?d.recipes?.find(r=>r.id==='demo-1')?.ratingA===9&&d.recipes?.find(r=>r.id==='demo-1')?.ratingB===8:check==='conflict'?d.sync?.base.conflicts.length===arg:false;},{key,check,arg},{timeout:20000});}catch(e){console.error('State waiting:',check,arg,await page.evaluate(key=>{const d=JSON.parse(localStorage.getItem(key)||'{}');return {pending:d.sync?.pending.length,conflicts:d.sync?.base.conflicts.length,status:document.querySelector('#syncStatus')?.textContent,error:document.querySelector('#syncError')?.textContent};},key));throw e;}}
 async function clickConfirm(page,selector){page.once('dialog',d=>d.accept());await page.locator(selector).click();}
 async function login(page){
@@ -217,7 +224,7 @@ async function edit(page,field,value){
    assert.deepEqual(await q.evaluate(()=>window.__lastAuth),{prompt:'',login_hint:'b@example.invalid'});
    await q.locator('[data-close="recipeImportDialog"]').click();
    // A06: shared week calculation, independent offline pantry/extra changes, conflict resolution.
-   await nav(p,'week');await p.locator('.day.is-today .day-main').click();await p.locator('#planRecipe').selectOption('import-'+proposal.importId);
+   await nav(p,'week');await p.locator('.day.is-today .day-main').click();await chooseRecipe(p,'planRecipe','import-'+proposal.importId,proposal.name);
    await p.locator('#planForm button[type=submit]').click();await p.locator('#planDialog').waitFor({state:'hidden'});
    await state(p,'joined');await sync(q);
    for(const page of [p,q]){
@@ -325,7 +332,7 @@ async function edit(page,field,value){
      await page.locator('#'+field).check();await page.locator('#recipeForm button[type=submit]').click();await page.locator('#recipeDialog').waitFor({state:'hidden'});
    }
    await nav(p,'history');assert.match(await p.locator('#historySummary').innerText(),/0 bestätigte/);await p.locator('#newCook').click();
-   await p.locator('#cookRecipe').selectOption('demo-1');await p.locator('#cookNote').fill('Gemeinsamer Kochtest');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
+   await chooseRecipe(p,'cookRecipe','demo-1','Hähnchen');await p.locator('#cookNote').fill('Gemeinsamer Kochtest');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
    await a.setOffline(false);await sync(p);await b.setOffline(false);await nav(q,'week');await q.locator('#syncQuickConnect').click();await q.locator('#syncQuickConnect').waitFor({state:'hidden'});await sync(q);await sync(p);
    for(const page of [p,q]){
      await page.waitForFunction(key=>{const d=JSON.parse(localStorage.getItem(key));return d.wishes['demo-1']?.A&&d.wishes['demo-1']?.B&&Object.values(d.cooked).some(c=>c.note==='Gemeinsamer Kochtest');},key);
@@ -350,7 +357,7 @@ async function edit(page,field,value){
    // A11.3: old cooking confirmation, preview, cancellation and confirmed shared pruning.
    const oldDay=C.add('2026-12-28',-400);
    await nav(p,'history');await p.locator('#newCook').click();await p.locator('#cookDate').fill(oldDay);
-   await p.locator('#cookRecipe').selectOption('demo-1');await p.locator('#cookNote').fill('Alte Kochbestätigung Test');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
+   await chooseRecipe(p,'cookRecipe','demo-1','Hähnchen');await p.locator('#cookNote').fill('Alte Kochbestätigung Test');await p.locator('#saveCook').click();await p.locator('#cookDialog').waitFor({state:'hidden'});
    await sync(p);await sync(q);await q.waitForFunction(({key,oldDay})=>!!JSON.parse(localStorage.getItem(key)).cooked[oldDay],{key,oldDay});
    await nav(p,'data');
    if(!await p.locator('#syncMaintenance').evaluate(n=>n.open))await p.locator('#syncMaintenance summary').click();
