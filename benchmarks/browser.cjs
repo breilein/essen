@@ -3,9 +3,9 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const C=require('../js/core.js'),S=require('../js/sync-core.js'),E=require('../js/sync-engine.js'),{fixture,FILE}=require('./fixture.cjs');
-const root=path.resolve(__dirname,'..'),key='unser-wochenmenue-v1';
+const appRoot=path.resolve(__dirname,'..'),key='unser-wochenmenue-v1';
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
-const server=http.createServer(async(req,res)=>{
+function createServer(root=appRoot){return http.createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(!pathname.startsWith('/essen/'))return res.writeHead(404).end();
@@ -13,8 +13,8 @@ const server=http.createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep))return res.writeHead(403).end();
   res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'}).end(await fs.readFile(file));
  }catch(e){res.writeHead(404).end();}
-});
-async function run(browser,url,days,recipes){
+});}
+async function run(browser,url,days,recipes,{legacy=false}={}){
  const f=fixture({days,recipes}),importTimes=Object.fromEntries(Object.entries(f.data.imports).map(([id,r])=>[id,r.acceptedAt]));
  // Seed the independently generated expected projection, including actual sync metadata.
  const sync=S.validateMeta({fileId:FILE,device:'A',base:{data:f.data,revisions:f.revisions,conflicts:[],importTimes},pending:[],count:f.events.length,digest:await E.digest(f.events),lastSync:f.today+'T12:00:00.000Z'});
@@ -40,9 +40,11 @@ async function run(browser,url,days,recipes){
   const quota=await page.evaluate(()=>window.__perfStorageError||null);
   if(quota)return {days,recipes,storageError:quota,localCodeUnits:raw.length};
   const initialCards=await page.locator('#recipes .recipe-item').count();
-  assert.equal(initialCards,0);
-  assert.equal(await page.locator('#historyList .history-card').count(),0);
-  assert.equal(await page.locator('#shopDays input').count(),0);
+  assert.equal(initialCards,legacy?recipes:0);
+  if(!legacy){
+   assert.equal(await page.locator('#historyList .history-card').count(),0);
+   assert.equal(await page.locator('#shopDays input').count(),0);
+  }
   const startupMs=await page.evaluate(()=>Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd));
   // Synchronous dispatch and DOM update only, deliberately excluding automation/paint waits.
   const timings=await page.evaluate(()=>{
@@ -52,7 +54,7 @@ async function run(browser,url,days,recipes){
    const recipeViewMs=time(()=>click('[data-view="recipe"]'));
    const cards=()=>document.querySelectorAll('#recipes .recipe-item').length;
    const initialRecipeCards=cards(),firstCard=document.querySelector('#recipes .recipe-item');
-   const moreMs=time(()=>{if(!document.querySelector('#recipeMore').hidden)click('#recipeMore');});
+   const moreMs=time(()=>{if(document.querySelector('#recipeMore')&&!document.querySelector('#recipeMore').hidden)click('#recipeMore');});
    const moreCards=cards(),appendPreservesFirst=firstCard===document.querySelector('#recipes .recipe-item');
    const lastQuery='Testgericht '+String(document.querySelector('#recipeCount').textContent.match(/^[0-9]+/)[0]-1).padStart(4,'0');
    search.value=lastQuery;search.dispatchEvent(new Event('input',{bubbles:true}));
@@ -70,11 +72,11 @@ async function run(browser,url,days,recipes){
    const ready=!document.querySelector('#suggestApply').disabled;
    return {recipeViewMs,initialRecipeCards,moreMs,moreCards,appendPreservesFirst,lastFound,searchMs,resetSearchMs,resetCards,unchangedOnReturn,filtered,historyMs,shoppingMs,firstMs,secondMs,ready};
   });
-  assert.equal(timings.initialRecipeCards,Math.min(recipes,60));
-  assert.equal(timings.moreCards,Math.min(recipes,120));
+  assert.equal(timings.initialRecipeCards,legacy?recipes:Math.min(recipes,60));
+  assert.equal(timings.moreCards,legacy?recipes:Math.min(recipes,120));
   assert.equal(timings.appendPreservesFirst,true);
   assert.equal(timings.lastFound,true);
-  assert.equal(timings.resetCards,Math.min(recipes,60));
+  assert.equal(timings.resetCards,legacy?recipes:Math.min(recipes,60));
   assert.equal(timings.unchangedOnReturn,true);
   assert.equal(timings.filtered,Math.min(recipes,10));
   assert.equal(timings.ready,true);
@@ -82,8 +84,8 @@ async function run(browser,url,days,recipes){
   return {days,recipes,localCodeUnits:raw.length,startupMs,initialCards,...timings};
  }finally{await context.close();}
 }
-(async()=>{
- let browser;
+if(require.main===module)(async()=>{
+ let browser;const server=createServer();
  try{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url='http://127.0.0.1:'+server.address().port+'/essen/';
@@ -92,3 +94,5 @@ async function run(browser,url,days,recipes){
   for(const days of (process.env.PERF_DAYS||'30,365,3650').split(',').map(Number))console.log(JSON.stringify(await run(browser,url,days,Number(process.env.PERF_RECIPES||500))));
  }finally{await browser?.close();server.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+module.exports={run,createServer};
