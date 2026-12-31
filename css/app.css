@@ -290,3 +290,6 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 .idea-actions .idea-original{grid-column:auto}
 .idea-actions .idea-full-action+.idea-original:last-child{grid-column:1/-1}
+
+/* A11.4: progressive recipe list */
+#recipeMore{margin-top:12px;width:100%}

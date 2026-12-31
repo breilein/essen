@@ -192,7 +192,7 @@ function replay(events,start=blank(),seen=new Map()){
  return {projection,seen};
 }
 function project(meta){return replay(meta.pending,meta.base).projection;}
-function validateMeta(m){
+function validateMetaWithProjection(m){
  if(!obj(m)||fileId(m.fileId)!==m.fileId||!['A','B'].includes(m.device)||!obj(m.base)||!obj(m.base.revisions)||!Array.isArray(m.base.conflicts)||!Array.isArray(m.pending)||m.pending.length>1000||!Number.isInteger(m.count)||m.count<0||m.count>MAX_TOTAL_EVENTS||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)||!(m.lastSync===null||typeof m.lastSync==='string'&&Number.isFinite(Date.parse(m.lastSync))))throw Error('Lokale Synchronisationsdaten sind beschädigt.');
  const data=C.validate(m.base.data);
  for(const [k,v] of Object.entries(m.base.revisions))if(!keyValid(k)||!eventId(v))throw Error('Ungültige lokale Revision.');
@@ -203,8 +203,9 @@ function validateMeta(m){
  const archiveCount=m.archiveCount??0,baseDigest=m.baseDigest??null;
  if(!Number.isInteger(archiveCount)||archiveCount<0||archiveCount>m.count||!(baseDigest===null||typeof baseDigest==='string'&&/^[a-f0-9]{64}$/.test(baseDigest)))throw Error('Ungültiger lokaler Checkpoint.');
  const clean={fileId:m.fileId,device:m.device,base:{data,revisions:clone(m.base.revisions),conflicts,importTimes:clone(importTimes)},pending,count:m.count,digest:m.digest,lastSync:m.lastSync,...(archiveCount?{archiveCount}:{}),...(baseDigest?{baseDigest}:{})};
- project(clean);return clean;
+ return {meta:clean,projection:project(clean)};
 }
+function validateMeta(m){return validateMetaWithProjection(m).meta;}
 function mergeInitial(local,online,choice){
  const l=slots(C.validate(local)),o=slots(C.validate(online)),m=new Map(o);
  if(!['merge-online','merge-local','online'].includes(choice))throw Error('Bitte eine Zusammenführung auswählen.');
@@ -223,5 +224,5 @@ function compareInitial(local,online){
  const l=slots(local),o=slots(online);
  return [...l].filter(([k,v])=>o.has(k)&&!eq(v,val(o,k))).map(([key,value])=>({key,local:value,online:val(o,key)}));
 }
-return {readGuard,blockedProposal,isRetention,TAB,TITLE,HEADER,CHUNKS,CHUNK,MAX_EVENTS,WRITE_LIMIT,MAX_TOTAL_EVENTS,CHECKPOINT_TAB,CHECKPOINT_MARKER,CHECKPOINT_ROWS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,indexEvents,replay,project,validateMeta,mergeInitial,compareInitial};
+return {readGuard,blockedProposal,isRetention,TAB,TITLE,HEADER,CHUNKS,CHUNK,MAX_EVENTS,WRITE_LIMIT,MAX_TOTAL_EVENTS,CHECKPOINT_TAB,CHECKPOINT_MARKER,CHECKPOINT_ROWS,empty,blank,eq,slots,fromSlots,diff,fileId,createEvent,resolution,validateEvent,row,decode,indexEvents,replay,project,validateMeta,validateMetaWithProjection,mergeInitial,compareInitial};
 });
