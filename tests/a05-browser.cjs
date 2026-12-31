@@ -4,7 +4,7 @@ const C=require('../js/core.js'),S=require('../js/sync-core.js'),I=require('../j
 const root=path.join(__dirname,'..'),file='a05-prod-test-1234567',wrong='a03-wrong-test-1234567',key='unser-wochenmenue-v1';
 const testPhoto='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAMAAwDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AIoAaD3/2Q==';
 let profileNames=null;
-let rows=[],inboxRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
+let rows=[],inboxRows=null,checkpointRows=null,drop=false,denyB=true,requests=0,wrongAccount=false,createCount=0;
 let bringFile=null,bringCount=0,bringDeleted=0,bringLastHtml='',bringFailShare=false;
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer(async(req,res)=>{
@@ -67,9 +67,18 @@ async function stub(context,actor){
    if(u.pathname.includes(wrong))return reply(200,{values:[['A03']]});
    if(!u.pathname.includes(file))return reply(404,{});
    if(actor==='B'&&denyB)return reply(403,{});
-   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},{properties:{title:'App_Profil',sheetId:2}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[])]});
+   if(req.method()==='GET'&&u.searchParams.has('fields'))return reply(200,{sheets:[{properties:{title:S.TAB,sheetId:1}},{properties:{title:'App_Profil',sheetId:2}},...(inboxRows?[{properties:{title:I.TAB,sheetId:1400526001}}]:[]),...(checkpointRows?[{properties:{title:S.CHECKPOINT_TAB,sheetId:1400526002}}]:[])]});
    if(req.method()==='POST'&&u.pathname.endsWith(':batchUpdate')){
-     const [add,update]=req.postDataJSON().requests;assert.equal(add.addSheet.properties.title,I.TAB);
+     const reqs=req.postDataJSON().requests;
+     const last=reqs.at(-1).updateCells;
+     if(last?.range?.sheetId===1400526002){
+       if(checkpointRows===null)assert.equal(reqs[0].addSheet.properties.title,S.CHECKPOINT_TAB);
+       else assert.equal(reqs.length,1);
+       assert.equal(last.range.endRowIndex,S.CHECKPOINT_ROWS);
+       checkpointRows=last.rows.map(r=>r.values.map(v=>v.userEnteredValue.stringValue));
+       assert.equal(checkpointRows[0][0],S.CHECKPOINT_MARKER);return reply(200,{});
+     }
+     const [add,update]=reqs;assert.equal(add.addSheet.properties.title,I.TAB);
      assert.equal(inboxRows,null);inboxRows=[update.updateCells.rows[0].values.map(v=>v.userEnteredValue.stringValue)];assert.deepEqual(inboxRows[0],I.HEADER);return reply(200,{});
    }
    if(decodeURIComponent(u.pathname).includes('App_Profil!A3:C3')){
@@ -78,6 +87,7 @@ async function stub(context,actor){
      profileNames=req.postDataJSON().values[0];assert.equal(profileNames[0],'WOCHENMENUE-NAMEN-1');return reply(200,{});
    }
    if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes('App_Profil!'))return reply(200,{values:[['WOCHENMENUE-PRIVATFOTO-1'],[testPhoto]]});
+   if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes(S.CHECKPOINT_TAB+'!')){assert.equal(u.searchParams.get('valueRenderOption'),'FORMULA');return reply(200,{values:checkpointRows});}
    if(req.method()==='GET'&&decodeURIComponent(u.pathname).includes(I.TAB+'!')){assert.equal(u.searchParams.get('valueRenderOption'),'FORMULA');return reply(200,{values:inboxRows});}
    if(req.method()==='GET')return reply(200,{values:rows});
    assert.ok(u.pathname.endsWith(':append'));assert.equal(u.searchParams.get('valueInputOption'),'RAW');assert.equal(u.searchParams.get('insertDataOption'),'INSERT_ROWS');
@@ -321,7 +331,18 @@ async function edit(page,field,value){
      await nav(page,'history');assert.equal(await page.locator('.history-card').count(),1);
    }
    await state(p,'conflict',0);await state(q,'conflict',0);
-   assert.equal(createCount,1,'shopping must use the existing private spreadsheet');
+   // A11.2: explicitly create checkpoint while the other device has an offline edit.
+   await b.setOffline(true);await nav(q,'recipe');await q.locator('#recipeUseFilter').selectOption('alpha');await q.locator('#recipeSearch').fill('Hähnchen-Gemüse-Pfanne');
+   const favoriteBefore=await q.locator('.favorite-button').getAttribute('aria-pressed');
+   await q.locator('.favorite-button').click();await state(q,'pending',1);
+   await nav(p,'data');await p.locator('#syncMaintenance summary').click();
+   const originalRows=JSON.stringify(rows);
+   await clickConfirm(p,'#syncCheckpoint');await waitText(p,'#syncCheckpointStatus','Checkpoint bestätigt');
+   assert.ok(checkpointRows);assert.equal(JSON.stringify(rows),originalRows);
+   await b.setOffline(false);await sync(q);
+   await q.waitForFunction(key=>{const x=JSON.parse(localStorage.getItem(key));return x.sync.archiveCount>0&&x.sync.pending.length===0;},key);
+   await sync(p);await p.waitForFunction(({key,favoriteBefore})=>{const x=JSON.parse(localStorage.getItem(key));return x.sync.archiveCount>0&&x.recipes.find(r=>r.id==='demo-1').favorite===(favoriteBefore==='false');},{key,favoriteBefore});
+   assert.equal(createCount,1,'all features must use the existing private spreadsheet');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'mobile overflow after reconnect');
    for(const page of [p,q])assert.ok(await page.evaluate(()=>!JSON.stringify(localStorage).includes('fake-token-')));
    assert.deepEqual(errors,[]);await a.close();await b.close();

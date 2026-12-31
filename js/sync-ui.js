@@ -147,6 +147,8 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    $('syncChooseAccount').hidden=auth||!hint();$('syncChooseAccount').disabled=blocked||!navigator.onLine;
    $('syncAccount').hidden=!hint();$('syncAccount').textContent=hint()?'Gemerkter Google-Account: '+hint():'';
    $('syncSignOut').hidden=!auth;$('syncSignOut').disabled=busy;
+   $('syncMaintenance').hidden=!meta;
+   $('syncCheckpoint').disabled=blocked||!meta||!auth||!navigator.onLine||!meta.count||!!meta.base.conflicts.length||!canApply();
    $('syncNow').hidden=!meta;$('syncNow').disabled=blocked||!auth||!navigator.onLine||Date.now()<backoff;
    $('syncDevice').disabled=busy||!!meta||!!preview;
    for(const id of ['profileSaveNames','profileReadNames'])$(id).disabled=blocked||!meta||!auth||!navigator.onLine;
@@ -177,9 +179,9 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
    if(store.problem||stale)short='Speicher prüfen';
    $('dataShortcut').title='Daten & App – '+short;$('dataShortcut').setAttribute('aria-label',$('dataShortcut').title);$('dataShortcut').dataset.status=short;
    $('syncStatus').textContent=message;
-   const capacity=$('syncCapacity'),used=meta?meta.count+pending:0,near=used>=S.WRITE_LIMIT*.8;
+   const capacity=$('syncCapacity'),archived=meta?.archiveCount??0,used=meta?meta.count-archived+pending:0,near=used>=S.WRITE_LIMIT*.8||!!meta&&meta.count+pending>=S.MAX_TOTAL_EVENTS*.8;
    capacity.hidden=!meta;capacity.classList.toggle('error',near);
-   capacity.textContent=meta?'Änderungsprotokoll: '+used.toLocaleString('de-DE')+' / '+S.WRITE_LIMIT.toLocaleString('de-DE')+' Einträge (inkl. Vormerkungen).'+(near?' Bitte beide Geräte sichern und rechtzeitig Wartung abstimmen. Keine Tabellenzeilen selbst löschen.':''):'';
+   capacity.textContent=meta?'Aktives Änderungsprotokoll: '+used.toLocaleString('de-DE')+' / '+S.WRITE_LIMIT.toLocaleString('de-DE')+' Einträge (inkl. Vormerkungen).'+(archived?' '+archived.toLocaleString('de-DE')+' Einträge durch Checkpoint zusammengefasst.':'')+(near?' Bitte beide Geräte sichern und rechtzeitig Wartung abstimmen. Keine Tabellenzeilen selbst löschen.':''):'';
 
    $('syncError').hidden=!error;$('syncError').textContent=error;
    $('syncBanner').hidden=!(meta&&(n||error||pending||!auth&&!offline));
@@ -248,7 +250,7 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
            if(!S.eq({...previous,lastSync:null},{...m,lastSync:null}))await save(S.project(m).data,false,m,true);
            return true;
          }
-       });
+       },{checkSnapshot:!auto});
        if(done){lastCheck=new Date().toISOString();backoff=0;await checkPhoto();await checkNames(!auto);await checkInbox();}
      }catch(e){backoff=Date.now()+90000;throw e;}
    },auto);
@@ -287,6 +289,21 @@ function create({store,save,canApply,showData,announce,onNamesChanged=()=>{}}){
  $('syncQuickConnect').addEventListener('click',()=>connect());
  $('syncChooseAccount').addEventListener('click',()=>connect(true));
  $('syncSignOut').addEventListener('click',()=>{api.clear();inboxCache=null;lastInboxCheck=0;error='';render();});
+ $('syncCheckpoint').addEventListener('click',()=>run(async()=>{
+   const before=store.sync;
+   if(!before||!canApply()||before.base.conflicts.length||!api.connected()||!navigator.onLine)throw Error('Bitte offene Eingaben und Konflikte zuerst klären.');
+   if(!confirm('Habt Ihr beide Geräte aktualisiert und eine JSON-Sicherung erstellt? Der bestätigte Datenstand wird im Blatt „Wochenmenue_Checkpoint“ derselben privaten Google-Tabelle gespeichert. Kein Rezept und keine Protokollzeile wird gelöscht. Ausstehende lokale Änderungen bleiben erhalten. Fortfahren?'))return;
+   $('syncCheckpointStatus').textContent='Bestätigten Datenstand prüfen und zusammenfassen …';
+   try{
+     const online=await E.createCheckpoint(api,before),current=store.sync;
+     if(!current||current.fileId!==before.fileId||current.count!==before.count||current.digest!==before.digest||!canApply())throw Error('Der Checkpoint ist ggf. gespeichert. Bitte lokale Eingaben schließen und erneut abgleichen.');
+     const next=E.reconcile(current,online,new Date().toISOString());
+     await save(S.project(next).data,false,next,true);
+     if(store.sync?.archiveCount!==next.archiveCount||store.sync?.digest!==next.digest)throw Error('Checkpoint ist online gespeichert, aber lokal noch nicht bestätigt. Bitte Speicher prüfen und erneut abgleichen.');
+     $('syncCheckpointStatus').textContent='Checkpoint bestätigt. '+(next.archiveCount??0).toLocaleString('de-DE')+' bisherige Einträge zusammengefasst. Alle Originaleinträge bleiben erhalten.';
+     schedule(100);
+   }catch(e){$('syncCheckpointStatus').textContent=e.message;throw e;}
+ }));
  $('syncNow').addEventListener('click',()=>syncNow());
  $('syncCreate').addEventListener('click',()=>run(async()=>{
    if($('syncDevice').value!=='A'||store.sync||$('syncFile').value.trim())throw Error('Nur '+nameFor('A')+' legt bei der ersten Einrichtung und ohne vorhandenen Tabellenlink eine neue gemeinsame Tabelle an.');
