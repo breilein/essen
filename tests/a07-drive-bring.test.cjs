@@ -61,3 +61,43 @@ test('storage failure blocks file before upload; stale amount blocks real transf
  await assert.rejects(y.bridge.prepare({...list,items:[{...list.items[0],quantityStale:true}]}),/mengen prüfen/);
  assert.equal(y.sequence.length,0);
 });
+test('confirmed extra receipt survives restart, retains edited/new/other-week extras and only removes exact imported rows',async()=>{
+ const C=require('../js/core.js'),Q=require('../js/shopping-core.js'),S=require('../js/sync-core.js');
+ const w='2026-12-28',other='2027-01-04',bread={name:'Brot',amount:1,unit:'Stück'},milk={name:'Milch',amount:2,unit:'l'};
+ let state=Q.saveExtra(C.initial(),w,'bread',bread);
+ state=Q.saveExtra(state,w,'milk',milk);state=Q.saveExtra(state,other,'bread',bread);
+ const x=fixture(),exported=Q.calculate(state,w,w,[]);
+ await x.bridge.prepare(exported);
+ await assert.rejects(x.bridge.finish(file,()=>assert.fail('never consume before import')),/Keine passende/);
+ await x.bridge.markOpened(file);
+ const reboot=B.create({storage:x.storage,api:x.api,protectedId:()=>protectedId,uuid:()=>marker});
+ state=Q.saveExtra(state,w,'milk',{...milk,amount:3});
+ state=Q.saveExtra(state,w,'new',bread);
+ const before=JSON.stringify(state);
+ let result;
+ await reboot.finish(file,receipt=>{
+   result=B.removeTransferredExtras(state,receipt);
+   assert.equal(JSON.stringify(state),before);return result;
+ });
+ assert.equal(result.removed,1);assert.equal(result.changed,1);
+ assert.deepEqual(result.state.shopping[w].extras,{milk:{...milk,amount:3},new:bread});
+ assert.deepEqual(result.state.shopping[other].extras,{bread});
+ assert.deepEqual(S.diff(state,result.state).map(c=>c.key),['s:'+w+':bread']);
+ assert.equal(reboot.pending(),null);assert.equal(x.f,null);
+});
+test('failed save and cancellation preserve receipt or extras; wrong table cannot consume; cleanup retry is idempotent',async()=>{
+ const C=require('../js/core.js'),Q=require('../js/shopping-core.js');
+ const w='2026-12-28',s=Q.saveExtra(C.initial(),w,'bread',{name:'Brot',amount:null,unit:''});
+ const x=fixture();await x.bridge.prepare(Q.calculate(s,w,w,[]));await x.bridge.markOpened(file);
+ const wrong=B.create({storage:x.storage,api:x.api,protectedId:()=> 'other-shared-table-id',uuid:()=>marker});
+ await assert.rejects(wrong.finish(file,()=>assert.fail()),/Keine passende/);
+ await assert.rejects(x.bridge.finish(file,()=>{throw Error('quota');}),/quota/);
+ assert.ok(x.bridge.pending());assert.ok(x.f);
+ let saved=s;x.failDelete=true;
+ await assert.rejects(x.bridge.finish(file,r=>{saved=B.removeTransferredExtras(saved,r).state;}),/offline/);
+ assert.equal(Object.keys(saved.shopping[w]?.extras??{}).length,0);assert.ok(x.bridge.pending());
+ x.failDelete=false;await x.bridge.finish(file,r=>{assert.equal(B.removeTransferredExtras(saved,r).removed,0);});
+ assert.equal(x.bridge.pending(),null);
+ await x.bridge.prepare(Q.calculate(s,w,w,[]));await x.bridge.markOpened(file);await x.bridge.cleanup();
+ assert.deepEqual(s.shopping[w].extras.bread,{name:'Brot',amount:null,unit:''});
+});

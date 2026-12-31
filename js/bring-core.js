@@ -24,9 +24,31 @@ function linkForDownload(url,id){
  link.searchParams.set('url',u.href);link.searchParams.set('source','web');link.searchParams.set('baseQuantity','1');link.searchParams.set('requestedQuantity','1');
  return link.href;
 }
+// The receipt is local only. It binds the exact exported extra IDs and values
+// to their original shopping week and data file, not to the current UI selection.
+function validateExtras(v){
+ if(!v||!C.validShoppingWeek(v.week)||!(v.tableId===null||validId(v.tableId))||typeof v.opened!=='boolean'||!Array.isArray(v.items)||!v.items.length||v.items.length>100)throw Error('Ungültige Bring!-Zusatzartikel-Vormerkung.');
+ const seen=new Set(),items=v.items.map(x=>{
+  if(!x||!C.validExtraId(x.id)||seen.has(x.id))throw Error('Ungültige Bring!-Zusatzartikel-ID.');
+  seen.add(x.id);return {id:x.id,...C.validateExtra(x)};
+ });
+ return {week:v.week,tableId:v.tableId,opened:v.opened,items};
+}
+function removeTransferredExtras(state,receipt){
+ const r=validateExtras(receipt);
+ if(!r.opened)throw Error('Der Bring!-Import wurde nicht geöffnet.');
+ const next=C.clone(state),extras=next.shopping[r.week]?.extras;
+ let removed=0,changed=0;
+ for(const {id,...expected} of r.items){
+  if(!extras||!Object.hasOwn(extras,id))continue;
+  if(JSON.stringify(C.validateExtra(extras[id]))===JSON.stringify(expected)){delete extras[id];removed++;}
+  else changed++;
+ }
+ return {state:C.validate(next),removed,changed};
+}
 function validatePending(v){
  if(!v||!validId(v.id)||!validMarker(v.marker)||!validEmail(v.account)||!Number.isFinite(v.created)||!['reserved','sharing'].includes(v.stage)||typeof v.test!=='boolean')throw Error('Die lokale Bring!-Datei-Vormerkung ist beschädigt. Bitte prüfe Google Drive manuell auf Dateien mit dem Namen Wochenmenue-Bring-.');
- return {id:v.id,marker:v.marker,account:v.account,created:v.created,stage:v.stage,test:v.test};
+ return {id:v.id,marker:v.marker,account:v.account,created:v.created,stage:v.stage,test:v.test,...(v.extraTransfer?{extraTransfer:validateExtras(v.extraTransfer)}:{})};
 }
 const filename=record=>'Wochenmenue-Bring-'+record.marker+'.html';
 function create({storage,api,protectedId,uuid,now=()=>Date.now(),lock=fn=>fn()}){
@@ -53,8 +75,9 @@ function create({storage,api,protectedId,uuid,now=()=>Date.now(),lock=fn=>fn()})
      if(!validId(id)||id===protectedId()||!validMarker(marker))throw Error('Die separate Drive-Datei konnte nicht sicher reserviert werden.');
      // Keep the legacy record shape so already reserved/shared files can be
      // recovered after upgrading. New handoffs always contain real articles.
-     const r={id,marker,account:owner,created:now(),test:false,stage:'reserved'};
-     // Durable cleanup reference before any file is created/shared, never keep the payload or link here.
+     const extraTransfer=list.extras.length&&C.validShoppingWeek(list.week)?validateExtras({week:list.week,tableId:protectedId()??null,opened:false,items:list.extras}):null;
+     const r={id,marker,account:owner,created:now(),test:false,stage:'reserved',...(extraTransfer?{extraTransfer}:{})};
+     // Durable cleanup reference before any file is created/shared, never keep the HTML payload or link here. Only extra-item receipt data is local.
      write(r);
      try{
        requireRecord(r);
@@ -70,12 +93,30 @@ function create({storage,api,protectedId,uuid,now=()=>Date.now(),lock=fn=>fn()})
      }
    });
  }
+ function markOpened(id){return lock(()=>{
+   const r=read();requireRecord(r);
+   if(r.id!==id||r.test||r.stage!=='sharing')throw Error('Die Übergabedatei hat sich geändert.');
+   if(r.extraTransfer){
+    if(r.extraTransfer.tableId!==(protectedId()??null))throw Error('Der gemeinsame Datenbestand hat sich geändert.');
+    write({...r,extraTransfer:{...r.extraTransfer,opened:true}});
+   }
+ });}
+ // The caller confirms successful import via the existing completion step.
+ // Save first, retaining the durable receipt until cleanup succeeds. Repeating
+ // after a failure is safe: absent/edited extras are not removed again.
+ function finish(id,consume){return lock(async()=>{
+   const r=read();requireRecord(r);
+   if(r.id!==id||r.test||!r.extraTransfer?.opened||r.extraTransfer.tableId!==(protectedId()??null))throw Error('Keine passende bestätigbare Übergabe. Zusatzartikel bleiben erhalten.');
+   const result=await consume(r.extraTransfer);
+   await cleanupInner();
+   return result;
+ });}
  function cleanup(){return lock(()=>cleanupInner());}
  function forgetAfterManual(){
    // Explicitly acknowledge manual verification, never silently discard the recovery reference.
    return lock(()=>{const r=read();if(!r)return;requireRecord(r);storage.removeItem(PENDING);});
  }
- return {pending:read,prepare,cleanup,forgetAfterManual,expired:()=>{const r=read();return !!r&&now()-r.created>=TTL;}};
+ return {pending:read,prepare,markOpened,finish,cleanup,forgetAfterManual,expired:()=>{const r=read();return !!r&&now()-r.created>=TTL;}};
 }
-return {PENDING,TTL,validId,validMarker,filename,ingredientLines,recipeHtml,linkForDownload,create};
+return {PENDING,TTL,validId,validMarker,filename,ingredientLines,removeTransferredExtras,recipeHtml,linkForDownload,create};
 });

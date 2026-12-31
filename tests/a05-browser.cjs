@@ -256,22 +256,30 @@ async function edit(page,field,value){
    const target=await p.locator('#shopBringOpen').getAttribute('href');assert.ok(target.startsWith('https://api.getbring.com/'));
    const popupPromise=p.waitForEvent('popup');await p.locator('#shopBringOpen').click();const popup=await popupPromise;await popup.waitForLoadState();await popup.close();
    await p.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
-   await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
+   // The popup opening alone is not proof of import; extras must still exist.
+   await p.locator('#shopBringComplete').waitFor({state:'visible'});
+   assert.match(await p.locator('#shopBringText').inputValue(),/Testbrot/);
+   await p.locator('#shopBringComplete').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});
    assert.equal(bringFile,null);assert.equal(bringDeleted,1);
    await p.locator('[data-close=shopBringDialog]').click();
-   assert.equal(await p.locator('.shop-row').count(),0);
+   assert.equal(await p.locator('.shop-row').count(),0);assert.equal(await p.locator('.shop-extra-row').count(),0);
+   await sync(p);await sync(q);await nav(q,'shopping');await q.locator('.shop-extra-row').waitFor({state:'detached'});await nav(p,'shopping');
+   // A new extra is not part of the previous transfer and survives cancellations.
+   await p.locator('#shopExtraAdd').click();await p.locator('#shopExtraName').fill('Neuer Zusatz Test');
+   await p.locator('#shopExtraForm button[type=submit]').click();await p.locator('#shopExtraDialog').waitFor({state:'hidden'});
    await p.locator('#shopAllDays').click();
    assert.equal(await p.locator('.shop-row').count(),1);
    await p.locator('#shopBring').click();
    // Cancellation before transfer must not create another file.
    p.once('dialog',d=>d.dismiss());await p.locator('#shopBringPrepare').click();assert.equal(bringCount,1);
    await clickConfirm(p,'#shopBringPrepare');await p.locator('#shopBringOpen').waitFor({state:'visible'});
-   assert.ok(bringFile.shared);assert.match(bringLastHtml,/450 g Ersatzartikel Test/);assert.match(bringLastHtml,/Testbrot/);
+   assert.ok(bringFile.shared);assert.match(bringLastHtml,/450 g Ersatzartikel Test/);assert.match(bringLastHtml,/Neuer Zusatz Test/);assert.doesNotMatch(bringLastHtml,/Testbrot/);
    assert.doesNotMatch(bringLastHtml,/2026-|private|wochenmenue-a05-config/);
-   await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});assert.equal(bringFile,null);
+   assert.ok(await p.locator('#shopBringComplete').isHidden());
+   await p.locator('#shopBringCleanup').click();await p.locator('#shopBringPrepare').waitFor({state:'visible'});assert.equal(bringFile,null);assert.match(await p.locator('#shopBringText').inputValue(),/Neuer Zusatz Test/);
    // Sharing acknowledgement lost: the new file is removed rather than silently left public.
    bringFailShare=true;await clickConfirm(p,'#shopBringPrepare');await waitText(p,'#shopBringMessage','Google Drive antwortet nicht');
-   assert.equal(bringFile,null);assert.equal(bringDeleted,3);
+   assert.equal(bringFile,null);assert.equal(bringDeleted,3);assert.match(await p.locator('#shopBringText').inputValue(),/Neuer Zusatz Test/);
    await p.locator('[data-close=shopBringDialog]').click();await sync(p);await sync(q);await q.waitForFunction(key=>Object.values(JSON.parse(localStorage.getItem(key)).plan).some(x=>x.purchaseStatus==='sent'),key);
    // A08: only an explicitly accepted idea becomes a shared recipe in the same sheet.
    await a.setOffline(true);await nav(p,'recipe');await p.locator('#ideaTab').click();
